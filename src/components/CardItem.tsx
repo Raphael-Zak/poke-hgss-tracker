@@ -1,18 +1,43 @@
 'use client';
 
 import { CardWithCollection } from '@/types/database';
-import { CheckCircle2, CircleDashed, ArrowUp, ArrowDown, Sparkles, TrendingUp } from 'lucide-react';
+import {
+  CheckCircle2,
+  CircleDashed,
+  ArrowUp,
+  ArrowDown,
+  Sparkles,
+  TrendingUp,
+  Edit3,
+  PlusCircle,
+} from 'lucide-react';
 
 interface CardItemProps {
   card: CardWithCollection;
+  isAdmin?: boolean;
+  onEdit?: (card: CardWithCollection) => void;
 }
 
-export default function CardItem({ card }: CardItemProps) {
+// URL haute résolution de secours si un scan FR n'est pas encore sur TCGdex
+function getFallbackImageUrl(cardId: string): string {
+  if (cardId === 'cel30c-94') return 'https://images.pokemontcg.io/hgss4/94_hires.png';
+  if (cardId === 'cel30c-99') return 'https://images.pokemontcg.io/hgss4/99_hires.png';
+  if (cardId === 'cel30c-100') return 'https://images.pokemontcg.io/hgss4/100_hires.png';
+  const [setPart, numPart] = cardId.split('-');
+  const formattedNum =
+    numPart.toUpperCase().startsWith('HGSS') || numPart.toUpperCase().startsWith('SWSH')
+      ? numPart.toUpperCase()
+      : numPart;
+  return `https://images.pokemontcg.io/${setPart}/${formattedNum}_hires.png`;
+}
+
+export default function CardItem({ card, isAdmin = false, onEdit }: CardItemProps) {
   const isOwned = card.collection?.is_owned ?? false;
   const purchasePrice = card.collection?.purchase_price ?? null;
+  const purchaseDate = card.collection?.purchase_date ?? null;
   const condition = card.collection?.condition ?? null;
+  const sourceNotes = card.collection?.source_notes ?? null;
 
-  // Calcul de la plus-value sur cette carte si elle est possédée et a un prix d'achat
   const priceDiff =
     isOwned && purchasePrice !== null
       ? Number((card.current_market_price - purchasePrice).toFixed(2))
@@ -55,7 +80,6 @@ export default function CardItem({ card }: CardItemProps) {
           )}
         </div>
 
-        {/* Badge Possédée / Manquante */}
         {isOwned ? (
           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
             <CheckCircle2 className="w-3.5 h-3.5" />
@@ -75,8 +99,16 @@ export default function CardItem({ card }: CardItemProps) {
           src={card.image_url}
           alt={`${card.name} ${card.card_number}`}
           loading="lazy"
+          onError={(e) => {
+            const fallback = getFallbackImageUrl(card.id);
+            if (e.currentTarget.src !== fallback) {
+              e.currentTarget.src = fallback;
+            }
+          }}
           className={`w-full max-w-[210px] aspect-[2.5/3.5] object-contain rounded-lg transition-transform duration-300 group-hover:scale-105 ${
-            !isOwned ? 'opacity-80 group-hover:opacity-100' : 'drop-shadow-[0_0_12px_rgba(16,185,129,0.2)]'
+            !isOwned
+              ? 'opacity-80 group-hover:opacity-100'
+              : 'drop-shadow-[0_0_12px_rgba(16,185,129,0.2)]'
           }`}
         />
       </div>
@@ -97,7 +129,7 @@ export default function CardItem({ card }: CardItemProps) {
           </p>
         </div>
 
-        {/* Bloc Financier (Cote actuelle + Détails d'acquisition si possédée) */}
+        {/* Bloc Financier & Détails de Collection */}
         <div className="mt-4 pt-3 border-t border-slate-800/60 space-y-2">
           <div className="flex items-center justify-between">
             <span className="text-xs text-slate-400 flex items-center gap-1">
@@ -110,9 +142,9 @@ export default function CardItem({ card }: CardItemProps) {
           </div>
 
           {isOwned && (
-            <div className="p-2 rounded-lg bg-emerald-950/30 border border-emerald-500/20 text-xs space-y-1">
+            <div className="p-2.5 rounded-xl bg-emerald-950/30 border border-emerald-500/20 text-xs space-y-1">
               <div className="flex items-center justify-between text-slate-300">
-                <span>Mon achat :</span>
+                <span>Prix d&apos;achat :</span>
                 <span className="font-semibold text-white">
                   {purchasePrice !== null ? `${Number(purchasePrice).toFixed(2)} €` : 'Non renseigné'}
                 </span>
@@ -137,7 +169,46 @@ export default function CardItem({ card }: CardItemProps) {
                   <span className="text-emerald-300 font-medium">{condition}</span>
                 </div>
               )}
+
+              {purchaseDate && (
+                <div className="flex items-center justify-between text-slate-400">
+                  <span>Acquise le :</span>
+                  <span className="text-slate-200">
+                    {new Date(purchaseDate).toLocaleDateString('fr-FR')}
+                  </span>
+                </div>
+              )}
+
+              {sourceNotes && (
+                <div className="pt-1 mt-1 border-t border-emerald-500/15 text-[11px] text-slate-300 italic truncate" title={sourceNotes}>
+                  « {sourceNotes} »
+                </div>
+              )}
             </div>
+          )}
+
+          {/* Bouton d'édition visible uniquement en Mode Administrateur */}
+          {isAdmin && onEdit && (
+            <button
+              onClick={() => onEdit(card)}
+              className={`w-full mt-2 py-2 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
+                isOwned
+                  ? 'bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/30'
+                  : 'bg-amber-500/15 hover:bg-amber-500 hover:text-slate-950 text-amber-300 border border-amber-500/30'
+              }`}
+            >
+              {isOwned ? (
+                <>
+                  <Edit3 className="w-3.5 h-3.5" />
+                  Modifier ma fiche
+                </>
+              ) : (
+                <>
+                  <PlusCircle className="w-3.5 h-3.5" />
+                  Ajouter à ma collection
+                </>
+              )}
+            </button>
           )}
         </div>
       </div>
