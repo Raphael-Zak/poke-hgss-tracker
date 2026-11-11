@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { CardCondition, CardWithCollection, CollectionItem } from '@/types/database';
 import { X, Save, CheckCircle2, Trash2, Euro, Calendar, Shield, FileText } from 'lucide-react';
@@ -21,33 +21,63 @@ const CONDITIONS: CardCondition[] = [
 
 const QUICK_SOURCES = ['eBay', 'Vinted', 'Cardmarket', 'Brocante', 'Acheté via un lot'];
 
-export default function EditCollectionModal({ card, onClose, onSaved }: EditCollectionModalProps) {
-  const [isOwned, setIsOwned] = useState(false);
-  const [purchasePrice, setPurchasePrice] = useState<string>('');
-  const [purchaseDate, setPurchaseDate] = useState<string>('');
-  const [condition, setCondition] = useState<CardCondition>('Très bon état');
-  const [sourceNotes, setSourceNotes] = useState<string>('');
+export default function EditCollectionModal({
+  card,
+  onClose,
+  onSaved,
+}: EditCollectionModalProps) {
+  if (!card) return null;
+
+  return (
+    <EditCollectionForm
+      key={card.id}
+      card={card}
+      onClose={onClose}
+      onSaved={onSaved}
+    />
+  );
+}
+
+interface EditCollectionFormProps {
+  card: CardWithCollection;
+  onClose: () => void;
+  onSaved: (updatedItem: CollectionItem) => void;
+}
+
+function EditCollectionForm({
+  card,
+  onClose,
+  onSaved,
+}: EditCollectionFormProps) {
+  const [isOwned, setIsOwned] = useState(
+    () => card.collection?.is_owned ?? false
+  );
+
+  const [purchasePrice, setPurchasePrice] = useState<string>(
+    () =>
+      card.collection?.purchase_price != null
+        ? String(card.collection.purchase_price)
+        : ''
+  );
+
+  const [purchaseDate, setPurchaseDate] = useState<string>(
+    () =>
+      card.collection?.purchase_date ||
+      new Date().toISOString().split('T')[0]
+  );
+
+  const [condition, setCondition] = useState<CardCondition>(
+    () => (card.collection?.condition as CardCondition) || 'Très bon état'
+  );
+
+  const [sourceNotes, setSourceNotes] = useState<string>(
+    () => card.collection?.source_notes || ''
+  );
+
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Pré-remplir le formulaire avec les données actuelles de la carte sélectionnée
-  useEffect(() => {
-    if (!card) return;
-    const col = card.collection;
-    const owned = col?.is_owned ?? false;
-    setIsOwned(owned);
-    setPurchasePrice(
-      col?.purchase_price !== null && col?.purchase_price !== undefined
-        ? String(col.purchase_price)
-        : ''
-    );
-    setPurchaseDate(col?.purchase_date || new Date().toISOString().split('T')[0]);
-    setCondition((col?.condition as CardCondition) || 'Très bon état');
-    setSourceNotes(col?.source_notes || '');
-    setError(null);
-  }, [card]);
-
-  if (!card) return null;
+  // Conserve ici tout ton code existant à partir de handleSave
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
