@@ -1,0 +1,52 @@
+name: eBay FR Daily Price Scraper
+
+on:
+  schedule:
+    # Exécution automatique chaque nuit à 03h00 UTC (04h00 / 05h00 heure de Paris)
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+    inputs:
+      card_id:
+        description: 'ID dune carte spécifique à scanner (laisser vide pour toutes les 51 cartes)'
+        required: false
+        default: ''
+      limit:
+        description: 'Nombre maximum de cartes à scanner (laisser vide pour les 51 cartes)'
+        required: false
+        default: ''
+
+jobs:
+  scrape-ebay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright Chromium browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Run eBay FR Scraper
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          ARGS=""
+          if [ -n "${{ github.event.inputs.card_id }}" ]; then
+            ARGS="$ARGS --card=${{ github.event.inputs.card_id }}"
+          fi
+          if [ -n "${{ github.event.inputs.limit }}" ]; then
+            ARGS="$ARGS --limit=${{ github.event.inputs.limit }}"
+          fi
+          npx tsx scripts/scrape-ebay.ts $ARGS

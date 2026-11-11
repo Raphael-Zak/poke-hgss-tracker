@@ -1,9 +1,39 @@
-import { NextResponse } from 'next/server';
-import { getServiceSupabase } from '@/lib/supabase';
+import { NextRequest, NextResponse } from 'next/server';
+import { getServiceSupabase, supabase as publicSupabase } from '@/lib/supabase';
 import { HGSS_CARDS_SEED } from '@/data/hgss-cards';
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
+    // En production, exiger un jeton Administrateur Supabase valide
+    if (process.env.NODE_ENV === 'production') {
+      const authHeader = req.headers.get('authorization');
+      const token = authHeader?.startsWith('Bearer ')
+        ? authHeader.slice(7)
+        : null;
+
+      if (!token) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: 'Accès refusé en production : jeton Administrateur requis.',
+          },
+          { status: 401 }
+        );
+      }
+
+      const { data: userData, error: authErr } =
+        await publicSupabase.auth.getUser(token);
+      if (authErr || !userData?.user) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: 'Accès refusé : session Administrateur invalide.',
+          },
+          { status: 403 }
+        );
+      }
+    }
+
     const supabase = getServiceSupabase();
 
     // 1. Insérer ou mettre à jour les 51 cartes de référence

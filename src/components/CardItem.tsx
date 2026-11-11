@@ -10,12 +10,14 @@ import {
   TrendingUp,
   Edit3,
   PlusCircle,
+  LineChart,
 } from 'lucide-react';
 
 interface CardItemProps {
   card: CardWithCollection;
   isAdmin?: boolean;
   onEdit?: (card: CardWithCollection) => void;
+  onViewDetails?: (card: CardWithCollection) => void;
 }
 
 // URL haute résolution de secours si un scan FR n'est pas encore sur TCGdex
@@ -31,12 +33,18 @@ function getFallbackImageUrl(cardId: string): string {
   return `https://images.pokemontcg.io/${setPart}/${formattedNum}_hires.png`;
 }
 
-export default function CardItem({ card, isAdmin = false, onEdit }: CardItemProps) {
+export default function CardItem({
+  card,
+  isAdmin = false,
+  onEdit,
+  onViewDetails,
+}: CardItemProps) {
   const isOwned = card.collection?.is_owned ?? false;
   const purchasePrice = card.collection?.purchase_price ?? null;
   const purchaseDate = card.collection?.purchase_date ?? null;
   const condition = card.collection?.condition ?? null;
   const sourceNotes = card.collection?.source_notes ?? null;
+  const salesCount = card.price_history?.length ?? 1;
 
   const priceDiff =
     isOwned && purchasePrice !== null
@@ -94,7 +102,11 @@ export default function CardItem({ card, isAdmin = false, onEdit }: CardItemProp
       </div>
 
       {/* Visuel de la carte */}
-      <div className="relative flex items-center justify-center p-4 bg-gradient-to-b from-slate-950/40 to-slate-950/80">
+      <div
+        onClick={() => onViewDetails?.(card)}
+        className="relative flex items-center justify-center p-4 bg-gradient-to-b from-slate-950/40 to-slate-950/80 cursor-pointer"
+        title="Voir le graphique d'évolution et l'historique des ventes"
+      >
         <img
           src={card.image_url}
           alt={`${card.name} ${card.card_number}`}
@@ -191,29 +203,41 @@ export default function CardItem({ card, isAdmin = false, onEdit }: CardItemProp
             </div>
           )}
 
-          {/* Bouton d'édition visible uniquement en Mode Administrateur */}
-          {isAdmin && onEdit && (
-            <button
-              onClick={() => onEdit(card)}
-              className={`w-full mt-2 py-2 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
-                isOwned
-                  ? 'bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/30'
-                  : 'bg-amber-500/15 hover:bg-amber-500 hover:text-slate-950 text-amber-300 border border-amber-500/30'
-              }`}
-            >
-              {isOwned ? (
-                <>
-                  <Edit3 className="w-3.5 h-3.5" />
-                  Modifier ma fiche
-                </>
-              ) : (
-                <>
-                  <PlusCircle className="w-3.5 h-3.5" />
-                  Ajouter à ma collection
-                </>
-              )}
-            </button>
-          )}
+          {/* Boutons d'action : Graphique public + Édition Administrateur */}
+          <div className="pt-1 space-y-1.5">
+            {onViewDetails && (
+              <button
+                onClick={() => onViewDetails(card)}
+                className="w-full py-2 px-3 rounded-xl text-xs font-semibold bg-slate-800/80 hover:bg-slate-800 text-slate-200 hover:text-amber-300 border border-slate-700/80 transition-all flex items-center justify-center gap-1.5"
+              >
+                <LineChart className="w-3.5 h-3.5 text-amber-400" />
+                Cote & Historique ({salesCount})
+              </button>
+            )}
+
+            {isAdmin && onEdit && (
+              <button
+                onClick={() => onEdit(card)}
+                className={`w-full py-2 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
+                  isOwned
+                    ? 'bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/30'
+                    : 'bg-amber-500/15 hover:bg-amber-500 hover:text-slate-950 text-amber-300 border border-amber-500/30'
+                }`}
+              >
+                {isOwned ? (
+                  <>
+                    <Edit3 className="w-3.5 h-3.5" />
+                    Modifier ma fiche
+                  </>
+                ) : (
+                  <>
+                    <PlusCircle className="w-3.5 h-3.5" />
+                    Ajouter à ma collection
+                  </>
+                )}
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </div>

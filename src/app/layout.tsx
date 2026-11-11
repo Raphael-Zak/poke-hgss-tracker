@@ -13,15 +13,25 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL('https://cartes.raphael-zakrzewski.fr'),
   title: 'PokéHGSS Tracker | Collection & Cotes Prime & Légende — Raphaël Zakrzewski',
   description:
     'Référencement, suivi de cote financière FR et gestion de ma collection personnelle des 31 cartes Pokémon Prime et 20 cartes Légende.',
+  openGraph: {
+    title: 'PokéHGSS Tracker — Collection & Cotes FR (Prime & Légende)',
+    description:
+      'Suivi en temps réel de la cote française et de ma collection des 31 cartes Prime et 20 moitiés Légende du bloc HGSS.',
+    url: 'https://cartes.raphael-zakrzewski.fr',
+    siteName: 'PokéHGSS Tracker',
+    locale: 'fr_FR',
+    type: 'website',
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
-      lang="en"
+      lang="fr"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">{children}</body>

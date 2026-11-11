@@ -1,12 +1,19 @@
 'use client';
 
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
-import { CardWithCollection, CollectionItem } from '@/types/database';
+import {
+  Card,
+  CardWithCollection,
+  CollectionItem,
+  PriceHistoryItem,
+} from '@/types/database';
 import CardItem from './CardItem';
 import DashboardStats from './DashboardStats';
 import AdminLoginModal from './AdminLoginModal';
 import EditCollectionModal from './EditCollectionModal';
+import CardDetailsModal from './CardDetailsModal';
+import SalesValidationModal from './SalesValidationModal';
 import {
   Search,
   Filter,
@@ -17,6 +24,7 @@ import {
   Lock,
   Unlock,
   LogOut,
+  Calculator,
 } from 'lucide-react';
 
 interface CatalogClientProps {
@@ -43,19 +51,90 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
   const [adminEmail, setAdminEmail] = useState<string | null>(null);
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
   const [editingCard, setEditingCard] = useState<CardWithCollection | null>(null);
+  const [detailsCardId, setDetailsCardId] = useState<string | null>(null);
+  const [isSalesModalOpen, setIsSalesModalOpen] = useState(false);
+  const [manualSaleCard, setManualSaleCard] = useState<CardWithCollection | null>(null);
+  const [pendingSalesCount, setPendingSalesCount] = useState<number>(0);
+
+  const detailsCard = useMemo(
+    () => (detailsCardId ? cards.find((c) => c.id === detailsCardId) || null : null),
+    [cards, detailsCardId]
+  );
+
+  // Rechargement des cotes, de l'historique et du compteur du sas depuis Supabase
+  const refreshCardsAndHistory = useCallback(async () => {
+    const [cardsRes, historyRes, pendingRes] = await Promise.all([
+      supabase.from('cards').select('*').order('sort_order', { ascending: true }),
+      supabase
+        .from('price_history')
+        .select('*')
+        .order('sale_date', { ascending: true })
+        .order('created_at', { ascending: true }),
+      supabase
+        .from('pending_scraped_sales')
+        .select('id', { count: 'exact', head: true })
+        .eq('status', 'PENDING'),
+    ]);
+
+    if (!cardsRes.error && cardsRes.data) {
+      const freshCards = cardsRes.data as Card[];
+      const freshHistory = (historyRes.data || []) as PriceHistoryItem[];
+      const historyMap = new Map<string, PriceHistoryItem[]>();
+      freshHistory.forEach((h) => {
+        const list = historyMap.get(h.card_id) || [];
+        list.push(h);
+        historyMap.set(h.card_id, list);
+      });
+
+      setCards((prevCards) => {
+        const collectionMap = new Map<string, CollectionItem | null | undefined>();
+        prevCards.forEach((c) => collectionMap.set(c.id, c.collection));
+
+        return freshCards.map((fc) => ({
+          ...fc,
+          collection: collectionMap.get(fc.id) || null,
+          price_history: historyMap.get(fc.id) || [],
+        }));
+      });
+    }
+
+    if (pendingRes.count !== null && pendingRes.count !== undefined) {
+      setPendingSalesCount(pendingRes.count);
+    }
+  }, []);
 
   // Vérification de la session Supabase Auth au chargement
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
-      setIsAdmin(!!session?.user);
+      const adminActive = !!session?.user;
+      setIsAdmin(adminActive);
       setAdminEmail(session?.user?.email ?? null);
+      if (adminActive) {
+        supabase
+          .from('pending_scraped_sales')
+          .select('id', { count: 'exact', head: true })
+          .eq('status', 'PENDING')
+          .then(({ count }) => {
+            if (count !== null && count !== undefined) setPendingSalesCount(count);
+          });
+      }
     });
 
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
-      setIsAdmin(!!session?.user);
+      const adminActive = !!session?.user;
+      setIsAdmin(adminActive);
       setAdminEmail(session?.user?.email ?? null);
+      if (adminActive) {
+        supabase
+          .from('pending_scraped_sales')
+          .select('id', { count: 'exact', head: true })
+          .eq('status', 'PENDING')
+          .then(({ count }) => {
+            if (count !== null && count !== undefined) setPendingSalesCount(count);
+          });
+      }
     });
 
     return () => subscription.unsubscribe();
@@ -154,15 +233,33 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
           )}
         </div>
 
-        <div>
+        <div className="flex flex-wrap items-center gap-2">
           {isAdmin ? (
-            <button
-              onClick={handleLogout}
-              className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-rose-950 hover:text-rose-300 text-slate-300 border border-slate-700 transition-colors flex items-center gap-1.5"
-            >
-              <LogOut className="w-3.5 h-3.5" />
-              Se déconnecter
-            </button>
+            <>
+              <button
+                onClick={() => {
+                  setManualSaleCard(null);
+                  setIsSalesModalOpen(true);
+                }}
+                className="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 transition-all flex items-center gap-1.5 shadow-md shadow-amber-500/10"
+              >
+                <Calculator className="w-3.5 h-3.5" />
+                Sas de Validation & Cotes
+                {pendingSalesCount > 0 && (
+                  <span className="ml-0.5 px-1.5 py-0.2 rounded-full text-[10px] font-black bg-slate-950 text-amber-400">
+                    {pendingSalesCount}
+                  </span>
+                )}
+              </button>
+
+              <button
+                onClick={handleLogout}
+                className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-rose-950 hover:text-rose-300 text-slate-300 border border-slate-700 transition-colors flex items-center gap-1.5"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                Se déconnecter
+              </button>
+            </>
           ) : (
             <button
               onClick={() => setIsLoginModalOpen(true)}
@@ -349,6 +446,7 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
               card={card}
               isAdmin={isAdmin}
               onEdit={(selectedCard) => setEditingCard(selectedCard)}
+              onViewDetails={(selectedCard) => setDetailsCardId(selectedCard.id)}
             />
           ))}
         </div>
@@ -366,6 +464,33 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
         card={editingCard}
         onClose={() => setEditingCard(null)}
         onSaved={handleCollectionSaved}
+      />
+
+      {/* Modale de détails et graphique d'évolution de la cote (Recharts) */}
+      <CardDetailsModal
+        card={detailsCard}
+        isAdmin={isAdmin}
+        onClose={() => setDetailsCardId(null)}
+        onEditCollection={(selectedCard) => setEditingCard(selectedCard)}
+        onAddManualSaleForCard={(selectedCard) => {
+          setManualSaleCard(selectedCard);
+          setIsSalesModalOpen(true);
+        }}
+        onHistoryChanged={async () => {
+          await refreshCardsAndHistory();
+        }}
+      />
+
+      {/* Modale Admin : Sas de validation eBay & Pondération des lots */}
+      <SalesValidationModal
+        isOpen={isSalesModalOpen}
+        onClose={() => {
+          setIsSalesModalOpen(false);
+          setManualSaleCard(null);
+        }}
+        cards={cards}
+        initialManualCard={manualSaleCard}
+        onSalesUpdated={refreshCardsAndHistory}
       />
     </div>
   );
