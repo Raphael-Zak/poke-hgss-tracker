@@ -4,6 +4,7 @@ import { useState, useMemo, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
 import { CardWithCollection, CollectionItem } from '@/types/database';
 import CardItem from './CardItem';
+import DashboardStats from './DashboardStats';
 import AdminLoginModal from './AdminLoginModal';
 import EditCollectionModal from './EditCollectionModal';
 import {
@@ -173,6 +174,9 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
           )}
         </div>
       </div>
+
+      {/* Tableau de bord financier et statistiques de progression */}
+      <DashboardStats cards={cards} isAdmin={isAdmin} />
 
       {/* Barre d'outils et de filtres */}
       <div className="p-4 sm:p-5 rounded-2xl bg-slate-900/90 border border-slate-800 shadow-xl space-y-4">

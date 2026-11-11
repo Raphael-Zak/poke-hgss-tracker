@@ -141,26 +141,30 @@ export default function CardItem({ card, isAdmin = false, onEdit }: CardItemProp
             </span>
           </div>
 
-          {isOwned && (
+          {isOwned && (isAdmin || condition || purchaseDate || sourceNotes) && (
             <div className="p-2.5 rounded-xl bg-emerald-950/30 border border-emerald-500/20 text-xs space-y-1">
-              <div className="flex items-center justify-between text-slate-300">
-                <span>Prix d&apos;achat :</span>
-                <span className="font-semibold text-white">
-                  {purchasePrice !== null ? `${Number(purchasePrice).toFixed(2)} €` : 'Non renseigné'}
-                </span>
-              </div>
+              {isAdmin && (
+                <>
+                  <div className="flex items-center justify-between text-slate-300">
+                    <span>Prix d&apos;achat :</span>
+                    <span className="font-semibold text-white">
+                      {purchasePrice !== null ? `${Number(purchasePrice).toFixed(2)} €` : 'Non renseigné'}
+                    </span>
+                  </div>
 
-              {priceDiff !== null && (
-                <div className="flex items-center justify-between">
-                  <span className="text-slate-400">Plus/Moins-value :</span>
-                  <span
-                    className={`font-bold ${
-                      priceDiff >= 0 ? 'text-emerald-400' : 'text-rose-400'
-                    }`}
-                  >
-                    {priceDiff >= 0 ? `+${priceDiff.toFixed(2)} €` : `${priceDiff.toFixed(2)} €`}
-                  </span>
-                </div>
+                  {priceDiff !== null && (
+                    <div className="flex items-center justify-between">
+                      <span className="text-slate-400">Plus/Moins-value :</span>
+                      <span
+                        className={`font-bold ${
+                          priceDiff >= 0 ? 'text-emerald-400' : 'text-rose-400'
+                        }`}
+                      >
+                        {priceDiff >= 0 ? `+${priceDiff.toFixed(2)} €` : `${priceDiff.toFixed(2)} €`}
+                      </span>
+                    </div>
+                  )}
+                </>
               )}
 
               {condition && (
