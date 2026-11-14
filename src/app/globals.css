@@ -1,26 +1,85 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #f6faf6;
+  --foreground: #14201a;
+  --surface: rgba(255, 255, 255, 0.7);
+  --border: rgba(20, 60, 35, 0.15);
+  --muted: #5b6b61;
+  --accent-primary: #166534; /* vert forêt */
+  --accent-secondary: #4d7c0f;
+  --accent-foreground: #ffffff;
+  --glow-1: rgba(22, 101, 52, 0.18);
+  --glow-2: rgba(77, 124, 15, 0.14);
+  --glow-3: rgba(13, 148, 136, 0.12);
+}
+
+.dark {
+  --background: #050a07;
+  --foreground: #e8f2ec;
+  --surface: rgba(16, 28, 21, 0.6);
+  --border: rgba(74, 222, 128, 0.18);
+  --muted: #8ea396;
+  --accent-primary: #4ade80; /* vert néon */
+  --accent-secondary: #a3e635;
+  --accent-foreground: #04120a;
+  --glow-1: rgba(74, 222, 128, 0.22);
+  --glow-2: rgba(163, 230, 53, 0.12);
+  --glow-3: rgba(45, 212, 191, 0.14);
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-border: var(--border);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent-primary);
+  --color-accent-secondary: var(--accent-secondary);
+  --color-accent-foreground: var(--accent-foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+  transition: background-color 0.3s ease, color 0.3s ease;
+}
+
+/* Fond dynamique : mesh gradient fixe derrière le contenu */
+body::before {
+  content: "";
+  position: fixed;
+  inset: -20%;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(40% 35% at 20% 20%, var(--glow-1), transparent 70%),
+    radial-gradient(35% 40% at 80% 15%, var(--glow-2), transparent 70%),
+    radial-gradient(45% 40% at 70% 85%, var(--glow-3), transparent 70%),
+    radial-gradient(30% 30% at 10% 80%, var(--glow-2), transparent 70%);
+  filter: blur(40px);
+  animation: mesh-drift 30s ease-in-out infinite alternate;
+}
+
+@keyframes mesh-drift {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(3%, -2%, 0) scale(1.08);
+  }
+  100% {
+    transform: translate3d(-3%, 3%, 0) scale(1.03);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body::before {
+    animation: none;
+  }
 }

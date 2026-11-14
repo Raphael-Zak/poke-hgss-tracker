@@ -11,7 +11,7 @@ Ce document sert de référence absolue pour la reprise de l'ingénierie du proj
 * **Base de données & Auth :** Supabase (PostgreSQL, Supabase Auth pour le mode Admin)
 * **Graphiques :** Recharts (courbes d'évolution, moyenne glissante et lignes de repère d'achat)
 * **Scraping :** Playwright (Chromium headless) + `tsx` (Script CLI & API)
-* **Déploiement prévu :** Vercel (Hébergement) + GitHub Actions (Scraping automatisé)
+* **Déploiement :** Vercel (Hébergement Serverless) + GitHub Actions (Scraping automatisé) + domaine personnalisé `cartes.raphael-zakrzewski.fr`
 
 ## 2. Architecture de la Base de Données (PostgreSQL / Supabase)
 
@@ -49,18 +49,71 @@ La base de données est hébergée dans le Cloud pour garantir une synchronisati
     * En local via l'interface Admin (`/api/scrape` connecté à `SalesValidationModal.tsx`).
     * En ligne de commande via `npm run scrape` (toutes les cartes), `npm run scrape:test` (3 premières) ou options `--card=<id>` et `--limit=<n>`.
     * En tâche CRON automatisée via GitHub Actions (`.github/workflows/ebay-scraper.yml`) chaque nuit à 03h00 UTC et sur demande (`workflow_dispatch`).
+* **Préparation & Sécurisation Production (`layout.tsx`, `/api/seed`, `/api/scrape`) :**
+  * Configuration SEO / OpenGraph complète : `metadataBase` pointant vers `https://cartes.raphael-zakrzewski.fr`, balise `<html lang="fr">` et cartes de partage social.
+  * Sécurisation des routes API sensibles : `/api/seed` et `/api/scrape` exigent un token `Bearer` Supabase de session administrateur valide en production.
+  * Isolation de l'environnement Serverless Vercel sur `/api/scrape` (Chromium lourd exécuté dans GitHub Actions avec secrets cloud pour préserver les quotas et performances de Vercel).
+  * Validation stricte du build de production (`npm run build` et `npm run lint` validés à 100% avec 0 erreur).
 
-## 4. Backlog : Prochaines Fonctionnalités à Implémenter
+## 4. État du Projet & Procédure de Déploiement Final
 
-* **Étape 9 — Mise en Production :** Déploiement sur Vercel et liaison au sous-domaine `cartes.raphael-zakrzewski.fr`.
+Toutes les 9 étapes du cahier des charges sont intégralement implémentées, testées et validées.
+
+### Procédure de Déploiement en Production :
+1. **GitHub** : Pousser le code sur la branche `main` (`git push origin main`).
+2. **Vercel** :
+   * Importer le dépôt `poke-hgss-tracker`.
+   * Définir les 3 variables d'environnement dans les paramètres Vercel : `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, et `SUPABASE_SERVICE_ROLE_KEY`.
+   * Lancer le déploiement.
+3. **Domaine & DNS** :
+   * Ajouter le domaine `cartes.raphael-zakrzewski.fr` dans Vercel (Project Settings → Domains).
+   * Configurer l'entrée DNS chez le registrar : CNAME `cartes` vers `cname.vercel-dns.com.`.
+4. **Supabase Auth** :
+   * Définir `https://cartes.raphael-zakrzewski.fr` comme **Site URL** dans Supabase Dashboard → Authentication → URL Configuration.
 
 ## 5. Points d'Attention et Règles de Développement
 
-* **Variables d'Environnement :** Ne jamais générer ou commiter le fichier `.env.local`. Le projet utilise `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, et `SUPABASE_SERVICE_ROLE_KEY` (qui doivent également être configurées dans les *Repository Secrets* de GitHub Actions pour le scraping automatique). Les nouvelles variables doivent impérativement être documentées dans `.env.example`.
-* **Composants Next.js :** Séparation stricte entre les Server Components (pour le fetch Supabase initial) et les Client Components (marqués avec `'use client'` pour l'interactivité, les modales et le filtrage).
-* **Opt-out Next.js Image :** Ne **jamais** implémenter le composant `<Image>` de `next/image` pour les cartes. Le projet doit continuer d'utiliser la balise HTML `<img>` avec l'attribut `loading="lazy"` combiné au fallback, afin de ne pas exploser la limite gratuite d'optimisation d'images de Vercel (5000 images/mois).
-* **Gestion des Rééditions :** Attention aux IDs spécifiques des cartes anniversaires (Lanssorien `swshp-swsh132`, Ectoplasma `cel30c-94`, Darkrai/Cresselia `cel30c-99` et `cel30c-100`). Leurs requêtes de recherche eBay devront être strictement isolées par mots-clés (ex: "30 ans") pour que leur prix (généralement plus bas) ne pollue pas la cote des cartes originales du bloc Triomphe.
-* **Confidentialité & Calcul Financier :** Les indicateurs financiers personnels (prix d'achat unitaire, coût total investi, PNL unitaire et global) ne sont jamais publics : ils sont affichés uniquement lorsque `isAdmin` est actif. Le PNL global est calculé exclusivement sur les cartes possédées dont `purchase_price` est non nul.
-* **Ne devine jamais : S'il te manque des informations (le contenu d'un fichier spécifique, la structure exacte d'une table Supabase, ou la logique métier d'une fonctionnalité), n'invente pas le code. Arrête-toi et pose-moi des questions ciblées.
-* **Validation avant action : Avant de modifier massivement plusieurs fichiers ou d'installer de nouvelles dépendances, explique-moi brièvement ton plan et demande ma validation.
-* **Mise à jour du contexte : Si nous prenons une décision architecturale importante lors de nos échanges, rappelle-moi de mettre à jour ce fichier `CONTEXT.md`.
+* **Variables d'Environnement :** Ne jamais générer ou commiter le fichier `.env.local`. Le projet utilise `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, et `SUPABASE_SERVICE_ROLE_KEY`.
+* **Composants Next.js :** Séparation stricte entre les Server Components et les Client Components.
+* **Opt-out Next.js Image :** Ne **jamais** implémenter le composant `<Image>` de `next/image` pour les cartes. Utiliser la balise HTML `<img>` avec l'attribut `loading="lazy"`.
+* **Ne devine jamais :** S'il te manque des informations (contenu d'un fichier, structure de table, logique métier), n'invente pas le code. Arrête-toi et pose-moi des questions ciblées.
+* **Validation avant action :** Avant de modifier massivement plusieurs fichiers ou d'installer de nouvelles dépendances, explique-moi brièvement ton plan et demande ma validation.
+* **Mise à jour du contexte :** Si nous prenons une décision architecturale importante lors de nos échanges, rappelle-moi de mettre à jour ce fichier `CONTEXT.md`.
+
+## 6. Objectifs Actuels : Refonte Graphique Avancée (Dynamique & Premium)
+
+Le projet entre dans une phase de refonte majeure de l'interface utilisateur. L'objectif est de créer une expérience **dynamique, vivante et haut de gamme**, tout en conservant une ergonomie irréprochable. Pour faciliter le travail avec l'assistant de développement, cette refonte est découpée en étapes séquentielles.
+
+**Règles globales pour la refonte (Applicables à toutes les étapes) :**
+* **Couleur accent :** Un vert sobre et élégant (évoquant l'investissement et le type Plante). **Règle absolue :** Ne pas coder les couleurs en dur dans les classes utilitaires (`text-green-500`), mais définir des variables CSS (ex: `--accent-primary`) dans `globals.css` pour que `next-themes` bascule d'un vert forêt en mode clair à un vert néon/lumineux en mode sombre.
+* **Écosystème & UI :** L'assistant est encouragé à proposer l'installation de bibliothèques d'animation (ex: `framer-motion`) et l'utilisation de composants Tailwind modernes (ex: **Aceternity UI**, **Magic UI**).
+* **Performances :** Les animations ne doivent pas alourdir drastiquement le *bundle size* initial. L'assistant doit privilégier les imports dynamiques (`next/dynamic`) ou isoler strictement le code d'animation dans les *Client Components* concernés.
+
+### Plan d'Action (À exécuter étape par étape) :
+
+* **Étape 1 : Socle Visuel et Thème (`layout.tsx` / `globals.css`)**
+  * Mise en place du moteur de variables de thème CSS.
+  * Intégration d'un mode sombre/clair fluide.
+  * Remplacement des fonds unis par des fonds complexes dynamiques (dégradés radiaux, mesh gradients, ou composants type *Aurora Background* / *Background Beams*).
+
+  * **Décisions d'architecture (Étape 1, en cours) :**
+    * `next-themes` en mode `class` (`ThemeProvider.tsx` dans `layout.tsx`, `defaultTheme="system"`). Le variant Tailwind `dark:` suit la classe `.dark` via `@custom-variant`.
+    * Variables sémantiques dans `globals.css` (`--background`, `--foreground`, `--surface`, `--border`, `--muted`, `--accent-primary`, `--accent-secondary`, `--accent-foreground`), exposées en utilitaires : `bg-surface`, `border-border`, `text-muted`, `text-accent`, etc. Ne plus utiliser `slate-*` / `amber-*` en dur.
+    * Fond dynamique en CSS pur (mesh gradient animé sur `body::before`, désactivé avec `prefers-reduced-motion`). Les conteneurs principaux ne doivent donc pas avoir de fond uni opaque.
+    * `ThemeToggle.tsx` placé dans le header de `page.tsx`.
+    * Adaptation des couleurs : `page.tsx` et `CatalogClient.tsx` terminés.
+    * **Reprise prévue demain :** adapter les couleurs de `DashboardStats.tsx` puis `CardItem.tsx` (ils sont refondus aux Étapes 3 et 2), puis les modales restantes (`slate-*` / `amber-*` encore présents).
+
+* **Étape 2 : L'Effet "Carte Physique" (`CardItem.tsx`)**
+  * Transformation de la carte en élément physique interactif.
+  * Implémentation d'un **effet Tilt 3D** (via `react-parallax-tilt` ou `framer-motion`) couplé à un calque superposé simulant un **reflet holographique dynamique** au survol.
+
+* **Étape 3 : Tableau de Bord Financier Premium (`DashboardStats.tsx`)**
+  * Refonte façon "Widget financier premium", potentiellement structuré en *Bento Grid*.
+  * Intégration de **compteurs animés** (type `CountUp`) à l'apparition pour afficher la progression des prix et du PNL.
+  * Vérification de la lisibilité parfaite des chiffres (typographies claires, contrastes élevés).
+
+* **Étape 4 : Modales, Tooltips et Micro-interactions**
+  * Remplacement des pop-ups brutaux par des effets d'apparition en rebond (spring physics) ou fondu fluide.
+  * Application d'effets de **Glassmorphism & Floutage** (`backdrop-blur` / verre dépoli) pour les modales, la barre de navigation et **surtout les Tooltips de Recharts**.
+  * Ajout de retours visuels subtils sur toutes les actions (survol de filtres, boutons).
