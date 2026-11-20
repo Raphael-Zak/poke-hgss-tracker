@@ -15,7 +15,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://cartes.raphael-zakrzewski.fr'),
-  title: 'PokéHGSS Tracker | Collection & Cotes Prime & Légende — Raphaël Zakrzewski',
+  title: 'PokéHGSS Tracker',
   description:
     'Référencement, suivi de cote financière FR et gestion de ma collection personnelle des 31 cartes Pokémon Prime et 20 cartes Légende.',
   openGraph: {

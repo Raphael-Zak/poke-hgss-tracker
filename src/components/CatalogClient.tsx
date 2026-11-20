@@ -14,6 +14,8 @@ import AdminLoginModal from './AdminLoginModal';
 import EditCollectionModal from './EditCollectionModal';
 import CardDetailsModal from './CardDetailsModal';
 import SalesValidationModal from './SalesValidationModal';
+import FilterSelect from './FilterSelect';
+import { ThemeToggle } from './ThemeToggle';
 import {
   Search,
   Filter,
@@ -22,7 +24,6 @@ import {
   Sparkles,
   BookOpen,
   Lock,
-  Unlock,
   LogOut,
   Calculator,
 } from 'lucide-react';
@@ -33,7 +34,26 @@ interface CatalogClientProps {
 
 type CategoryFilter = 'ALL' | 'PRIME' | 'LEGENDE' | 'LEGENDE_HAUT' | 'LEGENDE_BAS';
 type OwnershipFilter = 'ALL' | 'OWNED' | 'MISSING';
-type SortOption = 'SORT_ORDER' | 'PRICE_DESC' | 'PRICE_ASC' | 'NAME_ASC';
+type SortOption =
+  | 'SORT_ORDER'
+  | 'PRICE_DESC'
+  | 'PRICE_ASC'
+  | 'NAME_ASC'
+  | 'SALE_DATE_DESC'
+  | 'SALE_DATE_ASC';
+
+function getLatestValidatedSaleTimestamp(card: CardWithCollection): number | null {
+  const history = card.price_history || [];
+  if (history.length === 0) return null;
+  let maxTime = -Infinity;
+  for (const item of history) {
+    const t = new Date(item.sale_date).getTime();
+    if (!isNaN(t) && t > maxTime) {
+      maxTime = t;
+    }
+  }
+  return maxTime === -Infinity ? null : maxTime;
+}
 
 export default function CatalogClient({ initialCards }: CatalogClientProps) {
   // État local des cartes (permet une mise à jour instantanée sans recharger la page)
@@ -200,83 +220,91 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
         if (sortBy === 'PRICE_ASC')
           return Number(a.current_market_price) - Number(b.current_market_price);
         if (sortBy === 'NAME_ASC') return a.name.localeCompare(b.name, 'fr');
+        if (sortBy === 'SALE_DATE_DESC' || sortBy === 'SALE_DATE_ASC') {
+          const timeA = getLatestValidatedSaleTimestamp(a);
+          const timeB = getLatestValidatedSaleTimestamp(b);
+          if (timeA === null && timeB === null) return a.sort_order - b.sort_order;
+          if (timeA === null) return 1;
+          if (timeB === null) return -1;
+          if (timeA !== timeB) {
+            return sortBy === 'SALE_DATE_DESC' ? timeB - timeA : timeA - timeB;
+          }
+          return a.sort_order - b.sort_order;
+        }
         return 0;
       });
   }, [cards, searchQuery, categoryFilter, ownershipFilter, selectedSet, sortBy]);
 
   return (
-    <div className="space-y-6">
-      {/* Barre de contrôle Administrateur / Visiteur */}
-      <div
-        className={`p-3.5 px-4 rounded-2xl border flex flex-wrap items-center justify-between gap-3 transition-all ${
-          isAdmin
-            ? 'bg-accent/10 border-accent/40 text-foreground'
-            : 'bg-surface backdrop-blur-md border-border text-muted'
-        }`}
-      >
-        <div className="flex items-center gap-2.5 text-xs sm:text-sm">
-          {isAdmin ? (
-            <>
-              <Unlock className="w-4 h-4 text-accent shrink-0" />
-              <span>
-                <strong className="text-accent">Mode Administrateur actif</strong> ({adminEmail}) —
-                Clique sur n&apos;importe quelle carte pour gérer ta collection.
-              </span>
-            </>
-          ) : (
-            <>
-              <Lock className="w-4 h-4 text-muted shrink-0" />
-              <span>
-                Mode <strong className="text-foreground">Consultation publique</strong> (Lecture seule).
-              </span>
-            </>
-          )}
-        </div>
+    <>
+      {/* Barre de navigation supérieure */}
+      <header className="border-b border-border bg-surface/75 backdrop-blur-xl sticky top-0 z-30">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-accent to-accent-secondary flex items-center justify-center text-accent-foreground font-black shadow-lg shadow-accent/20 shrink-0">
+              <Sparkles className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <h1 className="font-extrabold text-base sm:text-lg tracking-tight text-foreground truncate">
+                PokéHGSS <span className="text-accent">Tracker</span>
+              </h1>
+              <p className="text-[11px] text-muted hidden sm:block truncate">
+                Collection & Cotes FR • 31 Prime & 20 Moitiés Légende
+              </p>
+            </div>
+          </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {isAdmin ? (
-            <>
+          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+            {isAdmin ? (
+              <>
+                <button
+                  onClick={() => {
+                    setManualSaleCard(null);
+                    setIsSalesModalOpen(true);
+                  }}
+                  className="px-3 sm:px-3.5 py-1.5 rounded-xl text-xs font-bold bg-accent hover:bg-accent/85 cursor-pointer active:scale-[0.97] text-accent-foreground transition-all flex items-center gap-1.5 shadow-md shadow-accent/10"
+                >
+                  <Calculator className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Sas de Validation & Cotes</span>
+                  <span className="sm:hidden">Sas</span>
+                  {pendingSalesCount > 0 && (
+                    <span className="ml-0.5 px-1.5 py-0.2 rounded-full text-[10px] font-black bg-accent-foreground text-accent">
+                      {pendingSalesCount}
+                    </span>
+                  )}
+                </button>
+
+                <button
+                  onClick={handleLogout}
+                  title={adminEmail ? `Connecté en tant que ${adminEmail}` : undefined}
+                  className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-foreground/5 hover:bg-negative/15 hover:text-negative cursor-pointer active:scale-[0.97] text-foreground/80 border border-border transition-all flex items-center gap-1.5"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Déconnexion</span>
+                </button>
+              </>
+            ) : (
               <button
-                onClick={() => {
-                  setManualSaleCard(null);
-                  setIsSalesModalOpen(true);
-                }}
-                className="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-accent hover:bg-accent/85 text-accent-foreground transition-all flex items-center gap-1.5 shadow-md shadow-accent/10"
+                onClick={() => setIsLoginModalOpen(true)}
+                className="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-accent/15 hover:bg-accent cursor-pointer active:scale-[0.97] text-accent hover:text-accent-foreground border border-accent/30 transition-all flex items-center gap-1.5"
               >
-                <Calculator className="w-3.5 h-3.5" />
-                Sas de Validation & Cotes
-                {pendingSalesCount > 0 && (
-                  <span className="ml-0.5 px-1.5 py-0.2 rounded-full text-[10px] font-black bg-accent-foreground text-accent">
-                    {pendingSalesCount}
-                  </span>
-                )}
+                <Lock className="w-3.5 h-3.5" />
+                Connexion Admin
               </button>
+            )}
 
-              <button
-                onClick={handleLogout}
-                className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-foreground/5 hover:bg-rose-500/15 hover:text-rose-600 dark:hover:text-rose-300 text-foreground/80 border border-border transition-colors flex items-center gap-1.5"
-              >
-                <LogOut className="w-3.5 h-3.5" />
-                Se déconnecter
-              </button>
-            </>
-          ) : (
-            <button
-              onClick={() => setIsLoginModalOpen(true)}
-              className="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-accent/15 hover:bg-accent text-accent hover:text-accent-foreground border border-accent/30 transition-all flex items-center gap-1.5"
-            >
-              <Lock className="w-3.5 h-3.5" />
-              Connexion Admin
-            </button>
-          )}
+            <ThemeToggle />
+          </div>
         </div>
-      </div>
+      </header>
 
-      {/* Tableau de bord financier et statistiques de progression */}
-      <DashboardStats cards={cards} isAdmin={isAdmin} />
+      {/* Contenu principal */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+        {/* Tableau de bord financier et statistiques de progression */}
+        <DashboardStats cards={cards} isAdmin={isAdmin} />
 
       {/* Barre d'outils et de filtres */}
-      <div className="p-4 sm:p-5 rounded-2xl bg-surface backdrop-blur-md border border-border shadow-xl space-y-4">
+      <div className="relative z-20 p-4 sm:p-5 rounded-2xl bg-surface backdrop-blur-md border border-border shadow-xl space-y-4">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
           <div className="relative md:col-span-5">
             <Search className="w-4 h-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -289,34 +317,34 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
             />
           </div>
 
-          <div className="relative md:col-span-4">
-            <Filter className="w-4 h-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <select
+          <div className="md:col-span-4">
+            <FilterSelect
+              ariaLabel="Filtrer par extension"
               value={selectedSet}
-              onChange={(e) => setSelectedSet(e.target.value)}
-              className="w-full pl-10 pr-4 py-2.5 bg-background/60 border border-border rounded-xl text-sm text-foreground focus:outline-none focus:border-accent"
-            >
-              <option value="ALL">Toutes les extensions ({availableSets.length})</option>
-              {availableSets.map((setName) => (
-                <option key={setName} value={setName}>
-                  {setName}
-                </option>
-              ))}
-            </select>
+              onChange={setSelectedSet}
+              icon={<Filter className="w-4 h-4" />}
+              options={[
+                { value: 'ALL', label: `Toutes les extensions (${availableSets.length})` },
+                ...availableSets.map((setName) => ({ value: setName, label: setName })),
+              ]}
+            />
           </div>
 
-          <div className="relative md:col-span-3">
-            <ArrowUpDown className="w-4 h-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <select
+          <div className="md:col-span-3">
+            <FilterSelect<SortOption>
+              ariaLabel="Trier les cartes"
               value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as SortOption)}
-              className="w-full pl-10 pr-4 py-2.5 bg-background/60 border border-border rounded-xl text-sm text-foreground focus:outline-none focus:border-accent"
-            >
-              <option value="SORT_ORDER">Tri : Ordre officiel du bloc</option>
-              <option value="PRICE_DESC">Tri : Cote la plus élevée</option>
-              <option value="PRICE_ASC">Tri : Cote la plus basse</option>
-              <option value="NAME_ASC">Tri : Ordre alphabétique (A-Z)</option>
-            </select>
+              onChange={setSortBy}
+              icon={<ArrowUpDown className="w-4 h-4" />}
+              options={[
+                { value: 'SORT_ORDER', label: 'Tri : Ordre officiel du bloc' },
+                { value: 'PRICE_DESC', label: 'Tri : Cote la plus élevée' },
+                { value: 'PRICE_ASC', label: 'Tri : Cote la plus basse' },
+                { value: 'SALE_DATE_DESC', label: 'Tri : Dernière vente (Plus récente)' },
+                { value: 'SALE_DATE_ASC', label: 'Tri : Dernière vente (Plus ancienne)' },
+                { value: 'NAME_ASC', label: 'Tri : Ordre alphabétique (A-Z)' },
+              ]}
+            />
           </div>
         </div>
 
@@ -324,7 +352,7 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
           <div className="flex flex-wrap items-center gap-1.5">
             <button
               onClick={() => setCategoryFilter('ALL')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold active:scale-[0.97] transition-all flex items-center gap-1.5 ${
                 categoryFilter === 'ALL'
                   ? 'bg-accent text-accent-foreground shadow-sm'
                   : 'bg-foreground/5 text-foreground/80 hover:bg-foreground/10'
@@ -335,9 +363,9 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
             </button>
             <button
               onClick={() => setCategoryFilter('PRIME')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold active:scale-[0.97] transition-all flex items-center gap-1.5 ${
                 categoryFilter === 'PRIME'
-                  ? 'bg-accent text-accent-foreground shadow-sm'
+                  ? 'bg-prime text-accent-foreground shadow-sm'
                   : 'bg-foreground/5 text-foreground/80 hover:bg-foreground/10'
               }`}
             >
@@ -346,9 +374,9 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
             </button>
             <button
               onClick={() => setCategoryFilter('LEGENDE')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold active:scale-[0.97] transition-all flex items-center gap-1.5 ${
                 categoryFilter === 'LEGENDE'
-                  ? 'bg-purple-500 text-white shadow-sm'
+                  ? 'bg-legend text-accent-foreground shadow-sm'
                   : 'bg-foreground/5 text-foreground/80 hover:bg-foreground/10'
               }`}
             >
@@ -357,9 +385,9 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
             </button>
             <button
               onClick={() => setCategoryFilter('LEGENDE_HAUT')}
-              className={`px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all ${
+              className={`px-2.5 py-1.5 rounded-lg text-xs font-medium active:scale-[0.97] transition-all ${
                 categoryFilter === 'LEGENDE_HAUT'
-                  ? 'bg-sky-500 text-sky-950 font-semibold'
+                  ? 'bg-accent-tertiary text-accent-foreground font-semibold shadow-sm'
                   : 'bg-foreground/5 text-muted hover:bg-foreground/10'
               }`}
             >
@@ -367,9 +395,9 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
             </button>
             <button
               onClick={() => setCategoryFilter('LEGENDE_BAS')}
-              className={`px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all ${
+              className={`px-2.5 py-1.5 rounded-lg text-xs font-medium active:scale-[0.97] transition-all ${
                 categoryFilter === 'LEGENDE_BAS'
-                  ? 'bg-indigo-500 text-white font-semibold'
+                  ? 'bg-accent-secondary text-accent-foreground font-semibold shadow-sm'
                   : 'bg-foreground/5 text-muted hover:bg-foreground/10'
               }`}
             >
@@ -380,7 +408,7 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
           <div className="flex items-center gap-1.5">
             <button
               onClick={() => setOwnershipFilter('ALL')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold active:scale-[0.97] transition-all ${
                 ownershipFilter === 'ALL'
                   ? 'bg-foreground text-background'
                   : 'bg-foreground/5 text-muted hover:bg-foreground/10'
@@ -390,19 +418,19 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
             </button>
             <button
               onClick={() => setOwnershipFilter('OWNED')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold active:scale-[0.97] transition-all ${
                 ownershipFilter === 'OWNED'
-                  ? 'bg-emerald-500 text-emerald-950'
-                  : 'bg-foreground/5 text-emerald-700 dark:text-emerald-400 hover:bg-foreground/10'
+                  ? 'bg-accent text-accent-foreground shadow-sm'
+                  : 'bg-foreground/5 text-accent hover:bg-foreground/10'
               }`}
             >
               Possédées ({counts.owned})
             </button>
             <button
               onClick={() => setOwnershipFilter('MISSING')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold active:scale-[0.97] transition-all ${
                 ownershipFilter === 'MISSING'
-                  ? 'bg-rose-500 text-white'
+                  ? 'bg-negative text-accent-foreground shadow-sm'
                   : 'bg-foreground/5 text-muted hover:bg-foreground/10'
               }`}
             >
@@ -439,7 +467,7 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
           Aucune carte ne correspond à tes critères de recherche.
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-5 items-stretch">
           {filteredCards.map((card) => (
             <CardItem
               key={card.id}
@@ -493,5 +521,6 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
         onSalesUpdated={refreshCardsAndHistory}
       />
     </div>
+    </>
   );
 }

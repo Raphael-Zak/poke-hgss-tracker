@@ -8,14 +8,15 @@
     "start": "next start",
     "lint": "eslint",
     "scrape": "tsx scripts/scrape-ebay.ts",
-    "scrape:test": "tsx scripts/scrape-ebay.ts --limit=3"
+    "scrape:test": "tsx scripts/scrape-ebay.ts --limit=3",
+    "seed:cardmarket": "tsx scripts/reset-and-seed-cardmarket.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.118.0",
     "clsx": "^2.1.1",
     "lucide-react": "^1.66.0",
-    "next": "16.4.3",
+    "next": "^16.4.6",
     "next-themes": "^0.4.6",
     "react": "19.3.0",
     "react-dom": "19.3.0",

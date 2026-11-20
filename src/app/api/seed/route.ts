@@ -76,11 +76,11 @@ export async function GET(req: NextRequest) {
       const initialHistoryRows = missingInitCards.map((card) => ({
         card_id: card.id,
         price: card.initial_price,
-        sale_date: new Date().toISOString().split('T')[0],
+        sale_date: '2026-11-15',
         sale_type: 'MANUAL_INIT',
-        platform: 'Cardmarket / eBay FR (Cote initiale)',
-        condition_detected: 'Bon état - Excellent',
-        source_title: 'Cote initiale de référence (Amorçage)',
+        platform: 'Cardmarket FR (Moyenne EX+)',
+        condition_detected: 'Excellent (EX+)',
+        source_title: 'Cote initiale de référence Cardmarket (FR / EX+)',
       }));
 
       const { error: historyError } = await supabase

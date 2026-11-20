@@ -1,6 +1,24 @@
+import fs from 'fs';
+import path from 'path';
 import { chromium } from 'playwright';
 import { Card } from '@/types/database';
 import { getServiceSupabase } from '@/lib/supabase';
+
+function findLocalWindowsBrowserExecutable(): string | undefined {
+  if (process.platform !== 'win32') return undefined;
+  const localAppData = process.env.LOCALAPPDATA || '';
+  const candidates = [
+    'C:\\Program Files\\BraveSoftware\\Brave-Browser\\Application\\brave.exe',
+    'C:\\Program Files (x86)\\BraveSoftware\\Brave-Browser\\Application\\brave.exe',
+    ...(localAppData
+      ? [path.join(localAppData, 'BraveSoftware', 'Brave-Browser', 'Application', 'brave.exe')]
+      : []),
+    'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+    'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
+    'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
+  ];
+  return candidates.find((c) => fs.existsSync(c));
+}
 
 export interface RawEbayScrapedItem {
   ebayItemId: string;
@@ -416,7 +434,9 @@ export async function runEbayScraperForCards(
     }
   >();
 
+  const localExec = findLocalWindowsBrowserExecutable();
   const browser = await chromium.launch({
+    ...(localExec ? { executablePath: localExec } : {}),
     headless: true,
     args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-blink-features=AutomationControlled'],
   });

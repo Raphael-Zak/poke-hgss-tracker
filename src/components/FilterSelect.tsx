@@ -1,0 +1,135 @@
+'use client';
+
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { Check, ChevronDown } from 'lucide-react';
+
+export interface FilterSelectOption<T extends string> {
+  value: T;
+  label: string;
+}
+
+interface FilterSelectProps<T extends string> {
+  value: T;
+  options: FilterSelectOption<T>[];
+  onChange: (value: T) => void;
+  icon?: ReactNode;
+  ariaLabel: string;
+}
+
+export default function FilterSelect<T extends string>({
+  value,
+  options,
+  onChange,
+  icon,
+  ariaLabel,
+}: FilterSelectProps<T>) {
+  const [open, setOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const listId = useId();
+
+  const selectedIndex = Math.max(
+    0,
+    options.findIndex((o) => o.value === value)
+  );
+  const selected = options[selectedIndex];
+
+  // Fermeture au clic extérieur
+  useEffect(() => {
+    if (!open) return;
+    const handler = (e: MouseEvent) => {
+      if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, [open]);
+
+  const toggle = () => {
+    if (!open) setActiveIndex(selectedIndex);
+    setOpen((o) => !o);
+  };
+
+  const choose = (v: T) => {
+    onChange(v);
+    setOpen(false);
+  };
+
+  const handleKeyDown = (e: KeyboardEvent<HTMLButtonElement>) => {
+    if (e.key === 'Escape') {
+      setOpen(false);
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      if (!open) {
+        setActiveIndex(selectedIndex);
+        setOpen(true);
+      } else {
+        setActiveIndex((i) => Math.min(options.length - 1, i + 1));
+      }
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (open) setActiveIndex((i) => Math.max(0, i - 1));
+    } else if ((e.key === 'Enter' || e.key === ' ') && open) {
+      e.preventDefault();
+      choose(options[activeIndex].value);
+    }
+  };
+
+  return (
+    <div ref={rootRef} className="relative">
+      {icon && (
+        <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none">
+          {icon}
+        </span>
+      )}
+      <button
+        type="button"
+        role="combobox"
+        aria-label={ariaLabel}
+        aria-expanded={open}
+        aria-controls={listId}
+        onClick={toggle}
+        onKeyDown={handleKeyDown}
+        className="w-full pl-10 pr-9 py-2.5 bg-background/60 border border-border rounded-xl text-sm text-foreground text-left truncate cursor-pointer active:scale-[0.99] transition-transform focus:outline-none focus:border-accent"
+      >
+        {selected?.label}
+      </button>
+      <ChevronDown
+        className={`w-4 h-4 text-muted absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none transition-transform duration-200 ${
+          open ? 'rotate-180' : ''
+        }`}
+      />
+
+      {open && (
+        <ul
+          id={listId}
+          role="listbox"
+          style={{ backgroundColor: 'var(--surface-glass)' }}
+          className="dropdown-enter glass-tooltip absolute left-0 right-0 top-full mt-1.5 z-50 max-h-64 overflow-y-auto p-1.5 rounded-xl bg-background/95 backdrop-blur-2xl border border-border shadow-2xl"
+        >
+          {options.map((opt, i) => {
+            const isSelected = opt.value === value;
+            return (
+              <li
+                key={opt.value}
+                role="option"
+                aria-selected={isSelected}
+                onMouseEnter={() => setActiveIndex(i)}
+                onClick={() => choose(opt.value)}
+                className={`flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-sm cursor-pointer transition-colors ${
+                  i === activeIndex
+                    ? 'bg-accent text-accent-foreground'
+                    : isSelected
+                      ? 'text-accent font-semibold'
+                      : 'text-foreground'
+                }`}
+              >
+                <span className="truncate">{opt.label}</span>
+                {isSelected && <Check className="w-3.5 h-3.5 shrink-0" />}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}

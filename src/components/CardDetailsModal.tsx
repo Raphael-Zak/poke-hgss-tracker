@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { CardWithCollection, PriceHistoryItem } from '@/types/database';
 import {
@@ -63,6 +63,7 @@ interface ChartPoint {
   title: string;
   condition: string | null;
   lotTotalPrice: number | null;
+  isToday?: boolean;
 }
 
 export default function CardDetailsModal({
@@ -76,6 +77,15 @@ export default function CardDetailsModal({
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (!card) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [card, onClose]);
+
   const sortedHistory = useMemo(() => {
     if (!card?.price_history) return [];
     return [...card.price_history].sort((a, b) => {
@@ -86,7 +96,7 @@ export default function CardDetailsModal({
   }, [card]);
 
   const chartData: ChartPoint[] = useMemo(() => {
-    return sortedHistory.map((item, idx) => {
+    const points: ChartPoint[] = sortedHistory.map((item, idx) => {
       // Moyenne glissante sur les 5 dernières ventes jusqu'à cet index
       const windowItems = sortedHistory.slice(Math.max(0, idx - 4), idx + 1);
       const avg =
@@ -117,6 +127,32 @@ export default function CardDetailsModal({
         lotTotalPrice: item.lot_total_price ? Number(item.lot_total_price) : null,
       };
     });
+
+    if (points.length > 0) {
+      const lastPoint = points[points.length - 1];
+      const now = new Date();
+      const todayFullDate = `Aujourd'hui (${now.toLocaleDateString('fr-FR', {
+        day: '2-digit',
+        month: 'long',
+        year: 'numeric',
+      })})`;
+
+      points.push({
+        index: points.length + 1,
+        id: 'today-projection',
+        dateLabel: "Aujourd'hui",
+        fullDate: todayFullDate,
+        salePrice: lastPoint.salePrice,
+        rollingAverage: lastPoint.rollingAverage,
+        saleType: lastPoint.saleType,
+        title: 'Prolongation de la cote actuelle jusqu’à aujourd’hui',
+        condition: null,
+        lotTotalPrice: null,
+        isToday: true,
+      });
+    }
+
+    return points;
   }, [sortedHistory]);
 
   if (!card) return null;
@@ -167,10 +203,19 @@ export default function CardDetailsModal({
   const reversedHistory = [...sortedHistory].reverse();
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-slate-950/85 backdrop-blur-sm overflow-y-auto">
-      <div className="relative w-full max-w-4xl rounded-2xl bg-slate-900 border border-slate-800 shadow-2xl my-auto max-h-[92vh] flex flex-col overflow-hidden">
+    <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      className="modal-backdrop-enter fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-background/75 backdrop-blur-md overflow-y-auto"
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        className="modal-panel-enter glass-panel relative w-full max-w-4xl rounded-2xl border border-border my-auto max-h-[92vh] flex flex-col overflow-hidden"
+      >
         {/* En-tête de la modale */}
-        <div className="flex items-start justify-between gap-4 p-5 sm:p-6 border-b border-slate-800 bg-slate-900/95">
+        <div className="flex items-start justify-between gap-4 p-5 sm:p-6 border-b border-border bg-surface/60">
           <div className="flex items-center gap-4">
             <img
               src={card.image_url}
@@ -182,61 +227,61 @@ export default function CardDetailsModal({
                   e.currentTarget.src = fallback;
                 }
               }}
-              className="w-16 h-24 sm:w-20 sm:h-28 object-contain rounded-xl bg-slate-950 p-1.5 border border-slate-800 shrink-0"
+              className="w-16 h-24 sm:w-20 sm:h-28 object-contain rounded-xl bg-foreground/5 p-1.5 border border-border shrink-0"
             />
             <div className="space-y-1.5">
               <div className="flex flex-wrap items-center gap-1.5">
                 {card.category === 'PRIME' ? (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-prime/15 text-prime border border-prime/30">
                     <Sparkles className="w-3 h-3" />
                     PRIME
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-purple-500/15 text-purple-300 border border-purple-500/30">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-legend/15 text-legend border border-legend/30">
                     LÉGENDE
                   </span>
                 )}
 
                 {card.legend_half === 'HAUT' && (
-                  <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[11px] font-bold bg-sky-500/15 text-sky-300 border border-sky-500/30">
+                  <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[11px] font-bold bg-accent-tertiary/15 text-accent-tertiary border border-accent-tertiary/30">
                     <ArrowUp className="w-3 h-3" />
                     HAUT
                   </span>
                 )}
 
                 {card.legend_half === 'BAS' && (
-                  <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[11px] font-bold bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
+                  <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[11px] font-bold bg-accent-secondary/15 text-accent-secondary border border-accent-secondary/30">
                     <ArrowDown className="w-3 h-3" />
                     BAS
                   </span>
                 )}
 
-                <span className="text-xs font-mono font-semibold text-slate-300 bg-slate-800 px-2 py-0.5 rounded">
+                <span className="text-xs font-mono font-semibold text-foreground bg-foreground/10 px-2 py-0.5 rounded">
                   {card.set_name} • {card.card_number}
                 </span>
               </div>
 
-              <h2 className="text-xl sm:text-2xl font-extrabold text-white">{card.name}</h2>
+              <h2 className="text-xl sm:text-2xl font-extrabold text-foreground">{card.name}</h2>
 
               <div className="flex flex-wrap items-center gap-4 pt-1">
                 <div>
-                  <span className="text-[11px] uppercase tracking-wider text-slate-400 block">
+                  <span className="text-[11px] uppercase tracking-wider text-muted block">
                     Cote actuelle (Moy. 5 ventes)
                   </span>
-                  <span className="text-xl font-black text-amber-400">
+                  <span className="text-xl font-black text-accent">
                     {currentPrice.toFixed(2)} €
                   </span>
                 </div>
 
-                <div className="h-7 w-px bg-slate-800 hidden sm:block" />
+                <div className="h-7 w-px bg-foreground/10 hidden sm:block" />
 
                 <div>
-                  <span className="text-[11px] uppercase tracking-wider text-slate-400 block">
+                  <span className="text-[11px] uppercase tracking-wider text-muted block">
                     Évolution vs Cote initiale ({initialPrice.toFixed(2)} €)
                   </span>
                   <span
                     className={`text-sm font-bold inline-flex items-center gap-1 ${
-                      marketEvolutionEuro >= 0 ? 'text-emerald-400' : 'text-rose-400'
+                      marketEvolutionEuro >= 0 ? 'text-accent' : 'text-negative'
                     }`}
                   >
                     {marketEvolutionEuro >= 0 ? (
@@ -252,18 +297,18 @@ export default function CardDetailsModal({
 
                 {purchasePrice !== null && (
                   <>
-                    <div className="h-7 w-px bg-slate-800 hidden sm:block" />
+                    <div className="h-7 w-px bg-foreground/10 hidden sm:block" />
                     <div>
-                      <span className="text-[11px] uppercase tracking-wider text-emerald-400/80 block">
+                      <span className="text-[11px] uppercase tracking-wider text-accent/80 block">
                         Mon prix d&apos;achat (Admin)
                       </span>
-                      <span className="text-sm font-bold text-white">
+                      <span className="text-sm font-bold text-foreground">
                         {purchasePrice.toFixed(2)} €{' '}
                         <span
                           className={
                             currentPrice - purchasePrice >= 0
-                              ? 'text-emerald-400'
-                              : 'text-rose-400'
+                              ? 'text-accent'
+                              : 'text-negative'
                           }
                         >
                           ({currentPrice - purchasePrice >= 0 ? '+' : ''}
@@ -279,7 +324,8 @@ export default function CardDetailsModal({
 
           <button
             onClick={onClose}
-            className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+            aria-label="Fermer"
+            className="p-2 rounded-xl text-muted hover:text-foreground hover:bg-foreground/10 active:scale-95 transition-all"
           >
             <X className="w-5 h-5" />
           </button>
@@ -288,21 +334,21 @@ export default function CardDetailsModal({
         {/* Corps scrollable */}
         <div className="p-5 sm:p-6 overflow-y-auto space-y-6">
           {error && (
-            <div className="p-3.5 rounded-xl bg-rose-950/50 border border-rose-500/40 text-xs text-rose-300">
+            <div className="p-3.5 rounded-xl bg-negative/15 border border-negative/40 text-xs text-negative">
               {error}
             </div>
           )}
 
           {/* Section 1 : Courbe d'évolution Recharts */}
-          <div className="p-4 sm:p-5 rounded-2xl bg-slate-950/90 border border-slate-800/90 space-y-4">
+          <div className="p-4 sm:p-5 rounded-2xl bg-foreground/5 border border-border space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                  <TrendingUp className="w-4 h-4 text-amber-400" />
+                <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
+                  <TrendingUp className="w-4 h-4 text-accent" />
                   Courbe d&apos;évolution de la cote et des ventes ({chartData.length} point
                   {chartData.length > 1 ? 's' : ''})
                 </h3>
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-muted">
                   La courbe ambrée représente la vente enregistrée et la ligne pointillée la moyenne
                   glissante.
                 </p>
@@ -316,7 +362,7 @@ export default function CardDetailsModal({
                         onClose();
                         onAddManualSaleForCard(card);
                       }}
-                      className="px-3 py-1.5 rounded-xl text-xs font-bold bg-amber-500/15 hover:bg-amber-500 text-amber-300 hover:text-slate-950 border border-amber-500/30 transition-all flex items-center gap-1.5"
+                      className="px-3 py-1.5 rounded-xl text-xs font-bold bg-accent/15 hover:bg-accent active:scale-[0.97] text-accent hover:text-accent-foreground border border-accent/30 transition-all flex items-center gap-1.5"
                     >
                       <PlusCircle className="w-3.5 h-3.5" />
                       Ajouter une vente
@@ -328,7 +374,7 @@ export default function CardDetailsModal({
                         onClose();
                         onEditCollection(card);
                       }}
-                      className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors flex items-center gap-1.5"
+                      className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-foreground/10 hover:bg-foreground/15 active:scale-[0.97] text-foreground border border-border transition-all flex items-center gap-1.5"
                     >
                       <Edit3 className="w-3.5 h-3.5" />
                       Ma fiche
@@ -339,7 +385,7 @@ export default function CardDetailsModal({
             </div>
 
             {chartData.length === 0 ? (
-              <div className="h-56 flex items-center justify-center text-xs text-slate-500">
+              <div className="h-56 flex items-center justify-center text-xs text-muted">
                 Aucune donnée d&apos;historique disponible pour cette carte.
               </div>
             ) : (
@@ -351,72 +397,132 @@ export default function CardDetailsModal({
                   >
                     <defs>
                       <linearGradient id="colorSalePrice" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#f59e0b" stopOpacity={0.35} />
-                        <stop offset="95%" stopColor="#f59e0b" stopOpacity={0.0} />
+                        <stop offset="5%" stopColor="var(--accent-primary)" stopOpacity={0.35} />
+                        <stop offset="95%" stopColor="var(--accent-primary)" stopOpacity={0.0} />
                       </linearGradient>
                     </defs>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
                     <XAxis
                       dataKey="dateLabel"
-                      stroke="#64748b"
+                      stroke="var(--muted)"
                       fontSize={11}
                       tickLine={false}
                     />
                     <YAxis
-                      stroke="#64748b"
+                      stroke="var(--muted)"
                       fontSize={11}
                       tickLine={false}
                       tickFormatter={(val) => `${val}€`}
                       domain={['auto', 'auto']}
                     />
                     <Tooltip
+                      cursor={{
+                        stroke: '#4ade80',
+                        strokeWidth: 1.5,
+                        strokeDasharray: '4 4',
+                      }}
+                      wrapperStyle={{ outline: 'none', zIndex: 40 }}
                       content={({ active, payload }) => {
                         if (!active || !payload || !payload.length) return null;
                         const point = payload[0].payload as ChartPoint;
                         return (
-                          <div className="rounded-xl bg-slate-900 border border-slate-700 p-3 shadow-xl text-xs space-y-1.5 max-w-xs">
-                            <div className="flex items-center justify-between gap-3 border-b border-slate-800 pb-1">
-                              <span className="font-bold text-slate-200">{point.fullDate}</span>
+                          <div
+                            style={{ backgroundColor: 'var(--surface-glass)' }}
+                            className="glass-tooltip dropdown-enter w-72 rounded-2xl bg-background/95 backdrop-blur-2xl border border-border shadow-2xl p-3.5 text-xs space-y-2.5"
+                          >
+                            <div className="flex items-center justify-between gap-3 border-b border-border pb-2">
+                              <span className="font-bold text-foreground truncate">
+                                {point.fullDate}
+                              </span>
                               <span
-                                className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
-                                  point.saleType === 'LOT_WEIGHTED'
-                                    ? 'bg-purple-500/20 text-purple-300'
+                                className={`px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0 ${
+                                  point.isToday
+                                    ? 'bg-average/20 text-average border-average/35'
+                                    : point.saleType === 'LOT_WEIGHTED'
+                                    ? 'bg-lot/20 text-lot border-lot/35'
                                     : point.saleType === 'SINGLE'
-                                    ? 'bg-emerald-500/20 text-emerald-300'
-                                    : 'bg-slate-800 text-slate-300'
+                                    ? 'bg-accent/20 text-accent border-accent/35'
+                                    : 'bg-foreground/10 text-foreground border-border'
                                 }`}
                               >
-                                {point.saleType === 'LOT_WEIGHTED'
+                                {point.isToday
+                                  ? 'Aujourd’hui'
+                                  : point.saleType === 'LOT_WEIGHTED'
                                   ? 'Lot pondéré'
                                   : point.saleType === 'SINGLE'
                                   ? 'Vente unitaire'
                                   : 'Cote initiale'}
                               </span>
                             </div>
-                            <p className="text-slate-300 font-medium line-clamp-2">{point.title}</p>
-                            <div className="pt-1 space-y-0.5">
-                              <div className="flex items-center justify-between">
-                                <span className="text-slate-400">Prix retenu :</span>
-                                <span className="font-extrabold text-amber-400">
-                                  {point.salePrice.toFixed(2)} €
-                                </span>
-                              </div>
-                              <div className="flex items-center justify-between">
-                                <span className="text-slate-400">Moyenne glissante :</span>
-                                <span className="font-bold text-sky-400">
-                                  {point.rollingAverage.toFixed(2)} €
-                                </span>
-                              </div>
-                              {point.lotTotalPrice !== null && (
-                                <div className="flex items-center justify-between text-[11px] text-purple-300">
-                                  <span>Prix total du lot :</span>
-                                  <span>{point.lotTotalPrice.toFixed(2)} €</span>
+
+                            <p className="text-foreground font-medium line-clamp-2 leading-snug text-left">
+                              {point.title}
+                            </p>
+
+                            <div className="pt-1 space-y-1.5 border-t border-border/60">
+                              {point.isToday ? (
+                                <div className="flex items-center justify-between gap-4">
+                                  <span className="text-muted flex items-center gap-1.5 shrink-0">
+                                    <span className="w-2 h-2 rounded-full bg-accent inline-block shrink-0" />
+                                    Dernière cote connue
+                                  </span>
+                                  <span className="font-extrabold font-mono tabular-nums text-accent text-right">
+                                    {currentPrice.toLocaleString('fr-FR', {
+                                      minimumFractionDigits: 2,
+                                      maximumFractionDigits: 2,
+                                    })}{' '}
+                                    €
+                                  </span>
+                                </div>
+                              ) : (
+                                <div className="flex items-center justify-between gap-4">
+                                  <span className="text-muted flex items-center gap-1.5 shrink-0">
+                                    <span className="w-2 h-2 rounded-full bg-accent inline-block shrink-0" />
+                                    Prix retenu
+                                  </span>
+                                  <span className="font-extrabold font-mono tabular-nums text-accent text-right">
+                                    {point.salePrice.toLocaleString('fr-FR', {
+                                      minimumFractionDigits: 2,
+                                      maximumFractionDigits: 2,
+                                    })}{' '}
+                                    €
+                                  </span>
                                 </div>
                               )}
+
+                              <div className="flex items-center justify-between gap-4">
+                                <span className="text-muted flex items-center gap-1.5 shrink-0">
+                                  <span className="w-2 h-2 rounded-full bg-average inline-block shrink-0" />
+                                  Moyenne glissante
+                                </span>
+                                <span className="font-bold font-mono tabular-nums text-average text-right">
+                                  {point.rollingAverage.toLocaleString('fr-FR', {
+                                    minimumFractionDigits: 2,
+                                    maximumFractionDigits: 2,
+                                  })}{' '}
+                                  €
+                                </span>
+                              </div>
+
+                              {point.lotTotalPrice !== null && (
+                                <div className="flex items-center justify-between gap-4 text-[11px] text-lot">
+                                  <span className="shrink-0">Prix total du lot</span>
+                                  <span className="font-mono tabular-nums font-semibold text-right">
+                                    {point.lotTotalPrice.toLocaleString('fr-FR', {
+                                      minimumFractionDigits: 2,
+                                      maximumFractionDigits: 2,
+                                    })}{' '}
+                                    €
+                                  </span>
+                                </div>
+                              )}
+
                               {point.condition && (
-                                <div className="flex items-center justify-between text-[11px] text-slate-400">
-                                  <span>État :</span>
-                                  <span className="text-slate-200">{point.condition}</span>
+                                <div className="flex items-center justify-between gap-4 text-[11px] text-muted pt-1 border-t border-border/60">
+                                  <span className="shrink-0">État détecté</span>
+                                  <span className="text-foreground font-semibold text-right">
+                                    {point.condition}
+                                  </span>
                                 </div>
                               )}
                             </div>
@@ -427,12 +533,12 @@ export default function CardDetailsModal({
                     {purchasePrice !== null && (
                       <ReferenceLine
                         y={purchasePrice}
-                        stroke="#10b981"
+                        stroke="var(--accent-secondary)"
                         strokeDasharray="4 4"
                         label={{
                           value: `Mon achat (${purchasePrice.toFixed(2)}€)`,
                           position: 'insideTopRight',
-                          fill: '#10b981',
+                          fill: 'var(--accent-secondary)',
                           fontSize: 11,
                         }}
                       />
@@ -441,17 +547,28 @@ export default function CardDetailsModal({
                       type="monotone"
                       dataKey="salePrice"
                       name="Prix de vente"
-                      stroke="#f59e0b"
+                      stroke="var(--accent-primary)"
                       strokeWidth={2.5}
                       fillOpacity={1}
                       fill="url(#colorSalePrice)"
-                      activeDot={{ r: 5, strokeWidth: 0, fill: '#fbbf24' }}
+                      activeDot={(props: { cx?: number; cy?: number; payload?: ChartPoint }) =>
+                        props.payload?.isToday || props.cx == null || props.cy == null ? (
+                          <g />
+                        ) : (
+                          <circle
+                            cx={props.cx}
+                            cy={props.cy}
+                            r={5}
+                            fill="var(--accent-primary)"
+                          />
+                        )
+                      }
                     />
                     <Area
                       type="monotone"
                       dataKey="rollingAverage"
                       name="Moyenne glissante (5 ventes)"
-                      stroke="#38bdf8"
+                      stroke="var(--accent-average)"
                       strokeWidth={2}
                       strokeDasharray="4 4"
                       fillOpacity={0}
@@ -465,11 +582,11 @@ export default function CardDetailsModal({
           {/* Section 2 : Historique détaillé des ventes */}
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                <History className="w-4 h-4 text-amber-400" />
+              <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
+                <History className="w-4 h-4 text-accent" />
                 Historique des ventes validées ({reversedHistory.length})
               </h3>
-              <span className="text-[11px] text-slate-400">
+              <span className="text-[11px] text-muted">
                 Les 5 ventes les plus récentes déterminent la cote actuelle
               </span>
             </div>
@@ -482,20 +599,20 @@ export default function CardDetailsModal({
                     key={item.id}
                     className={`p-3.5 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors ${
                       isIncludedInMovingAvg
-                        ? 'bg-slate-950/90 border-slate-800'
-                        : 'bg-slate-950/40 border-slate-800/50 opacity-75'
+                        ? 'bg-foreground/5 border-border'
+                        : 'bg-foreground/5 border-border opacity-75'
                     }`}
                   >
                     <div className="space-y-1 min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         {item.sale_type === 'SINGLE' && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-accent/15 text-accent border border-accent/30">
                             <Tag className="w-3 h-3" />
                             Vente unitaire
                           </span>
                         )}
                         {item.sale_type === 'LOT_WEIGHTED' && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-purple-500/15 text-purple-300 border border-purple-500/30">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-lot/15 text-lot border border-lot/30">
                             <Layers className="w-3 h-3" />
                             Lot pondéré
                             {item.lot_total_price
@@ -504,41 +621,41 @@ export default function CardDetailsModal({
                           </span>
                         )}
                         {item.sale_type === 'MANUAL_INIT' && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-800 text-slate-300 border border-slate-700">
-                            <ShieldCheck className="w-3 h-3 text-amber-400" />
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-foreground/10 text-foreground border border-border">
+                            <ShieldCheck className="w-3 h-3 text-accent" />
                             Cote initiale
                           </span>
                         )}
 
                         {isIncludedInMovingAvg && (
-                          <span className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded bg-amber-500/10 text-amber-300 border border-amber-500/20">
+                          <span className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded bg-accent/10 text-accent border border-accent/20">
                             Top 5 actif
                           </span>
                         )}
 
-                        <span className="text-xs text-slate-400 flex items-center gap-1">
+                        <span className="text-xs text-muted flex items-center gap-1">
                           <Calendar className="w-3 h-3" />
                           {new Date(item.sale_date).toLocaleDateString('fr-FR')}
                         </span>
 
                         {item.condition_detected && (
-                          <span className="text-xs text-slate-300 bg-slate-900 px-2 py-0.5 rounded border border-slate-800">
+                          <span className="text-xs text-foreground bg-surface px-2 py-0.5 rounded border border-border">
                             {item.condition_detected}
                           </span>
                         )}
                       </div>
 
-                      <p className="text-xs sm:text-sm text-slate-200 font-medium truncate">
+                      <p className="text-xs sm:text-sm text-foreground font-medium truncate">
                         {item.source_title || item.platform}
                       </p>
                     </div>
 
                     <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
                       <div className="text-right">
-                        <span className="text-base font-extrabold text-amber-400">
+                        <span className="text-base font-extrabold text-accent">
                           {Number(item.price).toFixed(2)} €
                         </span>
-                        <span className="block text-[10px] text-slate-500">{item.platform}</span>
+                        <span className="block text-[10px] text-muted">{item.platform}</span>
                       </div>
 
                       {item.source_url && (
@@ -546,7 +663,7 @@ export default function CardDetailsModal({
                           href={item.source_url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="p-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-amber-400 border border-slate-800 transition-colors"
+                          className="p-2 rounded-lg bg-surface hover:bg-foreground/10 text-foreground hover:text-accent border border-border transition-colors"
                           title="Voir l'annonce source"
                         >
                           <ExternalLink className="w-4 h-4" />
@@ -557,7 +674,7 @@ export default function CardDetailsModal({
                         <button
                           onClick={() => handleDeleteSale(item)}
                           disabled={deletingId === item.id}
-                          className="p-2 rounded-lg bg-slate-900 hover:bg-rose-950/80 text-slate-400 hover:text-rose-300 border border-slate-800 hover:border-rose-500/40 transition-colors disabled:opacity-50"
+                          className="p-2 rounded-lg bg-surface hover:bg-negative/15 text-muted hover:text-negative border border-border hover:border-negative/40 active:scale-95 transition-all disabled:opacity-50"
                           title="Supprimer cette entrée de l'historique"
                         >
                           <Trash2 className="w-4 h-4" />

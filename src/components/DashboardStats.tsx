@@ -2,6 +2,7 @@
 
 import { useMemo } from 'react';
 import { CardWithCollection } from '@/types/database';
+import AnimatedCounter from './AnimatedCounter';
 import {
   Trophy,
   Sparkles,
@@ -9,9 +10,9 @@ import {
   Wallet,
   TrendingUp,
   TrendingDown,
-  Target,
   Coins,
   Lock,
+  Layers,
 } from 'lucide-react';
 
 interface DashboardStatsProps {
@@ -42,7 +43,7 @@ export default function DashboardStats({ cards, isAdmin }: DashboardStatsProps) 
     const legendeOwned = legendeCards.filter((c) => c.collection?.is_owned).length;
     const legendePercent = legendeTotal > 0 ? Math.round((legendeOwned / legendeTotal) * 100) : 0;
 
-    // Valeurs de marché (publiques)
+    // Valeurs de marché
     const totalSetMarketValue = cards.reduce(
       (sum, c) => sum + Number(c.current_market_price || 0),
       0
@@ -55,6 +56,10 @@ export default function DashboardStats({ cards, isAdmin }: DashboardStatsProps) 
       (sum, c) => sum + Number(c.current_market_price || 0),
       0
     );
+    const valueCoveragePercent =
+      totalSetMarketValue > 0
+        ? Math.round((ownedMarketValue / totalSetMarketValue) * 100)
+        : 0;
 
     // Indicateurs financiers privés (Option A : PNL calculé uniquement sur les cartes possédées avec un prix d'achat renseigné)
     const ownedWithPurchasePrice = ownedCards.filter(
@@ -89,6 +94,7 @@ export default function DashboardStats({ cards, isAdmin }: DashboardStatsProps) 
       totalSetMarketValue,
       ownedMarketValue,
       remainingBudget,
+      valueCoveragePercent,
       totalInvested,
       pnlEuro,
       pnlPercent,
@@ -99,174 +105,167 @@ export default function DashboardStats({ cards, isAdmin }: DashboardStatsProps) 
   const isPositivePnl = stats.pnlEuro >= 0;
 
   return (
-    <section className="space-y-4">
-      {/* Bloc 1 : Barres de progression de la collection */}
-      <div className="p-5 rounded-2xl bg-slate-900/90 border border-slate-800 shadow-xl">
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Jauge Globale */}
-          <div className="space-y-2.5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
-                <Trophy className="w-4 h-4 text-emerald-400" />
-                Progression Globale
+    <section aria-label="Tableau de bord financier et progression" className="space-y-4">
+      {/* Bento Grid : Widgets Financiers (Haut) + Jauges Master Set (Bas) */}
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
+        {/* Carte 1 (Publique & Admin) : Valeur Totale Estimée du Master Set */}
+        <div
+          className={`relative overflow-hidden rounded-2xl bg-surface backdrop-blur-md border border-border hover:border-accent-tertiary/40 transition-colors shadow-xl flex flex-col justify-between ${
+            isAdmin
+              ? 'p-5 md:col-span-6 lg:col-span-3'
+              : 'p-6 sm:p-8 col-span-full'
+          }`}
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <span
+                className={`font-bold uppercase tracking-wider block ${
+                  isAdmin ? 'text-[11px] text-muted' : 'text-xs tracking-widest text-accent-tertiary'
+                }`}
+              >
+                Valeur Totale Estimée
               </span>
-              <span className="text-sm font-extrabold text-white">
-                {stats.ownedCount} <span className="text-slate-500">/ {stats.totalCards}</span>{' '}
-                <span className="ml-1 text-xs font-bold text-emerald-400">
-                  ({stats.globalPercent}%)
-                </span>
+              <span className={`text-muted mt-0.5 block ${isAdmin ? 'text-xs' : 'text-xs sm:text-sm mt-1'}`}>
+                Cote cumulée du Master Set ({stats.totalCards} cartes)
               </span>
             </div>
-            <div className="h-3 w-full rounded-full bg-slate-950 border border-slate-800 overflow-hidden p-0.5">
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-500"
-                style={{ width: `${stats.globalPercent}%` }}
-              />
+            <div
+              className={`rounded-xl bg-accent-tertiary/10 text-accent-tertiary border border-accent-tertiary/25 shrink-0 ${
+                isAdmin ? 'p-2.5' : 'p-3 rounded-2xl'
+              }`}
+            >
+              <Layers className={isAdmin ? 'w-4 h-4' : 'w-5 h-5'} />
             </div>
-            <p className="text-[11px] text-slate-400">
-              {stats.missingCount === 0
-                ? 'Master Set 100% complété !'
-                : `Encore ${stats.missingCount} carte(s) à acquérir pour terminer le set.`}
-            </p>
           </div>
 
-          {/* Jauge Cartes Prime */}
-          <div className="space-y-2.5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-amber-300/90 flex items-center gap-1.5">
-                <Sparkles className="w-4 h-4 text-amber-400" />
-                Cartes Prime
-              </span>
-              <span className="text-sm font-extrabold text-white">
-                {stats.primeOwned} <span className="text-slate-500">/ {stats.primeTotal}</span>{' '}
-                <span className="ml-1 text-xs font-bold text-amber-400">
-                  ({stats.primePercent}%)
-                </span>
+          <div className={isAdmin ? 'mt-4' : 'mt-6'}>
+            <div className="flex items-baseline gap-3 flex-wrap">
+              <p
+                className={`font-extrabold font-mono tracking-tight text-foreground ${
+                  isAdmin ? 'text-2xl sm:text-3xl' : 'text-4xl sm:text-5xl'
+                }`}
+              >
+                <AnimatedCounter value={stats.totalSetMarketValue} decimals={2} suffix=" €" />
+              </p>
+              <span
+                className={`rounded-full font-bold bg-accent-tertiary/15 text-accent-tertiary border border-accent-tertiary/25 ${
+                  isAdmin ? 'px-2 py-0.5 text-[11px]' : 'px-3 py-1 text-xs'
+                }`}
+              >
+                {stats.primeTotal} Prime • {stats.legendeTotal} Légende
               </span>
             </div>
-            <div className="h-3 w-full rounded-full bg-slate-950 border border-slate-800 overflow-hidden p-0.5">
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-amber-500 to-yellow-400 transition-all duration-500"
-                style={{ width: `${stats.primePercent}%` }}
-              />
-            </div>
-            <p className="text-[11px] text-slate-400">
-              {stats.primeTotal - stats.primeOwned} carte(s) Prime manquante(s)
-            </p>
-          </div>
 
-          {/* Jauge Cartes Légende */}
-          <div className="space-y-2.5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-purple-300/90 flex items-center gap-1.5">
-                <BookOpen className="w-4 h-4 text-purple-400" />
-                Moitiés Légende
-              </span>
-              <span className="text-sm font-extrabold text-white">
-                {stats.legendeOwned} <span className="text-slate-500">/ {stats.legendeTotal}</span>{' '}
-                <span className="ml-1 text-xs font-bold text-purple-400">
-                  ({stats.legendePercent}%)
-                </span>
+            <div
+              className={`border-t border-border/70 flex items-center justify-between text-muted ${
+                isAdmin ? 'mt-3 pt-2.5 text-xs' : 'mt-5 pt-3.5 text-xs sm:text-sm'
+              }`}
+            >
+              <span>Reste à acquérir ({stats.missingCount})</span>
+              <span className="font-semibold text-foreground">
+                <AnimatedCounter value={stats.remainingBudget} decimals={2} suffix=" €" />
               </span>
             </div>
-            <div className="h-3 w-full rounded-full bg-slate-950 border border-slate-800 overflow-hidden p-0.5">
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-purple-500 to-indigo-400 transition-all duration-500"
-                style={{ width: `${stats.legendePercent}%` }}
-              />
-            </div>
-            <p className="text-[11px] text-slate-400">
-              {stats.legendeTotal - stats.legendeOwned} moitié(s) de Légende manquante(s)
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* Bloc 2 : Cartes de synthèse (Marché public + Indicateurs financiers Admin) */}
-      <div
-        className={`grid grid-cols-1 gap-4 ${
-          isAdmin ? 'sm:grid-cols-2 lg:grid-cols-4' : 'sm:grid-cols-2'
-        }`}
-      >
-        {/* Carte 1 (Publique) : Valeur marchande de la collection */}
-        <div className="p-4 rounded-2xl bg-slate-900/90 border border-slate-800 flex flex-col justify-between">
-          <div className="flex items-center justify-between text-xs text-slate-400">
-            <span className="font-medium">Valeur de ma Collection</span>
-            <div className="p-2 rounded-xl bg-amber-500/10 text-amber-400 border border-amber-500/20">
-              <Coins className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="mt-3">
-            <p className="text-2xl font-extrabold text-amber-400">
-              {stats.ownedMarketValue.toFixed(2)} €
-            </p>
-            <p className="text-[11px] text-slate-400 mt-1">
-              Cote cumulée des {stats.ownedCount} carte(s) possédée(s)
-            </p>
           </div>
         </div>
 
-        {/* Carte 2 (Publique) : Budget restant estimé pour finir le set */}
-        <div className="p-4 rounded-2xl bg-slate-900/90 border border-slate-800 flex flex-col justify-between">
-          <div className="flex items-center justify-between text-xs text-slate-400">
-            <span className="font-medium">Budget Restant Estimé</span>
-            <div className="p-2 rounded-xl bg-sky-500/10 text-sky-400 border border-sky-500/20">
-              <Target className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="mt-3">
-            <p className="text-2xl font-extrabold text-white">
-              {stats.remainingBudget.toFixed(2)} €
-            </p>
-            <p className="text-[11px] text-slate-400 mt-1">
-              Pour les {stats.missingCount} carte(s) manquante(s) • Set complet :{' '}
-              <strong className="text-slate-300">{stats.totalSetMarketValue.toFixed(2)} €</strong>
-            </p>
-          </div>
-        </div>
-
-        {/* Cartes 3 & 4 (Privées : affichées uniquement en mode Administrateur) */}
+        {/* Cartes 2, 3 & 4 (Privées : affichées uniquement en mode Administrateur) */}
         {isAdmin && (
           <>
+            {/* Carte 2 (Admin) : Valeur de ma Collection */}
+            <div className="relative overflow-hidden p-5 rounded-2xl bg-surface backdrop-blur-md border border-accent/35 hover:border-accent/60 transition-colors shadow-xl flex flex-col justify-between md:col-span-6 lg:col-span-3">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-accent flex items-center gap-1.5">
+                    <Lock className="w-3 h-3" />
+                    Valeur de ma Collection
+                  </span>
+                  <span className="text-xs text-muted mt-0.5 block">
+                    Cote actuelle des cartes possédées
+                  </span>
+                </div>
+                <div className="p-2.5 rounded-xl bg-accent/10 text-accent border border-accent/25 shrink-0">
+                  <Coins className="w-4 h-4" />
+                </div>
+              </div>
+
+              <div className="mt-4">
+                <div className="flex items-baseline gap-2.5 flex-wrap">
+                  <p className="text-2xl sm:text-3xl font-extrabold font-mono tracking-tight text-accent">
+                    <AnimatedCounter value={stats.ownedMarketValue} decimals={2} suffix=" €" />
+                  </p>
+                  <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-accent/15 text-accent border border-accent/25">
+                    <AnimatedCounter value={stats.valueCoveragePercent} suffix="%" /> du set
+                  </span>
+                </div>
+
+                <div className="mt-3 pt-2.5 border-t border-border/70 flex items-center justify-between text-xs text-muted">
+                  <span>Cartes possédées</span>
+                  <span className="font-semibold font-mono text-foreground">
+                    <AnimatedCounter value={stats.ownedCount} /> / {stats.totalCards}
+                  </span>
+                </div>
+              </div>
+            </div>
+
             {/* Carte 3 (Admin) : Coût Total Investi */}
-            <div className="p-4 rounded-2xl bg-slate-900/90 border border-emerald-500/30 flex flex-col justify-between">
-              <div className="flex items-center justify-between text-xs text-slate-400">
-                <span className="font-medium flex items-center gap-1.5 text-emerald-300">
-                  <Lock className="w-3 h-3" />
-                  Coût Total Investi
-                </span>
-                <div className="p-2 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+            <div className="relative overflow-hidden p-5 rounded-2xl bg-surface backdrop-blur-md border border-accent/35 hover:border-accent/60 transition-colors shadow-xl flex flex-col justify-between md:col-span-6 lg:col-span-3">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-accent flex items-center gap-1.5">
+                    <Lock className="w-3 h-3" />
+                    Coût Total Investi
+                  </span>
+                  <span className="text-xs text-muted mt-0.5 block">
+                    Total des acquisitions saisies
+                  </span>
+                </div>
+                <div className="p-2.5 rounded-xl bg-accent/10 text-accent border border-accent/25 shrink-0">
                   <Wallet className="w-4 h-4" />
                 </div>
               </div>
-              <div className="mt-3">
-                <p className="text-2xl font-extrabold text-white">
-                  {stats.totalInvested.toFixed(2)} €
+
+              <div className="mt-4">
+                <p className="text-2xl sm:text-3xl font-extrabold font-mono tracking-tight text-foreground">
+                  <AnimatedCounter value={stats.totalInvested} decimals={2} suffix=" €" />
                 </p>
-                <p className="text-[11px] text-slate-400 mt-1">
-                  Sur {stats.pricedOwnedCount} carte(s) avec prix d&apos;achat renseigné
-                </p>
+
+                <div className="mt-3 pt-2.5 border-t border-border/70 flex items-center justify-between text-xs text-muted">
+                  <span>Fiches avec prix d&apos;achat</span>
+                  <span className="font-semibold font-mono text-foreground">
+                    <AnimatedCounter value={stats.pricedOwnedCount} /> / {stats.ownedCount}
+                  </span>
+                </div>
               </div>
             </div>
 
             {/* Carte 4 (Admin) : PNL Latent (€ et %) */}
             <div
-              className={`p-4 rounded-2xl border flex flex-col justify-between ${
+              className={`relative overflow-hidden p-5 rounded-2xl backdrop-blur-md border transition-colors shadow-xl flex flex-col justify-between md:col-span-6 lg:col-span-3 ${
                 isPositivePnl
-                  ? 'bg-emerald-950/20 border-emerald-500/40'
-                  : 'bg-rose-950/20 border-rose-500/40'
+                  ? 'bg-accent/10 border-accent/45 hover:border-accent/70'
+                  : 'bg-negative/10 border-negative/45 hover:border-negative/70'
               }`}
             >
-              <div className="flex items-center justify-between text-xs text-slate-400">
-                <span className="font-medium flex items-center gap-1.5 text-slate-200">
-                  <Lock className="w-3 h-3 text-amber-400" />
-                  PNL Latent (Plus/Moins-value)
-                </span>
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <span
+                    className={`text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 ${
+                      isPositivePnl ? 'text-accent' : 'text-negative'
+                    }`}
+                  >
+                    <Lock className="w-3 h-3" />
+                    PNL Latent
+                  </span>
+                  <span className="text-xs text-muted mt-0.5 block">
+                    Plus/Moins-value sur portefeuille
+                  </span>
+                </div>
                 <div
-                  className={`p-2 rounded-xl border ${
+                  className={`p-2.5 rounded-xl border shrink-0 ${
                     isPositivePnl
-                      ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
-                      : 'bg-rose-500/10 text-rose-400 border-rose-500/20'
+                      ? 'bg-accent/15 text-accent border-accent/30'
+                      : 'bg-negative/15 text-negative border-negative/30'
                   }`}
                 >
                   {isPositivePnl ? (
@@ -276,34 +275,141 @@ export default function DashboardStats({ cards, isAdmin }: DashboardStatsProps) 
                   )}
                 </div>
               </div>
-              <div className="mt-3">
-                <div className="flex items-baseline gap-2 flex-wrap">
+
+              <div className="mt-4">
+                <div className="flex items-baseline gap-2.5 flex-wrap">
                   <p
-                    className={`text-2xl font-extrabold ${
-                      isPositivePnl ? 'text-emerald-400' : 'text-rose-400'
+                    className={`text-2xl sm:text-3xl font-extrabold font-mono tracking-tight ${
+                      isPositivePnl ? 'text-accent' : 'text-negative'
                     }`}
                   >
-                    {isPositivePnl ? `+${stats.pnlEuro.toFixed(2)} €` : `${stats.pnlEuro.toFixed(2)} €`}
+                    <AnimatedCounter
+                      value={stats.pnlEuro}
+                      decimals={2}
+                      prefix={isPositivePnl ? '+' : ''}
+                      suffix=" €"
+                    />
                   </p>
                   {stats.pnlPercent !== null && (
                     <span
                       className={`px-2 py-0.5 rounded-full text-xs font-bold ${
                         isPositivePnl
-                          ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
-                          : 'bg-rose-500/20 text-rose-300 border border-rose-500/30'
+                          ? 'bg-accent/20 text-accent border border-accent/35'
+                          : 'bg-negative/20 text-negative border border-negative/35'
                       }`}
                     >
-                      {isPositivePnl ? `+${stats.pnlPercent}%` : `${stats.pnlPercent}%`}
+                      <AnimatedCounter
+                        value={stats.pnlPercent}
+                        decimals={1}
+                        prefix={isPositivePnl ? '+' : ''}
+                        suffix="%"
+                      />
                     </span>
                   )}
                 </div>
-                <p className="text-[11px] text-slate-400 mt-1">
-                  Calculé sur les {stats.pricedOwnedCount} carte(s) avec prix d&apos;achat
-                </p>
+
+                <div className="mt-3 pt-2.5 border-t border-border/70 flex items-center justify-between text-xs text-muted">
+                  <span>Base de calcul</span>
+                  <span className="font-semibold font-mono text-foreground">
+                    {stats.pricedOwnedCount} carte{stats.pricedOwnedCount > 1 ? 's' : ''} pricée
+                    {stats.pricedOwnedCount > 1 ? 's' : ''}
+                  </span>
+                </div>
               </div>
             </div>
           </>
         )}
+
+        {/* Panneau Bento inférieur (12 colonnes) : Jauges de progression par série */}
+        <div className="md:col-span-12 p-5 rounded-2xl bg-surface backdrop-blur-md border border-border shadow-xl">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:divide-x lg:divide-border/70">
+            {/* Jauge Globale */}
+            <div className="space-y-2.5 lg:pr-6">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold uppercase tracking-wider text-foreground flex items-center gap-1.5">
+                  <Trophy className="w-4 h-4 text-accent" />
+                  Progression Globale
+                </span>
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-extrabold font-mono text-foreground">
+                    <AnimatedCounter value={stats.ownedCount} />{' '}
+                    <span className="text-muted font-normal">/ {stats.totalCards}</span>
+                  </span>
+                  <span className="px-2 py-0.5 rounded-md text-xs font-bold bg-accent/15 text-accent border border-accent/25">
+                    <AnimatedCounter value={stats.globalPercent} suffix="%" />
+                  </span>
+                </div>
+              </div>
+              <div className="h-3 w-full rounded-full bg-foreground/10 border border-border overflow-hidden p-0.5">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-accent to-accent-secondary transition-all duration-700 ease-out"
+                  style={{ width: `${stats.globalPercent}%` }}
+                />
+              </div>
+              <p className="text-[11px] text-muted">
+                {stats.missingCount === 0
+                  ? 'Master Set 100% complété !'
+                  : `Encore ${stats.missingCount} carte(s) à acquérir pour terminer le set.`}
+              </p>
+            </div>
+
+            {/* Jauge Cartes Prime */}
+            <div className="space-y-2.5 lg:px-6">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold uppercase tracking-wider text-prime flex items-center gap-1.5">
+                  <Sparkles className="w-4 h-4 text-prime" />
+                  Cartes Prime
+                </span>
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-extrabold font-mono text-foreground">
+                    <AnimatedCounter value={stats.primeOwned} />{' '}
+                    <span className="text-muted font-normal">/ {stats.primeTotal}</span>
+                  </span>
+                  <span className="px-2 py-0.5 rounded-md text-xs font-bold bg-prime/15 text-prime border border-prime/30">
+                    <AnimatedCounter value={stats.primePercent} suffix="%" />
+                  </span>
+                </div>
+              </div>
+              <div className="h-3 w-full rounded-full bg-foreground/10 border border-border overflow-hidden p-0.5">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-prime to-prime/70 transition-all duration-700 ease-out"
+                  style={{ width: `${stats.primePercent}%` }}
+                />
+              </div>
+              <p className="text-[11px] text-muted">
+                {stats.primeTotal - stats.primeOwned} carte(s) Prime manquante(s)
+              </p>
+            </div>
+
+            {/* Jauge Cartes Légende */}
+            <div className="space-y-2.5 lg:pl-6">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold uppercase tracking-wider text-legend flex items-center gap-1.5">
+                  <BookOpen className="w-4 h-4 text-legend" />
+                  Moitiés Légende
+                </span>
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-extrabold font-mono text-foreground">
+                    <AnimatedCounter value={stats.legendeOwned} />{' '}
+                    <span className="text-muted font-normal">/ {stats.legendeTotal}</span>
+                  </span>
+                  <span className="px-2 py-0.5 rounded-md text-xs font-bold bg-legend/15 text-legend border border-legend/30">
+                    <AnimatedCounter value={stats.legendePercent} suffix="%" />
+                  </span>
+                </div>
+              </div>
+              <div className="h-3 w-full rounded-full bg-foreground/10 border border-border overflow-hidden p-0.5">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-legend to-legend/70 transition-all duration-700 ease-out"
+                  style={{ width: `${stats.legendePercent}%` }}
+                />
+              </div>
+              <p className="text-[11px] text-muted">
+                {stats.legendeTotal - stats.legendeOwned} moitié(s) de Légende manquante(s)
+              </p>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
   );

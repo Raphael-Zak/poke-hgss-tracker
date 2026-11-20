@@ -1,6 +1,7 @@
 'use client';
 
 import { CardWithCollection } from '@/types/database';
+import { useCardTilt } from '@/hooks/useCardTilt';
 import {
   CheckCircle2,
   CircleDashed,
@@ -40,10 +41,8 @@ export default function CardItem({
   onViewDetails,
 }: CardItemProps) {
   const isOwned = card.collection?.is_owned ?? false;
+  const { targetRef: tiltRef, handlers: tiltHandlers } = useCardTilt<HTMLDivElement>();
   const purchasePrice = card.collection?.purchase_price ?? null;
-  const purchaseDate = card.collection?.purchase_date ?? null;
-  const condition = card.collection?.condition ?? null;
-  const sourceNotes = card.collection?.source_notes ?? null;
   const salesCount = card.price_history?.length ?? 1;
 
   const priceDiff =
@@ -53,192 +52,174 @@ export default function CardItem({
 
   return (
     <div
-      className={`group relative flex flex-col rounded-2xl border transition-all duration-300 overflow-hidden ${
+      className={`group relative h-full flex flex-col justify-between rounded-2xl border transition-all duration-300 overflow-hidden ${
         isOwned
-          ? 'bg-slate-900/90 border-emerald-500/50 shadow-lg shadow-emerald-950/20 hover:border-emerald-400'
-          : 'bg-slate-900/50 border-slate-800 hover:border-amber-500/50 hover:bg-slate-900/80'
+          ? 'bg-surface backdrop-blur-md border-accent/50 shadow-lg shadow-accent/10 hover:border-accent'
+          : 'bg-surface/60 backdrop-blur-md border-border hover:border-accent/50 hover:bg-surface'
       }`}
     >
-      {/* En-tête de la carte : Catégorie + Moitié Haut/Bas + Statut Collection */}
-      <div className="flex items-center justify-between gap-2 px-3.5 pt-3.5 pb-2">
-        <div className="flex items-center gap-1.5 flex-wrap">
-          {card.category === 'PRIME' ? (
-            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30">
-              <Sparkles className="w-3 h-3" />
-              PRIME
+      {/* Zone 1 (Top) : Badges + Image + Titre + Cote */}
+      <div>
+        {/* En-tête de la carte : Catégorie + Moitié Haut/Bas + Statut Collection */}
+        <div className="h-10 flex flex-nowrap items-center justify-between gap-2 px-3.5 pt-2 pb-1">
+          <div className="flex flex-nowrap items-center gap-1.5 min-w-0">
+            {card.category === 'PRIME' ? (
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-prime/15 text-prime border border-prime/30 shrink-0">
+                <Sparkles className="w-3 h-3" />
+                PRIME
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-legend/15 text-legend border border-legend/30 shrink-0">
+                LÉGENDE
+              </span>
+            )}
+
+            {card.legend_half === 'HAUT' && (
+              <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[11px] font-bold bg-accent-tertiary/15 text-accent-tertiary border border-accent-tertiary/30 shrink-0">
+                <ArrowUp className="w-3 h-3" />
+                HAUT
+              </span>
+            )}
+
+            {card.legend_half === 'BAS' && (
+              <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[11px] font-bold bg-accent-secondary/15 text-accent-secondary border border-accent-secondary/30 shrink-0">
+                <ArrowDown className="w-3 h-3" />
+                BAS
+              </span>
+            )}
+          </div>
+
+          {isOwned ? (
+            <span
+              title="Possédée"
+              aria-label="Possédée"
+              className="inline-flex items-center justify-center p-1 rounded-full bg-accent/20 text-accent border border-accent/40 shrink-0"
+            >
+              <CheckCircle2 className="w-3.5 h-3.5" />
             </span>
           ) : (
-            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-purple-500/15 text-purple-300 border border-purple-500/30">
-              LÉGENDE
-            </span>
-          )}
-
-          {card.legend_half === 'HAUT' && (
-            <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[11px] font-bold bg-sky-500/15 text-sky-300 border border-sky-500/30">
-              <ArrowUp className="w-3 h-3" />
-              HAUT
-            </span>
-          )}
-
-          {card.legend_half === 'BAS' && (
-            <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[11px] font-bold bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
-              <ArrowDown className="w-3 h-3" />
-              BAS
+            <span
+              title="Manquante"
+              aria-label="Manquante"
+              className="inline-flex items-center justify-center p-1 rounded-full bg-foreground/10 text-muted border border-border shrink-0"
+            >
+              <CircleDashed className="w-3.5 h-3.5" />
             </span>
           )}
         </div>
 
-        {isOwned ? (
-          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
-            <CheckCircle2 className="w-3.5 h-3.5" />
-            Possédée
-          </span>
-        ) : (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-slate-800 text-slate-400 border border-slate-700">
-            <CircleDashed className="w-3.5 h-3.5" />
-            Manquante
-          </span>
-        )}
-      </div>
-
-      {/* Visuel de la carte */}
-      <div
-        onClick={() => onViewDetails?.(card)}
-        className="relative flex items-center justify-center p-4 bg-gradient-to-b from-slate-950/40 to-slate-950/80 cursor-pointer"
-        title="Voir le graphique d'évolution et l'historique des ventes"
-      >
-        <img
-          src={card.image_url}
-          alt={`${card.name} ${card.card_number}`}
-          loading="lazy"
-          onError={(e) => {
-            const fallback = getFallbackImageUrl(card.id);
-            if (e.currentTarget.src !== fallback) {
-              e.currentTarget.src = fallback;
-            }
-          }}
-          className={`w-full max-w-[210px] aspect-[2.5/3.5] object-contain rounded-lg transition-transform duration-300 group-hover:scale-105 ${
-            !isOwned
-              ? 'opacity-80 group-hover:opacity-100'
-              : 'drop-shadow-[0_0_12px_rgba(16,185,129,0.2)]'
-          }`}
-        />
-      </div>
-
-      {/* Informations de la carte */}
-      <div className="flex flex-col flex-1 justify-between p-4 pt-3 border-t border-slate-800/80">
-        <div>
-          <div className="flex items-baseline justify-between gap-2">
-            <h3 className="font-bold text-base text-slate-100 group-hover:text-amber-300 transition-colors">
-              {card.name}
-            </h3>
+        {/* Visuel de la carte */}
+        <div
+          onClick={() => onViewDetails?.(card)}
+          {...tiltHandlers}
+          className="relative flex items-center justify-center p-4 bg-gradient-to-b from-foreground/5 to-foreground/10 cursor-pointer"
+          title="Voir le graphique d'évolution et l'historique des ventes"
+        >
+          <div ref={tiltRef} className="card-tilt card-holo w-full max-w-[210px]">
+            <img
+              src={card.image_url}
+              alt={`${card.name} ${card.card_number}`}
+              loading="lazy"
+              onError={(e) => {
+                const fallback = getFallbackImageUrl(card.id);
+                if (e.currentTarget.src !== fallback) {
+                  e.currentTarget.src = fallback;
+                }
+              }}
+              className={`w-full aspect-[2.5/3.5] object-contain rounded-lg ${
+                !isOwned
+                  ? 'opacity-80 group-hover:opacity-100'
+                  : 'drop-shadow-[0_0_12px_var(--glow-1)]'
+              }`}
+            />
           </div>
-          <p className="text-xs text-slate-400 mt-0.5 flex items-center justify-between">
-            <span>{card.set_name}</span>
-            <span className="font-mono font-semibold text-slate-300 bg-slate-800/80 px-1.5 py-0.5 rounded">
-              {card.card_number}
-            </span>
-          </p>
         </div>
 
-        {/* Bloc Financier & Détails de Collection */}
-        <div className="mt-4 pt-3 border-t border-slate-800/60 space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-xs text-slate-400 flex items-center gap-1">
-              <TrendingUp className="w-3.5 h-3.5 text-amber-400" />
-              Cote actuelle (FR)
-            </span>
-            <span className="text-base font-extrabold text-amber-400">
-              {Number(card.current_market_price).toFixed(2)} €
-            </span>
-          </div>
-
-          {isOwned && (isAdmin || condition || purchaseDate || sourceNotes) && (
-            <div className="p-2.5 rounded-xl bg-emerald-950/30 border border-emerald-500/20 text-xs space-y-1">
-              {isAdmin && (
-                <>
-                  <div className="flex items-center justify-between text-slate-300">
-                    <span>Prix d&apos;achat :</span>
-                    <span className="font-semibold text-white">
-                      {purchasePrice !== null ? `${Number(purchasePrice).toFixed(2)} €` : 'Non renseigné'}
-                    </span>
-                  </div>
-
-                  {priceDiff !== null && (
-                    <div className="flex items-center justify-between">
-                      <span className="text-slate-400">Plus/Moins-value :</span>
-                      <span
-                        className={`font-bold ${
-                          priceDiff >= 0 ? 'text-emerald-400' : 'text-rose-400'
-                        }`}
-                      >
-                        {priceDiff >= 0 ? `+${priceDiff.toFixed(2)} €` : `${priceDiff.toFixed(2)} €`}
-                      </span>
-                    </div>
-                  )}
-                </>
-              )}
-
-              {condition && (
-                <div className="flex items-center justify-between text-slate-400 pt-0.5">
-                  <span>État :</span>
-                  <span className="text-emerald-300 font-medium">{condition}</span>
-                </div>
-              )}
-
-              {purchaseDate && (
-                <div className="flex items-center justify-between text-slate-400">
-                  <span>Acquise le :</span>
-                  <span className="text-slate-200">
-                    {new Date(purchaseDate).toLocaleDateString('fr-FR')}
-                  </span>
-                </div>
-              )}
-
-              {sourceNotes && (
-                <div className="pt-1 mt-1 border-t border-emerald-500/15 text-[11px] text-slate-300 italic truncate" title={sourceNotes}>
-                  « {sourceNotes} »
-                </div>
-              )}
+        {/* Titre, Set & Cote actuelle */}
+        <div className="px-4 pt-3 border-t border-border">
+          <div>
+            <div className="flex items-baseline justify-between gap-2">
+              <h3 className="font-bold text-base text-foreground group-hover:text-accent transition-colors truncate">
+                {card.name}
+              </h3>
             </div>
-          )}
+            <p className="text-xs text-muted mt-0.5 flex items-center justify-between gap-2">
+              <span className="truncate">{card.set_name}</span>
+              <span className="font-mono font-semibold text-foreground bg-foreground/10 px-1.5 py-0.5 rounded shrink-0">
+                {card.card_number}
+              </span>
+            </p>
+          </div>
 
-          {/* Boutons d'action : Graphique public + Édition Administrateur */}
-          <div className="pt-1 space-y-1.5">
-            {onViewDetails && (
-              <button
-                onClick={() => onViewDetails(card)}
-                className="w-full py-2 px-3 rounded-xl text-xs font-semibold bg-slate-800/80 hover:bg-slate-800 text-slate-200 hover:text-amber-300 border border-slate-700/80 transition-all flex items-center justify-center gap-1.5"
-              >
-                <LineChart className="w-3.5 h-3.5 text-amber-400" />
-                Cote & Historique ({salesCount})
-              </button>
-            )}
+          <div className="mt-4 pt-3 border-t border-border">
+            <div className="flex items-center justify-between">
+              <span className="text-xs text-muted flex items-center gap-1">
+                <TrendingUp className="w-3.5 h-3.5 text-accent" />
+                Cote actuelle (FR)
+              </span>
+              <span className="text-base font-extrabold text-accent">
+                {Number(card.current_market_price).toFixed(2)} €
+              </span>
+            </div>
 
-            {isAdmin && onEdit && (
-              <button
-                onClick={() => onEdit(card)}
-                className={`w-full py-2 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
-                  isOwned
-                    ? 'bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/30'
-                    : 'bg-amber-500/15 hover:bg-amber-500 hover:text-slate-950 text-amber-300 border border-amber-500/30'
-                }`}
-              >
-                {isOwned ? (
-                  <>
-                    <Edit3 className="w-3.5 h-3.5" />
-                    Modifier ma fiche
-                  </>
-                ) : (
-                  <>
-                    <PlusCircle className="w-3.5 h-3.5" />
-                    Ajouter à ma collection
-                  </>
+            {/* Zone 2 (Middle) : Ligne discrète Achat + PNL */}
+            {isOwned && isAdmin && (
+              <div className="mt-1.5 flex items-center justify-between text-xs text-muted">
+                <span>
+                  Achat :{' '}
+                  <span className="font-mono font-semibold text-foreground/85">
+                    {purchasePrice !== null ? `${Number(purchasePrice).toFixed(2)} €` : 'Non renseigné'}
+                  </span>
+                </span>
+                {priceDiff !== null && (
+                  <span
+                    className={`font-mono font-bold ${
+                      priceDiff >= 0 ? 'text-accent' : 'text-negative'
+                    }`}
+                  >
+                    ({priceDiff >= 0 ? `+${priceDiff.toFixed(2)} €` : `${priceDiff.toFixed(2)} €`})
+                  </span>
                 )}
-              </button>
+              </div>
             )}
           </div>
         </div>
+      </div>
+
+      {/* Zone 3 (Bottom) : Boutons d'action collés en bas */}
+      <div className="mt-auto px-4 pt-3 pb-4 space-y-1.5">
+        {onViewDetails && (
+          <button
+            onClick={() => onViewDetails(card)}
+            className="w-full py-2 px-3 rounded-xl text-xs font-semibold bg-foreground/10 hover:bg-foreground/15 cursor-pointer active:scale-[0.98] text-foreground hover:text-accent border border-border hover:border-accent/30 transition-all flex items-center justify-center gap-1.5"
+          >
+            <LineChart className="w-3.5 h-3.5 text-accent" />
+            Cote & Historique ({salesCount})
+          </button>
+        )}
+
+        {isAdmin && onEdit && (
+          <button
+            onClick={() => onEdit(card)}
+            className={`w-full py-2 px-3 rounded-xl text-xs font-bold cursor-pointer active:scale-[0.98] transition-all flex items-center justify-center gap-1.5 ${
+              isOwned
+                ? 'bg-foreground/10 hover:bg-foreground/15 text-accent border border-accent/30'
+                : 'bg-accent/15 hover:bg-accent hover:text-accent-foreground text-accent border border-accent/30'
+            }`}
+          >
+            {isOwned ? (
+              <>
+                <Edit3 className="w-3.5 h-3.5" />
+                Modifier ma fiche
+              </>
+            ) : (
+              <>
+                <PlusCircle className="w-3.5 h-3.5" />
+                Ajouter à ma collection
+              </>
+            )}
+          </button>
+        )}
       </div>
     </div>
   );
