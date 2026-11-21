@@ -18,6 +18,9 @@ export const metadata: Metadata = {
   title: 'PokéHGSS Tracker',
   description:
     'Référencement, suivi de cote financière FR et gestion de ma collection personnelle des 31 cartes Pokémon Prime et 20 cartes Légende.',
+  verification: {
+    google: 'xFLcMklCqJ-x7Er60z7sa0Eddbiy39NviHj7xNr3T1g',
+  },
   openGraph: {
     title: 'PokéHGSS Tracker — Collection & Cotes FR (Prime & Légende)',
     description:
