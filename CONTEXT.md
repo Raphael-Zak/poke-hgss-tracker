@@ -1,132 +1,183 @@
-# Document d'Architecture et d'État du Projet : poke-hgss-tracker
+# Document d'Architecture et d'État du Projet : `poke-hgss-tracker`
 
-Ce document sert de référence absolue pour la reprise de l'ingénierie du projet. Il décrit un outil full-stack de suivi de collection et de cotation financière ciblant 51 cartes spécifiques du JCC Pokémon (31 Prime, 20 moitiés de Légende gérées indépendamment).
+Ce document constitue la référence technique absolue du projet. Il décrit l'architecture finale d'un outil full-stack de suivi de collection et de cotation financière ciblant **51 cartes spécifiques du JCC Pokémon** : **31 cartes Prime** et **20 moitiés de Légende** gérées indépendamment (incluant les rééditions 25 ans et 30 ans Collection Classique).
 
-## 1. Stack Technique
+* **Statut du projet :** **Déployé en production** sur `https://cartes.raphael-zakrzewski.fr` (100 % des fonctionnalités métier, scrapers et refonte graphique avancée livrés, testés et validés ; `npm run build` et `npm run lint` à 0 erreur).
 
-* **Framework :** Next.js (App Router, version 14/15+)
+---
+
+## 1. Règles de Développement & Garde-fous IA (Priorité Haute)
+
+* **Variables d'Environnement :** Ne jamais générer, lire ni commiter le fichier `.env.local`. Le projet utilise strictement `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, et `SUPABASE_SERVICE_ROLE_KEY`.
+* **Composants Next.js :** Maintenir une séparation stricte entre les *Server Components* et les *Client Components* (isoler les animations et l'interactivité dans les *Client Components* pour préserver le *bundle size* initial).
+* **Opt-out `next/image` :** Ne **jamais** utiliser le composant `<Image>` de `next/image` pour les cartes (préservation des quotas Vercel). Utiliser exclusivement la balise HTML native `<img>` avec `loading="lazy"`.
+* **Zéro couleur codée en dur :** Ne **jamais** utiliser de classes Tailwind de couleurs brutes (`slate-*`, `amber-*`, `purple-*`, `green-*`, etc.). Utiliser exclusivement les variables CSS sémantiques définies dans `src/app/globals.css` (`bg-surface`, `text-accent`, `text-prime`, `text-legend`, `text-lot`, `text-average`, `text-negative`, etc.).
+* **Zéro supposition :** En cas de doute sur la structure d'une table, d'un fichier ou d'une règle métier, ne jamais inventer le code — s'arrêter et poser des questions ciblées.
+* **Validation avant action massive :** Avant de modifier plusieurs fichiers ou d'installer une dépendance, présenter brièvement le plan et demander la validation de l'utilisateur.
+* **Maintien du contexte :** Rappeler de mettre à jour ce fichier `CONTEXT.md` après toute décision architecturale importante.
+
+---
+
+## 2. Stack Technique & Environnement de Production
+
+### Stack Applicative
+* **Framework :** Next.js (App Router, version `16.4.6`)
 * **Langage :** TypeScript (typage strict activé)
-* **Styling :** Tailwind CSS + `clsx` / `tailwind-merge`
+* **Styling & Thème :** Tailwind CSS + `clsx` / `tailwind-merge` + `next-themes` (`ThemeProvider.tsx` dans `layout.tsx`, mode `class`, `defaultTheme="system"`, variant Tailwind `dark:` piloté par `.dark` via `@custom-variant`)
 * **Icônes :** Lucide React
-* **Base de données & Auth :** Supabase (PostgreSQL, Supabase Auth pour le mode Admin)
-* **Graphiques :** Recharts (courbes d'évolution, moyenne glissante et lignes de repère d'achat)
-* **Scraping :** Playwright (Chromium headless) + `tsx` (Script CLI & API)
-* **Déploiement :** Vercel (Hébergement Serverless) + GitHub Actions (Scraping automatisé) + domaine personnalisé `cartes.raphael-zakrzewski.fr`
+* **Graphiques :** Recharts (courbes d'évolution, moyenne glissante et repère d'achat)
+* **Base de données & Auth :** Supabase (PostgreSQL Cloud + Row Level Security + Supabase Auth)
+* **Scraping & CLI :** Playwright + `tsx`
+  * **eBay FR :** Chromium headless (`ebay-scraper.ts`, `scrape-ebay.ts`)
+  * **Cardmarket :** Brave avec profil persistant (`scripts/reset-and-seed-cardmarket.ts`)
+* **Workflow Multi-PC :** Dépôt Git configuré pour la synchronisation sans conflit entre deux postes de travail Windows.
 
-## 2. Architecture de la Base de Données (PostgreSQL / Supabase)
+### Infrastructure de Production & SEO
+* **Hébergement :** Vercel (Serverless, déployé depuis la branche `main` GitHub, avec les 3 variables d'environnement Supabase configurées).
+* **Domaine & DNS :** `cartes.raphael-zakrzewski.fr` rattaché dans Vercel, entrée DNS `CNAME` `cartes` pointant vers `cname.vercel-dns.com.`.
+* **Automatisation :** GitHub Actions (`.github/workflows/ebay-scraper.yml`) exécutant Chromium dans le Cloud pour préserver les quotas Serverless Vercel.
+* **Supabase Auth :** **Site URL** configurée sur `https://cartes.raphael-zakrzewski.fr` (Supabase Dashboard → Authentication → URL Configuration).
+* **SEO & Indexation (`src/app/layout.tsx`) :**
+  * `metadataBase` pointant vers `https://cartes.raphael-zakrzewski.fr`, balise `<html lang="fr">`, métadonnées OpenGraph et cartes de partage social.
+  * Validation **Google Search Console** active via `verification.google` dans `layout.tsx` (propriété validée et indexation demandée).
 
-La base de données est hébergée dans le Cloud pour garantir une synchronisation parfaite entre les multiples environnements de développement du développeur. La sécurité est assurée par des polices **Row Level Security (RLS)** : lecture publique ouverte, écriture strictement réservée à l'administrateur authentifié.
+---
 
-* **`cards` :** Table de référence des 51 cartes (Prime, Légende Haut, Légende Bas). Contient les métadonnées (nom, extension, numérotation), les requêtes de recherche pré-formatées pour eBay, la cote initiale et la cote actuelle du marché (`current_market_price`).
-* **`collection_items` :** Table liée en 1:1 à `cards`. Stocke l'état de la collection personnelle (`is_owned`), le prix d'achat, la date, l'état de la carte (Mint, Near Mint, etc.) et des notes de provenance.
-* **`price_history` :** Stocke chaque vente unitaire réussie ou pondérée.
-* **`pending_scraped_sales` :** Fait office de "sas de validation" pour les données brutes remontées par le futur scraper eBay avant validation manuelle par l'administrateur.
-* **Logique Serveur (Trigger SQL) :** La fonction `recalculate_card_market_price()` est accrochée à `price_history`. À chaque insertion/suppression d'une vente, elle recalcule **instantanément** la moyenne glissante des 5 dernières ventes et met à jour le champ `current_market_price` de la table `cards`.
+## 3. Architecture Base de Données (Supabase) & Routes API
 
-## 3. Fonctionnalités Terminées et Fonctionnelles (Livrées)
+### Schéma PostgreSQL & Sécurité (RLS)
+La sécurité est assurée par des polices **Row Level Security (RLS)** : lecture publique ouverte, écriture strictement réservée à l'administrateur authentifié.
 
-* **Workflow Multi-PC :** Dépôt Git initialisé et configuré pour éviter les conflits entre deux postes de travail Windows.
-* **Injection des Données (Seed) :** La route idempotente `/api/seed` est fonctionnelle. Elle injecte les 51 cartes (incluant les rééditions 25 ans et 30 ans Collection Classique), initialise les emplacements de collection sans écraser les données existantes, et amorce l'historique de prix de départ.
-* **Catalogue Interactif Client (`CatalogClient.tsx`) :** Affichage asynchrone ultra-rapide des cartes avec filtrage multicritères en temps réel (par recherche textuelle, catégorie, sous-type Haut/Bas, possession et extension) et tri dynamique (prix, ordre, alphabétique).
-* **Affichage Résilient des Cartes (`CardItem.tsx`) :** Utilisation de balises natives `<img>` (pour économiser les quotas Vercel) pointant vers les CDN haute définition de TCGdex (VF). Une mécanique de *fallback* automatique (`onError`) bascule sur le CDN anglophone pokemontcg.io si le scan français est indisponible.
-* **Authentification Administrateur (`AdminLoginModal.tsx`) :** Fenêtre modale connectée à Supabase Auth permettant au propriétaire de déverrouiller l'interface.
-* **Gestionnaire de Collection (`EditCollectionModal.tsx`) :** Modale d'édition permettant de marquer une carte comme possédée, de saisir les données d'acquisition, et de calculer en direct la plus-value ou moins-value latente. L'UI du catalogue se met à jour instantanément à l'enregistrement.
-* **Tableau de Bord Financier et Statistiques (`DashboardStats.tsx`) :** Section réactive au-dessus du catalogue affichant les barres de progression (Globale, Prime, Légende), la valeur marchande de la collection et le budget restant estimé (publics), ainsi que le coût total investi et le PNL latent en € et % (strictement réservés au mode Administrateur et calculés uniquement sur les cartes possédées ayant un `purchase_price` renseigné).
-* **Courbes d'Évolution et Historique Détaillé (`CardDetailsModal.tsx`) :** Modale de consultation publique (accessible via le bouton "Cote & Historique" ou un clic sur la carte) affichant pour chaque carte le graphique `Recharts` avec le prix unitaire retenu, la courbe de la moyenne glissante (5 dernières ventes) et le repère d'achat personnel si connecté en Admin. Liste chronologique des ventes (`SINGLE`, `LOT_WEIGHTED`, `MANUAL_INIT`) avec lien source, détails d'état et badge "Top 5 actif". Possibilité pour l'administrateur de purger une vente erronée (recalcul instantané de la cote via trigger).
-* **Sas de Validation des Prix et Pondération des Lots (`SalesValidationModal.tsx`) :**
-  * Sas d'administration accessible depuis la barre d'outils avec compteur de ventes `PENDING` en attente.
-  * Validation ou rejet des annonces trouvées sur eBay avec affectation intelligente des cartes (`matched_card_ids`).
-  * Moteur de saisie manuelle de ventes (unitaires ou lots).
-  * **Algorithme de pondération des lots** : répartition automatique du prix du lot au prorata des cotes de marché actuelles des cartes sélectionnées, prise en compte d'une part optionnelle "hors-tracker / autres cartes", et possibilité de surcharges manuelles des prix attribués avant validation.
-  * Outil de simulation de ventes de test (unitaires et lots) pour valider le pipeline avant l'étape de scraping automatique.
-* **Scraper Automatisé eBay FR (`ebay-scraper.ts`, `scrape-ebay.ts` & GitHub Actions) :**
-  * **Moteur Playwright (Chromium headless)** ciblant les ventes réussies sur `ebay.fr` (`LH_Sold=1&LH_Complete=1&_sop=13`) avec gestion anti-bot, pagination sécurisée et arrêt avant les résultats approximatifs.
-  * **Filtrage anti-pollution strict** : exclusion automatique des cartes gradées (`PCA`, `PSA`, `BGS`, `CGC`, etc.), des langues étrangères (`US`, `EN`, `JAP`, etc.), des mauvais états (`Poor`, `Played`, `HP`, `MP`, `Damaged`) et des accessoires/faux produits (`Proxy`, `Custom`, `Vide`).
-  * **Cloisonnement strict des rééditions 30 ans** (`cel30c-94`, `cel30c-99`, `cel30c-100`) par rapport aux cartes originales du bloc Triomphe (`hgss4-94`, `hgss4-99`, `hgss4-100`).
-  * **Détection intelligente des Duos Légende & Lots** : identification automatique des paires complètes (`[card.id, card.legend_pair_id]`) et des lots multi-cartes du set, avec activation du flag `is_lot_suspected`.
-  * **Déduplication & Sas** : déduplication stricte par `ebay_item_id` et insertion unitaire dans `pending_scraped_sales` au statut `PENDING`.
-  * **Déclenchements multiples** :
-    * En local via l'interface Admin (`/api/scrape` connecté à `SalesValidationModal.tsx`).
-    * En ligne de commande via `npm run scrape` (toutes les cartes), `npm run scrape:test` (3 premières) ou options `--card=<id>` et `--limit=<n>`.
-    * En tâche CRON automatisée via GitHub Actions (`.github/workflows/ebay-scraper.yml`) chaque nuit à 03h00 UTC et sur demande (`workflow_dispatch`).
-* **Préparation & Sécurisation Production (`layout.tsx`, `/api/seed`, `/api/scrape`) :**
-  * Configuration SEO / OpenGraph complète : `metadataBase` pointant vers `https://cartes.raphael-zakrzewski.fr`, balise `<html lang="fr">` et cartes de partage social.
-  * Sécurisation des routes API sensibles : `/api/seed` et `/api/scrape` exigent un token `Bearer` Supabase de session administrateur valide en production.
-  * Isolation de l'environnement Serverless Vercel sur `/api/scrape` (Chromium lourd exécuté dans GitHub Actions avec secrets cloud pour préserver les quotas et performances de Vercel).
-  * Validation stricte du build de production (`npm run build` et `npm run lint` validés à 100% avec 0 erreur).
+* **`cards` :** Table de référence des 51 cartes (`Prime`, `Légende Haut`, `Légende Bas`). Contient les métadonnées (nom, extension, numérotation), le lien de paire Légende (`legend_pair_id`), les requêtes de recherche pré-formatées pour eBay, la cote initiale et la cote actuelle du marché (`current_market_price`).
+* **`collection_items` :** Table liée en `1:1` à `cards`. Stocke l'état de la collection personnelle (`is_owned`), le prix d'achat (`purchase_price`), la date d'acquisition, l'état de la carte (`Mint`, `Near Mint`, etc.) et les notes de provenance.
+* **`price_history` :** Stocke chaque vente unitaire réussie ou pondérée (`SINGLE`, `LOT_WEIGHTED`, `MANUAL_INIT`).
+* **`pending_scraped_sales` :** Sas de validation stockant les annonces brutes remontées par le scraper eBay (statut `PENDING`, `ebay_item_id`, `matched_card_ids`, `is_lot_suspected`) avant validation ou rejet par l'administrateur.
+* **Trigger SQL (`recalculate_card_market_price()`) :** Accroché à `price_history`. À chaque insertion ou suppression d'une vente, il recalcule **instantanément** la moyenne glissante des **5 dernières ventes** (Top 5 actif) et met à jour `current_market_price` dans `cards`.
 
-## 4. État du Projet & Procédure de Déploiement Final
+### Routes API & Commandes CLI
+* **`/api/seed` :** Route idempotente d'injection des 51 cartes. Initialise les emplacements `collection_items` sans jamais écraser les données existantes et amorce l'historique de prix initial. Exige un token `Bearer` Supabase Admin valide en production.
+* **`/api/scrape` :** Route de déclenchement du scraper eBay depuis l'interface Admin (`SalesValidationModal.tsx`). Exige un token `Bearer` Supabase Admin valide en production et est isolée en environnement Serverless Vercel.
+* **Commandes CLI :**
+  * `npm run seed:cardmarket` (`scripts/reset-and-seed-cardmarket.ts`, supporte `--resume`) : initialisation/mise à jour des cotes Cardmarket FR EX+.
+  * `npm run scrape` : lance le scraping eBay FR sur les 51 cartes.
+  * `npm run scrape:test` : lance le scraping eBay FR sur les 3 premières cartes.
+  * Options CLI eBay : `--card=<id>` (cibler une carte précise) et `--limit=<n>` (limiter le nombre de cartes).
 
-Toutes les 9 étapes du cahier des charges sont intégralement implémentées, testées et validées.
+---
 
-### Procédure de Déploiement en Production :
-1. **GitHub** : Pousser le code sur la branche `main` (`git push origin main`).
-2. **Vercel** :
-   * Importer le dépôt `poke-hgss-tracker`.
-   * Définir les 3 variables d'environnement dans les paramètres Vercel : `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, et `SUPABASE_SERVICE_ROLE_KEY`.
-   * Lancer le déploiement.
-3. **Domaine & DNS** :
-   * Ajouter le domaine `cartes.raphael-zakrzewski.fr` dans Vercel (Project Settings → Domains).
-   * Configurer l'entrée DNS chez le registrar : CNAME `cartes` vers `cname.vercel-dns.com.`.
-4. **Supabase Auth** :
-   * Définir `https://cartes.raphael-zakrzewski.fr` comme **Site URL** dans Supabase Dashboard → Authentication → URL Configuration.
+## 4. Système de Design & Variables CSS Actives (`src/app/globals.css`)
 
-## 5. Points d'Attention et Règles de Développement
+Le thème repose sur un moteur de variables CSS sémantiques basculant automatiquement entre le mode clair (`:root`, `color-scheme: light`) et le mode sombre (`.dark`, `color-scheme: dark`).
 
-* **Variables d'Environnement :** Ne jamais générer ou commiter le fichier `.env.local`. Le projet utilise `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, et `SUPABASE_SERVICE_ROLE_KEY`.
-* **Composants Next.js :** Séparation stricte entre les Server Components et les Client Components.
-* **Opt-out Next.js Image :** Ne **jamais** implémenter le composant `<Image>` de `next/image` pour les cartes. Utiliser la balise HTML `<img>` avec l'attribut `loading="lazy"`.
-* **Ne devine jamais :** S'il te manque des informations (contenu d'un fichier, structure de table, logique métier), n'invente pas le code. Arrête-toi et pose-moi des questions ciblées.
-* **Validation avant action :** Avant de modifier massivement plusieurs fichiers ou d'installer de nouvelles dépendances, explique-moi brièvement ton plan et demande ma validation.
-* **Mise à jour du contexte :** Si nous prenons une décision architecturale importante lors de nos échanges, rappelle-moi de mettre à jour ce fichier `CONTEXT.md`.
+### Palette Sémantique Active
 
-## 6. Objectifs Actuels : Refonte Graphique Avancée (Dynamique & Premium)
+| Variable CSS | Utilitaire Tailwind | Rôle & Comportement (Clair / Sombre) |
+| :--- | :--- | :--- |
+| `--background` | `bg-background` | Fond global de l'application |
+| `--foreground` | `text-foreground` | Texte principal |
+| `--surface` | `bg-surface` | Panneaux, cartes et conteneurs standards |
+| `--surface-glass` | *(via `.glass-panel` / `.glass-tooltip`)* | Surface verre dépoli à **94 % d'opacité** (clair et sombre) |
+| `--border` | `border-border` | Bordures et séparateurs |
+| `--muted` | `text-muted` | Textes secondaires et métadonnées |
+| `--accent-primary` | `text-accent`, `bg-accent` | Couleur signature (vert forêt en clair / vert néon lumineux en sombre) |
+| `--accent-secondary` | `text-accent-secondary` | Accent secondaire / ligne de repère d'achat Recharts |
+| `--accent-tertiary` | `text-accent-tertiary` | Accent tertiaire (teal) |
+| `--accent-foreground` | `text-accent-foreground` | Texte contrasté posé sur un fond `bg-accent` |
+| `--accent-prime` | `text-prime`, `bg-prime`, `bg-prime/15` | Identité visuelle catégorie **Prime** (ambre) |
+| `--accent-legend` | `text-legend`, `bg-legend`, `bg-legend/15` | Identité visuelle catégorie **Légende** (violet exclusif) |
+| `--accent-lot` | `text-lot`, `bg-lot/15` | Identité visuelle des **ventes en lot** (orange) |
+| `--accent-average` | `text-average`, `bg-average` | Courbe et pastille de **moyenne glissante** Recharts (bleu foncé `#1e3a8a` en clair / bleu ciel en sombre) |
+| `--negative` | `text-negative`, `bg-negative/15` | Moins-values, pertes financières et alertes d'erreur |
+| `--glow-1` | *(usage CSS interne)* | Halo lumineux des cartes (`CardItem.tsx`) |
 
-Le projet entre dans une phase de refonte majeure de l'interface utilisateur. L'objectif est de créer une expérience **dynamique, vivante et haut de gamme**, tout en conservant une ergonomie irréprochable. Pour faciliter le travail avec l'assistant de développement, cette refonte est découpée en étapes séquentielles.
+### Fond Dynamique « Poussière d'Étoiles » & Parallaxe
+* **Architecture sans `radial-gradient` :** Deux masques SVG inline en data-URI de grande taille avec cercles placés à des coordonnées pseudo-aléatoires (`mask-image` / `-webkit-mask-image`, `mask-repeat: repeat`) appliqués sur un calque coloré par `--dust-color` (vert sapin `#15803d` en clair, vert néon `#86efac` en sombre), modulé par `--dust-opacity` (`0.40` en clair / `0.28` en sombre) et `--dust-peak` (`0.92`).
+* **Calques de dérive et scintillement :**
+  * `body::before` (900 px, ~55 points fins) : dérive continue sur `120 s`.
+  * `body::after` (1100 px, ~20 points), `html::before` (1300 px) et `html::after` (1000 px), rayons contenus entre `1,1` et `1,6 px` : fondu doux et désynchronisé (`dots-twinkle`, cycles de `4 s`, `5 s` et `6 s`).
+* **Parallaxe au scroll :** Animations pilotées par le défilement (`animation-timeline: scroll(root)` sous `@supports`) déplaçant `mask-position` de `1000` à `2800 px` selon le calque, sans aucune bordure visible.
+* **Accessibilité :** Toutes les animations de fond sont désactivées si `prefers-reduced-motion` est actif. Les conteneurs principaux n'ont pas de fond uni opaque afin de laisser transparaître les étoiles.
 
-**Règles globales pour la refonte (Applicables à toutes les étapes) :**
-* **Couleur accent :** Un vert sobre et élégant (évoquant l'investissement et le type Plante). **Règle absolue :** Ne pas coder les couleurs en dur dans les classes utilitaires (`text-green-500`), mais définir des variables CSS (ex: `--accent-primary`) dans `globals.css` pour que `next-themes` bascule d'un vert forêt en mode clair à un vert néon/lumineux en mode sombre.
-* **Écosystème & UI :** L'assistant est encouragé à proposer l'installation de bibliothèques d'animation (ex: `framer-motion`) et l'utilisation de composants Tailwind modernes (ex: **Aceternity UI**, **Magic UI**).
-* **Performances :** Les animations ne doivent pas alourdir drastiquement le *bundle size* initial. L'assistant doit privilégier les imports dynamiques (`next/dynamic`) ou isoler strictement le code d'animation dans les *Client Components* concernés.
+### Classes d'UI, Glassmorphism & Micro-interactions
+* `.glass-panel` & `.glass-tooltip` : habillage verre dépoli appuyé sur `--surface-glass` (opacité 94 %).
+* `.modal-backdrop-enter` (fondu `250 ms`), `.modal-panel-enter` (rebond spring `380 ms`), `.dropdown-enter` (`240 ms`).
+* `.card-tilt` & `.card-holo` : classes CSS pilotant la rotation 3D et le reflet spéculaire argenté des cartes.
+* Retours tactiles `active:scale-[0.97]` / `active:scale-[0.98]` généralisés sur l'ensemble des boutons interactifs.
 
-### Plan d'Action (À exécuter étape par étape) :
+---
 
-* **Étape 1 : Socle Visuel et Thème (`layout.tsx` / `globals.css`)**
-  * Mise en place du moteur de variables de thème CSS.
-  * Intégration d'un mode sombre/clair fluide.
-  * Remplacement des fonds unis par des fonds complexes dynamiques (dégradés radiaux, mesh gradients, ou composants type *Aurora Background* / *Background Beams*).
+## 5. Fonctionnalités Livrées (État Final Consolidé)
 
-  * **Décisions d'architecture (Étape 1, en cours) :**
-    * `next-themes` en mode `class` (`ThemeProvider.tsx` dans `layout.tsx`, `defaultTheme="system"`). Le variant Tailwind `dark:` suit la classe `.dark` via `@custom-variant`.
-    * Variables sémantiques dans `globals.css` (`--background`, `--foreground`, `--surface`, `--border`, `--muted`, `--accent-primary`, `--accent-secondary`, `--accent-foreground`), exposées en utilitaires : `bg-surface`, `border-border`, `text-muted`, `text-accent`, etc. Ne plus utiliser `slate-*` / `amber-*` en dur.
-    * Fond dynamique en CSS pur (mesh gradient animé sur `body::before`, désactivé avec `prefers-reduced-motion`). Les conteneurs principaux ne doivent donc pas avoir de fond uni opaque.
-    * `ThemeToggle.tsx` placé dans le header de `page.tsx`.
-    * Adaptation des couleurs : `page.tsx`, `CatalogClient.tsx`, `DashboardStats.tsx` et `CardItem.tsx` terminés.
-    * Variables sémantiques supplémentaires (clair / sombre) dans `globals.css` : `--accent-tertiary` (teal, utilitaire `accent-tertiary`), `--negative` (perte / moins-value, `text-negative`), `--accent-prime` (ambre, `text-prime`, `bg-prime/15`) et `--accent-legend` (violet, `text-legend`, `bg-legend/15`). **Les couleurs ambre (Prime) et violette (Légende) sont voulues** pour distinguer visuellement les deux catégories : toujours passer par `prime` / `legend`, jamais `amber-*` / `purple-*` en dur.
-    * **Modales adaptées :** `AdminLoginModal`, `CardDetailsModal`, `EditCollectionModal` et `SalesValidationModal` utilisent les variables sémantiques (overlay `bg-background/80 backdrop-blur-md`, panneaux `bg-surface`, champs `bg-foreground/5`, bordures `border-border`, textes `foreground` / `muted`, actions `accent`, erreurs `negative`, catégories `prime` / `legend`). Les courbes Recharts utilisent `var(--accent-primary)` (prix), `var(--accent-tertiary)` (moyenne glissante), `var(--accent-secondary)` (repère d'achat), `var(--border)` et `var(--muted)`. **L'Étape 1 (adaptation des couleurs) est terminée** après revue visuelle.
-    * **Ajustements post-revue :** fond animé accentué (`mesh-drift` 14 s, amplitude et rotation accrues) ; `color-scheme: light/dark` posé sur `:root` / `.dark` (menus `<select>` natifs au bon thème) et `<option>` en `bg-background text-foreground` ; boutons filtres Prime / Légende en `bg-prime` / `bg-legend` ; nouvelles variables `--accent-lot` (orange, `text-lot`, `bg-lot/15`) pour identifier les **ventes en lot** (le violet est réservé à la catégorie Légende) et `--accent-average` (bleu foncé en clair `#1e3a8a`, bleu ciel en sombre, `text-average`) pour la **moyenne glissante** du graphique Recharts.
+### 5.1 Scrapers & Alimentation des Cotes
 
-* **Étape 2 : L'Effet "Carte Physique" (`CardItem.tsx`) — TERMINÉE ET VALIDÉE**
-  * Tilt 3D (angle max **16°**) + reflet **argenté sobre** (aucune irisation arc-en-ciel : balayage blanc diagonal + halo spéculaire doux suivant le curseur) **en CSS pur, sans dépendance** : hook `src/hooks/useCardTilt.ts` (Pointer Events + `requestAnimationFrame`, met à jour les variables CSS `--rx/--ry/--mx/--my/--hover` sans re-render React ; souris uniquement). Styles `.card-tilt` / `.card-holo` dans `globals.css`.
-  * Décision : **intensité et style du reflet identiques sur toutes les cartes** (possédées, Prime, Légende : aucune distinction). Désactivé sur écrans tactiles (`hover: none`) et avec `prefers-reduced-motion`.
-  * Les handlers sont posés sur le conteneur fixe du visuel ; seul le calque interne tourne.
-  * **Fond du site (décision finale) :** "poussière d'étoiles" organique **sans `radial-gradient`** (qui créait un effet carrelage) : deux SVG inline en data-URI de grande taille (`body::before` 900 px, ~55 points fins avec dérive de 120 s ; `body::after` 1100 px, ~20 points qui pulsent), cercles placés à des coordonnées pseudo-aléatoires, `mask-repeat: repeat`. Cercles utilisés comme **masque CSS** (`mask-image` / `-webkit-mask-image`) sur un calque coloré par `--dust-color` (vert sapin `#15803d` en clair, vert néon clair `#86efac` en sombre) ; intensité via `--dust-opacity` (0,40 clair / 0,28 sombre) et pic à `--dust-peak` (`0.92`). Scintillement : 3 calques (`body::after` 1100 px, `html::before` 1300 px, `html::after` 1000 px, rayons contenus entre 1,1 et 1,6 px) qui font un fondu doux et désynchronisé (`dots-twinkle`, cycles de 4 / 5 / 6 s) ; `body::before` (~55 points fins) dérive sur 120 s. **Parallaxe au scroll** via scroll-driven animations (`animation-timeline: scroll(root)` sous `@supports`) : animation de `mask-position` (1000 à 2800 px selon le calque, donc sans bordure visible). Animations coupées avec `prefers-reduced-motion`. Mesh gradient, grain SVG et grilles de points ont été abandonnés ; seule `--glow-1` est conservée pour le halo des cartes (`CardItem.tsx`), `--glow-2` et `--glow-3` ayant été supprimées.
-  * **Menus déroulants :** `<select>` natifs remplacés par `FilterSelect.tsx` (composant React custom : état ouvert/fermé, `ul`/`li`, survol `bg-accent`, clic extérieur, clavier ↑ ↓ Entrée Échap). La barre d'outils du catalogue est en `relative z-20` pour passer au-dessus des cartes.
+#### Initialisation & Mise à jour Cardmarket (`scripts/reset-and-seed-cardmarket.ts`)
+* **Exécution :** `npm run seed:cardmarket` via Playwright + Brave (profil navigateur persistant).
+* **Ciblage :** Cotes Cardmarket filtrées strictement en **Français et état EX+ minimum** (`?language=2&minCondition=3`).
+* **Mécaniques :** Résolution dynamique des `idExpansion`, gestion automatique du rate-limit, flag `--resume` pour reprendre sur interruption, et protection stricte de la table `collection_items` (aucune perte des données d'acquisition personnelle).
+* **Couverture :** **51/51 cartes intégralement scrapées, injectées et validées** (incluant Lanssorien `swshp-swsh132`).
 
-* **Étape 3 : Tableau de Bord Financier Premium (`DashboardStats.tsx` & `AnimatedCounter.tsx`) — TERMINÉE ET VALIDÉE**
-  * **Compteurs animés (`src/components/AnimatedCounter.tsx`) :** composant maison sans dépendance basé sur `requestAnimationFrame` (délai initial de 250 ms puis courbe *ease-out cubic* sur 1700 ms, respect de `prefers-reduced-motion`). Formatage financier français via `Intl.NumberFormat('fr-FR')` (`1 234,50 €`), police `font-mono tabular-nums` + calque fantôme (`inline-grid` avec valeur finale invisible) pour verrouiller la largeur exacte et empêcher tout tremblement horizontal pendant le défilement.
-  * **Architecture *Bento Grid* (`src/components/DashboardStats.tsx`) :**
-    * **Visiteur Public :** 1 seule carte financière centrée et mise en valeur ("Valeur Totale Estimée" du Master Set des 51 cartes).
-    * **Mode Administrateur :** 4 cartes sur 12 colonnes ("Valeur Totale Estimée" + 3 cartes privées : "Valeur de ma Collection", "Coût Total Investi", et "PNL Latent" avec cadenas et couleurs dynamiques `accent` / `negative`).
-    * **Panneau inférieur pleine largeur :** les 3 jauges Master Set (Globale `accent`, Prime `prime`, Légende `legend`) séparées par des diviseurs verticaux sur grand écran.
+#### Scraper Automatisé eBay FR (`ebay-scraper.ts`, `scrape-ebay.ts` & GitHub Actions)
+* **Moteur :** Playwright (Chromium headless) ciblant les ventes réussies sur `ebay.fr` (`LH_Sold=1&LH_Complete=1&_sop=13`) avec contournement anti-bot, pagination sécurisée et arrêt automatique avant les résultats approximatifs.
+* **Filtrage anti-pollution strict :** Exclusion automatique des cartes gradées (`PCA`, `PSA`, `BGS`, `CGC`, etc.), des langues étrangères (`US`, `EN`, `JAP`, etc.), des mauvais états (`Poor`, `Played`, `HP`, `MP`, `Damaged`) et des faux produits/accessoires (`Proxy`, `Custom`, `Vide`).
+* **Cloisonnement des rééditions 30 ans :** Séparation stricte des rééditions 30 ans (`cel30c-94`, `cel30c-99`, `cel30c-100`) par rapport aux cartes originales du bloc Triomphe (`hgss4-94`, `hgss4-99`, `hgss4-100`).
+* **Détection des Duos Légende & Lots :** Identification automatique des paires complètes (`[card.id, card.legend_pair_id]`) et des lots multi-cartes du set avec activation du flag `is_lot_suspected`.
+* **Déduplication & Sas :** Déduplication stricte par `ebay_item_id` et insertion dans `pending_scraped_sales` au statut `PENDING`.
+* **Planification :** Exécution CRON chaque nuit à **03h00 UTC** et sur demande (`workflow_dispatch`) via `.github/workflows/ebay-scraper.yml`.
 
-* **Étape 4 : Modales, Tooltips et Micro-interactions — TERMINÉE ET VALIDÉE**
-  * **Glassmorphism & Animations Spring (`src/app/globals.css`) :** variable `--surface-glass` (opacité 94 % clair / sombre) et classes `.glass-panel`, `.glass-tooltip`, `.modal-backdrop-enter` (fondu 250 ms), `.modal-panel-enter` (rebond spring 380 ms) et `.dropdown-enter` (240 ms).
-  * **Les 4 modales (`AdminLoginModal`, `EditCollectionModal`, `CardDetailsModal`, `SalesValidationModal`) :** habillage verre dépoli `.glass-panel`, animation d'entrée spring, fermeture ergonomique au clic sur le backdrop ou via la touche `Escape`, et harmonisation du contraste des bannières d'alerte (`bg-negative/15`, `bg-accent/15`).
-  * **Tooltip Recharts en verre dépoli (`CardDetailsModal.tsx`) :** habillage `.glass-tooltip dropdown-enter` avec fond opaque à 94 %, alignement propre labels à gauche / montants à droite en `font-mono tabular-nums`, pastilles de couleur (`bg-accent` / `bg-average`) et curseur vertical pointillé (`#4ade80`).
+---
 
-* **Clôture & Finitions UI :**
-  * **Navbar unifiée (`CatalogClient.tsx` / `page.tsx`) :** le header sticky a été déplacé dans `CatalogClient.tsx` pour intégrer directement les contrôles d'authentification Admin (`Connexion Admin`, `Sas de Validation & Cotes`, `Déconnexion`) à côté du `ThemeToggle`, en supprimant le doublon de valeur totale dans la Navbar et la bannière intermédiaire sous le header.
-  * **Mise en valeur Hero (`DashboardStats.tsx`) :** suppression du bloc d'introduction textuel dans `page.tsx` et mise en valeur de la carte « Valeur Totale Estimée » (typography agrandie, padding renforcé).
-  * **Nettoyage :** suppression des variables CSS inutilisées (`--glow-2`, `--glow-3`) dans `globals.css`.
-  * **Micro-interactions, Hero & Navigation (`page.tsx`, `DashboardStats.tsx`, `FilterSelect.tsx`, `CatalogClient.tsx`, `CardItem.tsx`) :** suppression du bandeau d'introduction dans `page.tsx` pour épurer le haut de page et promotion de la carte "Valeur Totale Estimée" en véritable widget Hero (`p-6 sm:p-8`, `text-4xl sm:text-5xl` en mode public) ; header en `backdrop-blur-xl`, menu déroulant animé en verre dépoli opaque, retours tactiles `active:scale-[0.97]` / `active:scale-[0.98]` sur l'ensemble des boutons, et nettoyage complet des dernières couleurs codées en dur.
+### 5.2 Navigation, Tableau de Bord Bento & Catalogue Client
+
+#### Navbar Unifiée (`src/components/CatalogClient.tsx` & `src/app/page.tsx`)
+* Header sticky en `backdrop-blur-xl` intégré directement dans `CatalogClient.tsx`.
+* Regroupe à droite les contrôles d'authentification Administrateur (`Connexion Admin`, `Sas de Validation & Cotes` avec badge de ventes `PENDING`, `Déconnexion`) juste à côté du bouton de thème `ThemeToggle.tsx`.
+
+#### Tableau de Bord Financier *Bento Grid* (`src/components/DashboardStats.tsx` & `src/components/AnimatedCounter.tsx`)
+* **Compteurs animés (`AnimatedCounter.tsx`) :** Composant maison sans dépendance basé sur `requestAnimationFrame` (délai initial de `250 ms` puis courbe *ease-out cubic* sur `1700 ms`, respectant `prefers-reduced-motion`). Formatage monétaire français via `Intl.NumberFormat('fr-FR')` (`1 234,50 €`), police `font-mono tabular-nums` doublée d'un calque fantôme (`inline-grid` avec valeur finale invisible) verrouillant la largeur exacte pour éliminer tout tremblement horizontal.
+* **Mode Visiteur Public :** 1 carte Hero centrée et mise en valeur (« Valeur Totale Estimée » du Master Set des 51 cartes, padding `p-6 sm:p-8`, typographie `text-4xl sm:text-5xl`).
+* **Mode Administrateur :** Grille de 4 cartes sur 12 colonnes (« Valeur Totale Estimée » + 3 cartes privées avec cadenas : « Valeur de ma Collection », « Coût Total Investi » et « PNL Latent » en € et % avec coloration dynamique `text-accent` / `text-negative`, calculés uniquement sur les cartes possédées ayant un `purchase_price` renseigné).
+* **Jauges Master Set :** Panneau inférieur pleine largeur regroupant les 3 barres de progression (Globale en `accent`, Prime en `prime`, Légende en `legend`) séparées par des diviseurs verticaux sur grand écran.
+
+#### Catalogue Interactif & Menus Déroulants (`src/components/CatalogClient.tsx` & `src/components/FilterSelect.tsx`)
+* **Filtrage & Tri en temps réel :** Recherche textuelle, catégorie (boutons filtres dédiés en `bg-prime` et `bg-legend`), sous-type Haut/Bas, possession et extension ; tri dynamique par prix, ordre du set ou ordre alphabétique.
+* **Menu déroulant custom (`FilterSelect.tsx`) :** Composant React en verre dépoli opaque (`.dropdown-enter`) avec gestion d'état ouvert/fermé, liste `ul`/`li`, survol `bg-accent`, fermeture au clic extérieur et navigation complète au clavier (`↑`, `↓`, `Entrée`, `Échap`). La barre d'outils du catalogue est positionnée en `relative z-20` pour s'afficher au-dessus des cartes en 3D.
+
+#### Cartes & Effet Physique 3D (`src/components/CardItem.tsx` & `src/hooks/useCardTilt.ts`)
+* **Affichage résilient :** Balise native `<img>` pointant vers le CDN haute définition de **TCGdex (VF)** avec bascule automatique (`onError`) sur le CDN anglophone **pokemontcg.io** si le scan français est indisponible.
+* **Effet Tilt 3D & Reflet Argenté :** Hook `useCardTilt.ts` (Pointer Events + `requestAnimationFrame`) mettant à jour les variables CSS `--rx`, `--ry`, `--mx`, `--my` et `--hover` directement sur le DOM sans re-render React.
+  * Angle d'inclinaison maximal de **16°** + reflet **argenté sobre** (balayage blanc diagonal + halo spéculaire doux suivant le curseur, sans irisation arc-en-ciel).
+  * **Uniformité :** Intensité et style du reflet strictement identiques sur toutes les cartes (possédées ou non, Prime ou Légende).
+  * Les handlers sont attachés au conteneur fixe du visuel ; seul le calque interne pivote. Désactivé sur les écrans tactiles (`hover: none`) et avec `prefers-reduced-motion`.
+
+---
+
+### 5.3 Modales Glassmorphism & Graphiques Recharts
+
+Toutes les modales partagent le socle visuel `.glass-panel` (overlay `bg-background/80 backdrop-blur-md`, entrée `.modal-backdrop-enter` + `.modal-panel-enter`), se ferment au clic sur le backdrop ou via la touche `Escape`, et utilisent des bannières d'alerte contrastées (`bg-negative/15`, `bg-accent/15`).
+
+* **`AdminLoginModal.tsx` :** Authentification administrateur connectée à Supabase Auth.
+* **`EditCollectionModal.tsx` :** Édition d'une carte de la collection (statut `is_owned`, prix et date d'achat, état, notes) avec calcul en direct de la plus-value ou moins-value latente et mise à jour instantanée du catalogue.
+* **`CardDetailsModal.tsx` :** Consultation publique (« Cote & Historique » ou clic sur la carte) :
+  * Graphique `Recharts` combinant les points de vente unitaires (`var(--accent-primary)`), la courbe de moyenne glissante sur 5 ventes (`var(--accent-average)`) et la ligne de repère d'achat personnel en mode Admin (`var(--accent-secondary)`).
+  * **Tooltip verre dépoli (`.glass-tooltip dropdown-enter`) :** Fond opaque à 94 %, alignement labels à gauche / montants à droite en `font-mono tabular-nums`, pastilles de couleur (`bg-accent` / `bg-average`) et curseur vertical pointillé (`#4ade80`).
+  * Historique chronologique des ventes (`SINGLE`, `LOT_WEIGHTED` badgé en `text-lot bg-lot/15`, `MANUAL_INIT`) avec lien source, état, badge « Top 5 actif » et bouton Admin de purge unitaire (déclenchant le recalcul instantané via trigger SQL).
+* **`SalesValidationModal.tsx` :** Sas d'administration et moteur de cotation :
+  * Validation ou rejet des annonces eBay `PENDING` avec affectation intelligente des cartes (`matched_card_ids`).
+  * Saisie manuelle de ventes unitaires ou en lot.
+  * **Algorithme de pondération des lots :** Répartition automatique du prix total du lot au prorata des cotes actuelles (`current_market_price`) des cartes sélectionnées, gestion d'une part optionnelle « hors-tracker / autres cartes », et surcharge manuelle possible des montants attribués avant validation.
+  * Simulateur intégré de ventes de test (unitaires et lots) et bouton de déclenchement local de `/api/scrape`.
+
+---
+
+## 6. Journal d'Architecture & Pistes Abandonnées (Anti-Régression)
+
+Cette section archive les pistes techniques écartées au cours du projet. **Ne jamais les réintroduire :**
+
+1. **Aucune librairie d'animation externe (`framer-motion`, `Aceternity UI`, `Magic UI`) :** Envisagées au début de la refonte, elles ont été écartées au profit d'implémentations natives ultra-légères en CSS pur et `requestAnimationFrame` (`useCardTilt.ts`, `AnimatedCounter.tsx`, animations keyframes spring).
+2. **Abandon des fonds `mesh gradient` (`mesh-drift`), grain SVG et grilles `radial-gradient` :** Les dégradés radiaux répétés créaient un effet de carrelage visible. Ils ont été définitivement remplacés par les 4 calques de masques SVG « poussière d'étoiles » avec parallaxe au scroll.
+3. **Abandon des `<select>` et `<option>` HTML natifs :** Le rendu natif des menus déroulants restait incohérent selon les navigateurs malgré `color-scheme: light/dark`. Ils ont été intégralement remplacés par le composant custom `FilterSelect.tsx`.
+4. **Suppression des variables `--glow-2` et `--glow-3` :** Seule `--glow-1` est conservée dans `globals.css` pour le halo des cartes.
+5. **Suppression du bandeau d'introduction dans `page.tsx` et de la sous-bannière Admin :** Le header sticky et `ThemeToggle.tsx` (initialement dans `page.tsx` avec un doublon de la valeur totale du set) ont été unifiés dans `CatalogClient.tsx`, et le texte d'introduction a été retiré pour promouvoir la carte « Valeur Totale Estimée » en widget Hero.
+6. **Séparation sémantique des couleurs de graphique et de lots :**
+   * La courbe de moyenne glissante Recharts n'utilise plus `--accent-tertiary` (peu lisible), mais sa propre variable `--accent-average` (bleu foncé `#1e3a8a` en clair / bleu ciel en sombre).
+   * Le violet est strictement réservé à la catégorie Légende (`--accent-legend`) ; les ventes en lot utilisent leur propre variable orange (`--accent-lot`).
