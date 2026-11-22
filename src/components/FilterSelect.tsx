@@ -75,7 +75,7 @@ export default function FilterSelect<T extends string>({
   };
 
   return (
-    <div ref={rootRef} className="relative">
+    <div ref={rootRef} className={`relative ${open ? 'z-40' : 'z-10'}`}>
       {icon && (
         <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none">
           {icon}
@@ -89,13 +89,13 @@ export default function FilterSelect<T extends string>({
         aria-controls={listId}
         onClick={toggle}
         onKeyDown={handleKeyDown}
-        className="w-full pl-10 pr-9 py-2.5 bg-background/60 border border-border rounded-xl text-sm text-foreground text-left truncate cursor-pointer active:scale-[0.99] transition-transform focus:outline-none focus:border-accent"
+        className="w-full pl-10 pr-9 py-2.5 bg-background/50 hover:bg-background/75 border border-border/70 hover:border-accent/40 rounded-2xl text-xs sm:text-sm text-foreground text-left truncate cursor-pointer active:scale-[0.99] transition-all focus:outline-none focus:border-accent"
       >
         {selected?.label}
       </button>
       <ChevronDown
         className={`w-4 h-4 text-muted absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none transition-transform duration-200 ${
-          open ? 'rotate-180' : ''
+          open ? 'rotate-180 text-accent' : ''
         }`}
       />
 
@@ -104,7 +104,7 @@ export default function FilterSelect<T extends string>({
           id={listId}
           role="listbox"
           style={{ backgroundColor: 'var(--surface-glass)' }}
-          className="dropdown-enter glass-tooltip absolute left-0 right-0 top-full mt-1.5 z-50 max-h-64 overflow-y-auto p-1.5 rounded-xl bg-background/95 backdrop-blur-2xl border border-border shadow-2xl"
+          className="dropdown-enter glass-tooltip absolute left-0 right-0 top-full mt-1.5 z-50 max-h-64 overflow-y-auto p-1.5 rounded-2xl bg-background/95 backdrop-blur-2xl border border-border/80 shadow-2xl"
         >
           {options.map((opt, i) => {
             const isSelected = opt.value === value;
@@ -115,7 +115,7 @@ export default function FilterSelect<T extends string>({
                 aria-selected={isSelected}
                 onMouseEnter={() => setActiveIndex(i)}
                 onClick={() => choose(opt.value)}
-                className={`flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-sm cursor-pointer transition-colors ${
+                className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs sm:text-sm cursor-pointer transition-colors ${
                   i === activeIndex
                     ? 'bg-accent text-accent-foreground'
                     : isSelected

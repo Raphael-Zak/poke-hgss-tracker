@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo, useEffect, useCallback } from 'react';
+import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
 import {
   Card,
@@ -19,6 +19,7 @@ import { ThemeToggle } from './ThemeToggle';
 import {
   Search,
   Filter,
+  ArrowUp,
   ArrowUpDown,
   Layers,
   Sparkles,
@@ -26,6 +27,12 @@ import {
   Lock,
   LogOut,
   Calculator,
+  PanelLeftClose,
+  PanelLeftOpen,
+  SlidersHorizontal,
+  X,
+  RotateCcw,
+  LayoutGrid,
 } from 'lucide-react';
 
 interface CatalogClientProps {
@@ -41,6 +48,34 @@ type SortOption =
   | 'NAME_ASC'
   | 'SALE_DATE_DESC'
   | 'SALE_DATE_ASC';
+
+type DesktopCols = 5 | 6 | 7 | 8;
+type EffectiveCols = 2 | 3 | 4 | 5 | 6 | 7 | 8;
+
+const DESKTOP_COLS_STORAGE_KEY = 'poke-hgss-desktop-cols';
+const MIN_CARD_WIDTH_PX = 180;
+const GRID_GAP_X_PX = 28;
+
+const EFFECTIVE_GRID_COLS_CLASSES: Record<EffectiveCols, string> = {
+  2: 'grid-cols-2',
+  3: 'grid-cols-2 sm:grid-cols-3',
+  4: 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4',
+  5: 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5',
+  6: 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6',
+  7: 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7',
+  8: 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-8',
+};
+
+/**
+ * Calcule le nombre maximal de colonnes pouvant tenir dans la largeur actuelle de la galerie
+ * sans jamais faire descendre une carte sous ~180px de large.
+ */
+function computeMaxAllowedCols(galleryWidth: number): EffectiveCols {
+  if (galleryWidth <= 0) return 6;
+  const rawMax = Math.floor((galleryWidth + GRID_GAP_X_PX) / (MIN_CARD_WIDTH_PX + GRID_GAP_X_PX));
+  const clamped = Math.max(2, Math.min(8, rawMax));
+  return clamped as EffectiveCols;
+}
 
 function getLatestValidatedSaleTimestamp(card: CardWithCollection): number | null {
   const history = card.price_history || [];
@@ -66,6 +101,44 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
   const [selectedSet, setSelectedSet] = useState<string>('ALL');
   const [sortBy, setSortBy] = useState<SortOption>('SORT_ORDER');
 
+  // États Layout : Sidebar rétractable Desktop, Tiroir Mobile & Densité de colonnes Desktop (6 par défaut)
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const [isSidebarOverflowVisible, setIsSidebarOverflowVisible] = useState(true);
+  const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState(false);
+  const [desktopCols, setDesktopCols] = useState<DesktopCols>(6);
+  const sidebarRef = useRef<HTMLElement>(null);
+  const galleryRef = useRef<HTMLDivElement>(null);
+  const [sidebarHeight, setSidebarHeight] = useState<number>(0);
+  const [galleryWidth, setGalleryWidth] = useState<number>(0);
+  const [showScrollTop, setShowScrollTop] = useState(false);
+
+  useEffect(() => {
+    const handleScroll = () => {
+      setShowScrollTop(window.scrollY >= 350);
+    };
+    handleScroll();
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
+
+  const handleScrollToTop = useCallback(() => {
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.scrollTo({
+      top: 0,
+      behavior: prefersReducedMotion ? 'auto' : 'smooth',
+    });
+  }, []);
+
+  const handleCollapseSidebar = useCallback(() => {
+    setIsSidebarOverflowVisible(false);
+    setIsSidebarCollapsed(true);
+  }, []);
+
+  const handleExpandSidebar = useCallback(() => {
+    setIsSidebarOverflowVisible(false);
+    setIsSidebarCollapsed(false);
+  }, []);
+
   // États Administrateur & Modales
   const [isAdmin, setIsAdmin] = useState(false);
   const [adminEmail, setAdminEmail] = useState<string | null>(null);
@@ -80,6 +153,108 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
     () => (detailsCardId ? cards.find((c) => c.id === detailsCardId) || null : null),
     [cards, detailsCardId]
   );
+
+  // Lecture hydratation-safe de la densité de colonnes sauvegardée dans localStorage
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(DESKTOP_COLS_STORAGE_KEY);
+      if (saved === '5' || saved === '6' || saved === '7' || saved === '8') {
+        const parsed = Number(saved) as DesktopCols;
+        const rafId = requestAnimationFrame(() => setDesktopCols(parsed));
+        return () => cancelAnimationFrame(rafId);
+      } else if (saved !== null) {
+        // Ancienne valeur '4' ou hors plage : bascule automatique sur 6 colonnes
+        window.localStorage.setItem(DESKTOP_COLS_STORAGE_KEY, '6');
+        const rafId = requestAnimationFrame(() => setDesktopCols(6));
+        return () => cancelAnimationFrame(rafId);
+      }
+    } catch {
+      // Ignore les erreurs d'accès localStorage
+    }
+  }, []);
+
+  // Mesure dynamique de la hauteur de la sidebar Desktop via ResizeObserver pour centrage vertical sticky
+  useEffect(() => {
+    const el = sidebarRef.current;
+    if (!el) return;
+
+    const updateHeight = () => {
+      const h = el.offsetHeight;
+      if (h > 0) setSidebarHeight(h);
+    };
+
+    updateHeight();
+
+    if (typeof ResizeObserver !== 'undefined') {
+      const observer = new ResizeObserver(() => updateHeight());
+      observer.observe(el);
+      return () => observer.disconnect();
+    }
+  }, []);
+
+  // Filet de sécurité pour réactiver overflow-visible après les 300ms d'ouverture (ex: prefers-reduced-motion)
+  useEffect(() => {
+    if (isSidebarCollapsed || isSidebarOverflowVisible) return;
+    const timeoutId = window.setTimeout(() => {
+      setIsSidebarOverflowVisible(true);
+    }, 320);
+    return () => window.clearTimeout(timeoutId);
+  }, [isSidebarCollapsed, isSidebarOverflowVisible]);
+
+  // Mesure dynamique de la largeur réelle de la galerie (debouncée à 120ms pour éviter les saccades durant la transition de la sidebar)
+  useEffect(() => {
+    const el = galleryRef.current;
+    if (!el) return;
+
+    const updateWidth = () => {
+      const w = el.clientWidth;
+      if (w > 0) setGalleryWidth(w);
+    };
+
+    updateWidth();
+
+    if (typeof ResizeObserver !== 'undefined') {
+      let debounceId: number | null = null;
+      const observer = new ResizeObserver(() => {
+        if (debounceId !== null) window.clearTimeout(debounceId);
+        debounceId = window.setTimeout(() => {
+          updateWidth();
+          debounceId = null;
+        }, 120);
+      });
+      observer.observe(el);
+      return () => {
+        if (debounceId !== null) window.clearTimeout(debounceId);
+        observer.disconnect();
+      };
+    }
+  }, []);
+
+  const maxAllowedCols = useMemo(() => computeMaxAllowedCols(galleryWidth), [galleryWidth]);
+
+  const effectiveCols: EffectiveCols = useMemo(() => {
+    if (galleryWidth <= 0) return desktopCols;
+    return Math.min(desktopCols, maxAllowedCols) as EffectiveCols;
+  }, [desktopCols, galleryWidth, maxAllowedCols]);
+
+  const handleSelectDesktopCols = (cols: DesktopCols) => {
+    setDesktopCols(cols);
+    try {
+      window.localStorage.setItem(DESKTOP_COLS_STORAGE_KEY, String(cols));
+    } catch {
+      // Ignore les erreurs d'écriture localStorage
+    }
+  };
+
+  // Fermeture du tiroir mobile via la touche Escape
+  useEffect(() => {
+    if (!isMobileDrawerOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsMobileDrawerOpen(false);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isMobileDrawerOpen]);
 
   // Rechargement des cotes, de l'historique et du compteur du sas depuis Supabase
   const refreshCardsAndHistory = useCallback(async () => {
@@ -189,6 +364,30 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
     return { total, prime, legende, owned, missing };
   }, [cards]);
 
+  const activeFiltersCount = useMemo(() => {
+    let count = 0;
+    if (searchQuery.trim() !== '') count += 1;
+    if (categoryFilter !== 'ALL') count += 1;
+    if (ownershipFilter !== 'ALL') count += 1;
+    if (selectedSet !== 'ALL') count += 1;
+    if (sortBy !== 'SORT_ORDER') count += 1;
+    return count;
+  }, [searchQuery, categoryFilter, ownershipFilter, selectedSet, sortBy]);
+
+  const hasFilterCriteria =
+    searchQuery.trim() !== '' ||
+    categoryFilter !== 'ALL' ||
+    ownershipFilter !== 'ALL' ||
+    selectedSet !== 'ALL';
+
+  const resetAllFilters = () => {
+    setSearchQuery('');
+    setCategoryFilter('ALL');
+    setOwnershipFilter('ALL');
+    setSelectedSet('ALL');
+    setSortBy('SORT_ORDER');
+  };
+
   const filteredCards = useMemo(() => {
     return cards
       .filter((card) => {
@@ -235,17 +434,268 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
       });
   }, [cards, searchQuery, categoryFilter, ownershipFilter, selectedSet, sortBy]);
 
+  const setOptions = useMemo(
+    () => [
+      { value: 'ALL', label: `Toutes les extensions (${availableSets.length})` },
+      ...availableSets.map((setName) => ({ value: setName, label: setName })),
+    ],
+    [availableSets]
+  );
+
+  const sortOptions: { value: SortOption; label: string }[] = useMemo(
+    () => [
+      { value: 'SORT_ORDER', label: 'Tri : Ordre officiel du bloc' },
+      { value: 'PRICE_DESC', label: 'Tri : Cote la plus élevée' },
+      { value: 'PRICE_ASC', label: 'Tri : Cote la plus basse' },
+      { value: 'SALE_DATE_DESC', label: 'Tri : Dernière vente (Plus récente)' },
+      { value: 'SALE_DATE_ASC', label: 'Tri : Dernière vente (Plus ancienne)' },
+      { value: 'NAME_ASC', label: 'Tri : Ordre alphabétique (A-Z)' },
+    ],
+    []
+  );
+
+  // Contenu partagé entre la Sidebar verticale (Desktop) et le Tiroir coulissant (Mobile/Tablette)
+  const renderFiltersPanelContent = (isMobile = false) => (
+    <div className="space-y-3">
+      {/* En-tête du panneau de filtres */}
+      <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-border/60">
+        <div className="flex items-center gap-2">
+          <SlidersHorizontal className="w-4 h-4 text-accent" />
+          <h2 className="text-xs font-extrabold uppercase tracking-wider text-foreground">
+            Filtres & Tri
+          </h2>
+          {activeFiltersCount > 0 && (
+            <span className="px-1.5 py-0.5 rounded-full text-[10px] font-black bg-accent text-accent-foreground">
+              {activeFiltersCount}
+            </span>
+          )}
+        </div>
+
+        {isMobile ? (
+          <button
+            type="button"
+            onClick={() => setIsMobileDrawerOpen(false)}
+            aria-label="Fermer le tiroir de filtres"
+            className="p-1.5 rounded-xl text-muted hover:text-foreground hover:bg-foreground/10 active:scale-95 transition-all"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={handleCollapseSidebar}
+            title="Replier la barre latérale"
+            aria-label="Replier la barre latérale"
+            className="p-1.5 rounded-xl text-muted hover:text-accent hover:bg-foreground/10 active:scale-95 transition-all"
+          >
+            <PanelLeftClose className="w-4 h-4" />
+          </button>
+        )}
+      </div>
+
+      {/* Recherche textuelle */}
+      <div className="space-y-1">
+        <label className="block text-[10px] font-bold uppercase tracking-wider text-muted">
+          Recherche
+        </label>
+        <div className="relative">
+          <Search className="w-4 h-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Pokémon, n° (ex: Lugia, 113/123)..."
+            className="w-full pl-10 pr-8 py-2 bg-background/50 hover:bg-background/75 border border-border/70 rounded-2xl text-xs sm:text-sm text-foreground placeholder:text-muted focus:outline-none focus:border-accent transition-colors"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => setSearchQuery('')}
+              aria-label="Effacer la recherche"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-full text-muted hover:text-foreground"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Menus déroulants custom FilterSelect (z-index géré dynamiquement à l'ouverture) */}
+      <div className="space-y-2.5">
+        <div className="space-y-1">
+          <span className="block text-[10px] font-bold uppercase tracking-wider text-muted">
+            Extension
+          </span>
+          <FilterSelect
+            ariaLabel="Filtrer par extension"
+            value={selectedSet}
+            onChange={setSelectedSet}
+            icon={<Filter className="w-4 h-4" />}
+            options={setOptions}
+          />
+        </div>
+
+        <div className="space-y-1">
+          <span className="block text-[10px] font-bold uppercase tracking-wider text-muted">
+            Ordre d&apos;affichage
+          </span>
+          <FilterSelect<SortOption>
+            ariaLabel="Trier les cartes"
+            value={sortBy}
+            onChange={setSortBy}
+            icon={<ArrowUpDown className="w-4 h-4" />}
+            options={sortOptions}
+          />
+        </div>
+      </div>
+
+      {/* Filtres Catégories en pills : fond transparent au repos + bordure sémantique permanente */}
+      <div className="space-y-1.5 pt-2.5 border-t border-border/60">
+        <span className="block text-[10px] font-bold uppercase tracking-wider text-muted">
+          Catégorie
+        </span>
+        <div className="space-y-1.5">
+          <button
+            type="button"
+            onClick={() => setCategoryFilter('ALL')}
+            className={`w-full px-2 py-1.5 rounded-xl text-[11px] font-semibold border border-accent whitespace-nowrap active:scale-[0.97] transition-all flex items-center justify-center gap-1 ${
+              categoryFilter === 'ALL'
+                ? 'bg-accent text-accent-foreground shadow-sm'
+                : 'bg-transparent text-accent hover:bg-accent/15'
+            }`}
+          >
+            <Layers className="w-3 h-3 shrink-0" />
+            <span>Toutes ({counts.total})</span>
+          </button>
+
+          <div className="grid grid-cols-2 gap-1.5">
+            <button
+              type="button"
+              onClick={() => setCategoryFilter('PRIME')}
+              className={`px-2 py-1.5 rounded-xl text-[11px] font-semibold border border-prime whitespace-nowrap active:scale-[0.97] transition-all flex items-center justify-center gap-1 ${
+                categoryFilter === 'PRIME'
+                  ? 'bg-prime text-accent-foreground shadow-sm'
+                  : 'bg-transparent text-prime hover:bg-prime/15'
+              }`}
+            >
+              <Sparkles className="w-3 h-3 shrink-0" />
+              <span>Prime ({counts.prime})</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setCategoryFilter('LEGENDE')}
+              className={`px-2 py-1.5 rounded-xl text-[11px] font-semibold border border-legend whitespace-nowrap active:scale-[0.97] transition-all flex items-center justify-center gap-1 ${
+                categoryFilter === 'LEGENDE'
+                  ? 'bg-legend text-accent-foreground shadow-sm'
+                  : 'bg-transparent text-legend hover:bg-legend/15'
+              }`}
+            >
+              <BookOpen className="w-3 h-3 shrink-0" />
+              <span>Légende ({counts.legende})</span>
+            </button>
+          </div>
+
+          <div className="grid grid-cols-2 gap-1.5">
+            <button
+              type="button"
+              onClick={() => setCategoryFilter('LEGENDE_HAUT')}
+              className={`px-2 py-1.5 rounded-xl text-[11px] font-semibold border border-accent-tertiary whitespace-nowrap active:scale-[0.97] transition-all text-center ${
+                categoryFilter === 'LEGENDE_HAUT'
+                  ? 'bg-accent-tertiary text-accent-foreground shadow-sm'
+                  : 'bg-transparent text-accent-tertiary hover:bg-accent-tertiary/15'
+              }`}
+            >
+              ↑ Moitié Haut (10)
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setCategoryFilter('LEGENDE_BAS')}
+              className={`px-2 py-1.5 rounded-xl text-[11px] font-semibold border border-accent-secondary whitespace-nowrap active:scale-[0.97] transition-all text-center ${
+                categoryFilter === 'LEGENDE_BAS'
+                  ? 'bg-accent-secondary text-accent-foreground shadow-sm'
+                  : 'bg-transparent text-accent-secondary hover:bg-accent-secondary/15'
+              }`}
+            >
+              ↓ Moitié Bas (10)
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Filtre de Possession en 3 colonnes alignées sur une seule ligne : fond transparent au repos + bordure permanente */}
+      <div className="space-y-1.5 pt-2.5 border-t border-border/60">
+        <span className="block text-[10px] font-bold uppercase tracking-wider text-muted">
+          Possession
+        </span>
+        <div className="space-y-1.5">
+          <button
+            type="button"
+            onClick={() => setOwnershipFilter('ALL')}
+            className={`w-full px-2 py-1.5 rounded-xl text-[11px] font-semibold border border-foreground/50 whitespace-nowrap active:scale-[0.97] transition-all text-center ${
+              ownershipFilter === 'ALL'
+                ? 'bg-foreground text-background shadow-sm'
+                : 'bg-transparent text-foreground hover:bg-foreground/10'
+            }`}
+          >
+            Toutes ({counts.total})
+          </button>
+
+          <div className="grid grid-cols-2 gap-1.5">
+            <button
+              type="button"
+              onClick={() => setOwnershipFilter('OWNED')}
+              className={`px-2 py-1.5 rounded-xl text-[11px] font-semibold border border-accent whitespace-nowrap active:scale-[0.97] transition-all text-center ${
+                ownershipFilter === 'OWNED'
+                  ? 'bg-accent text-accent-foreground shadow-sm'
+                  : 'bg-transparent text-accent hover:bg-accent/15'
+              }`}
+            >
+              Possédées ({counts.owned})
+            </button>
+            <button
+              type="button"
+              onClick={() => setOwnershipFilter('MISSING')}
+              className={`px-2 py-1.5 rounded-xl text-[11px] font-semibold border border-negative whitespace-nowrap active:scale-[0.97] transition-all text-center ${
+                ownershipFilter === 'MISSING'
+                  ? 'bg-negative text-accent-foreground shadow-sm'
+                  : 'bg-transparent text-negative hover:bg-negative/15'
+              }`}
+            >
+              Manquantes ({counts.missing})
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Réinitialisation des filtres (affiché uniquement si au moins un filtre est actif) */}
+      {activeFiltersCount > 0 && (
+        <div className="pt-2.5 border-t border-border/60">
+          <button
+            type="button"
+            onClick={resetAllFilters}
+            className="w-full py-1.5 px-3 rounded-xl text-xs font-semibold bg-transparent hover:bg-accent/15 text-muted hover:text-accent border border-border hover:border-accent/50 active:scale-[0.98] transition-all flex items-center justify-center gap-1.5"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            Réinitialiser les filtres
+          </button>
+        </div>
+      )}
+    </div>
+  );
+
   return (
     <>
-      {/* Barre de navigation supérieure */}
-      <header className="border-b border-border bg-surface/75 backdrop-blur-xl sticky top-0 z-30">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-accent to-accent-secondary flex items-center justify-center text-accent-foreground font-black shadow-lg shadow-accent/20 shrink-0">
-              <Sparkles className="w-5 h-5" />
+      {/* Navbar sticky vraie pleine largeur */}
+      <header className="sticky top-0 z-30 w-full max-w-none border-b border-border/60 bg-surface/65 backdrop-blur-xl">
+        <div className="w-full max-w-none px-4 sm:px-6 lg:px-8 xl:px-10 h-16 flex items-center justify-between gap-2 sm:gap-3">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-br from-accent to-accent-secondary flex items-center justify-center text-accent-foreground font-black shadow-lg shadow-accent/20 shrink-0">
+              <Sparkles className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
             <div className="min-w-0">
-              <h1 className="font-extrabold text-base sm:text-lg tracking-tight text-foreground truncate">
+              <h1 className="font-extrabold text-sm sm:text-lg tracking-tight text-foreground truncate">
                 PokéHGSS <span className="text-accent">Tracker</span>
               </h1>
               <p className="text-[11px] text-muted hidden sm:block truncate">
@@ -254,7 +704,7 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
             </div>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
             {isAdmin ? (
               <>
                 <button
@@ -262,9 +712,9 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
                     setManualSaleCard(null);
                     setIsSalesModalOpen(true);
                   }}
-                  className="px-3 sm:px-3.5 py-1.5 rounded-xl text-xs font-bold bg-accent hover:bg-accent/85 cursor-pointer active:scale-[0.97] text-accent-foreground transition-all flex items-center gap-1.5 shadow-md shadow-accent/10"
+                  className="px-2.5 sm:px-3.5 py-1.5 rounded-xl text-xs font-bold bg-accent hover:bg-accent/85 cursor-pointer active:scale-[0.97] text-accent-foreground transition-all flex items-center gap-1.5 shadow-md shadow-accent/10"
                 >
-                  <Calculator className="w-3.5 h-3.5" />
+                  <Calculator className="w-3.5 h-3.5 shrink-0" />
                   <span className="hidden sm:inline">Sas de Validation & Cotes</span>
                   <span className="sm:hidden">Sas</span>
                   {pendingSalesCount > 0 && (
@@ -277,19 +727,20 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
                 <button
                   onClick={handleLogout}
                   title={adminEmail ? `Connecté en tant que ${adminEmail}` : undefined}
-                  className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-foreground/5 hover:bg-negative/15 hover:text-negative cursor-pointer active:scale-[0.97] text-foreground/80 border border-border transition-all flex items-center gap-1.5"
+                  className="px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-semibold bg-foreground/5 hover:bg-negative/15 hover:text-negative cursor-pointer active:scale-[0.97] text-foreground/80 border border-border/70 transition-all flex items-center gap-1.5"
                 >
-                  <LogOut className="w-3.5 h-3.5" />
+                  <LogOut className="w-3.5 h-3.5 shrink-0" />
                   <span className="hidden sm:inline">Déconnexion</span>
                 </button>
               </>
             ) : (
               <button
                 onClick={() => setIsLoginModalOpen(true)}
-                className="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-accent/15 hover:bg-accent cursor-pointer active:scale-[0.97] text-accent hover:text-accent-foreground border border-accent/30 transition-all flex items-center gap-1.5"
+                className="px-2.5 sm:px-3.5 py-1.5 rounded-xl text-xs font-bold bg-accent/15 hover:bg-accent cursor-pointer active:scale-[0.97] text-accent hover:text-accent-foreground border border-accent/30 transition-all flex items-center gap-1.5 whitespace-nowrap"
               >
-                <Lock className="w-3.5 h-3.5" />
-                Connexion Admin
+                <Lock className="w-3.5 h-3.5 shrink-0" />
+                <span className="hidden sm:inline">Connexion Admin</span>
+                <span className="sm:hidden">Admin</span>
               </button>
             )}
 
@@ -298,229 +749,266 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
         </div>
       </header>
 
-      {/* Contenu principal */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
-        {/* Tableau de bord financier et statistiques de progression */}
+      {/* Conteneur principal Vraie Pleine Largeur (1080p & 1440p) */}
+      <div className="w-full max-w-none px-4 sm:px-6 lg:px-8 xl:px-10 pt-5 sm:pt-6 pb-24 sm:pb-28 space-y-6">
+        {/* Bandeau organique Tableau de bord financier & Jauges Master Set */}
         <DashboardStats cards={cards} isAdmin={isAdmin} />
 
-      {/* Barre d'outils et de filtres */}
-      <div className="relative z-20 p-4 sm:p-5 rounded-2xl bg-surface backdrop-blur-md border border-border shadow-xl space-y-4">
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
-          <div className="relative md:col-span-5">
-            <Search className="w-4 h-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Rechercher un Pokémon, un numéro (ex: 110/123, Lugia...)"
-              className="w-full pl-10 pr-4 py-2.5 bg-background/60 border border-border rounded-xl text-sm text-foreground placeholder:text-muted focus:outline-none focus:border-accent"
-            />
-          </div>
-
-          <div className="md:col-span-4">
-            <FilterSelect
-              ariaLabel="Filtrer par extension"
-              value={selectedSet}
-              onChange={setSelectedSet}
-              icon={<Filter className="w-4 h-4" />}
-              options={[
-                { value: 'ALL', label: `Toutes les extensions (${availableSets.length})` },
-                ...availableSets.map((setName) => ({ value: setName, label: setName })),
-              ]}
-            />
-          </div>
-
-          <div className="md:col-span-3">
-            <FilterSelect<SortOption>
-              ariaLabel="Trier les cartes"
-              value={sortBy}
-              onChange={setSortBy}
-              icon={<ArrowUpDown className="w-4 h-4" />}
-              options={[
-                { value: 'SORT_ORDER', label: 'Tri : Ordre officiel du bloc' },
-                { value: 'PRICE_DESC', label: 'Tri : Cote la plus élevée' },
-                { value: 'PRICE_ASC', label: 'Tri : Cote la plus basse' },
-                { value: 'SALE_DATE_DESC', label: 'Tri : Dernière vente (Plus récente)' },
-                { value: 'SALE_DATE_ASC', label: 'Tri : Dernière vente (Plus ancienne)' },
-                { value: 'NAME_ASC', label: 'Tri : Ordre alphabétique (A-Z)' },
-              ]}
-            />
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-border">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <button
-              onClick={() => setCategoryFilter('ALL')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold active:scale-[0.97] transition-all flex items-center gap-1.5 ${
-                categoryFilter === 'ALL'
-                  ? 'bg-accent text-accent-foreground shadow-sm'
-                  : 'bg-foreground/5 text-foreground/80 hover:bg-foreground/10'
-              }`}
-            >
-              <Layers className="w-3.5 h-3.5" />
-              Toutes ({counts.total})
-            </button>
-            <button
-              onClick={() => setCategoryFilter('PRIME')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold active:scale-[0.97] transition-all flex items-center gap-1.5 ${
-                categoryFilter === 'PRIME'
-                  ? 'bg-prime text-accent-foreground shadow-sm'
-                  : 'bg-foreground/5 text-foreground/80 hover:bg-foreground/10'
-              }`}
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              Prime ({counts.prime})
-            </button>
-            <button
-              onClick={() => setCategoryFilter('LEGENDE')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold active:scale-[0.97] transition-all flex items-center gap-1.5 ${
-                categoryFilter === 'LEGENDE'
-                  ? 'bg-legend text-accent-foreground shadow-sm'
-                  : 'bg-foreground/5 text-foreground/80 hover:bg-foreground/10'
-              }`}
-            >
-              <BookOpen className="w-3.5 h-3.5" />
-              Légende ({counts.legende})
-            </button>
-            <button
-              onClick={() => setCategoryFilter('LEGENDE_HAUT')}
-              className={`px-2.5 py-1.5 rounded-lg text-xs font-medium active:scale-[0.97] transition-all ${
-                categoryFilter === 'LEGENDE_HAUT'
-                  ? 'bg-accent-tertiary text-accent-foreground font-semibold shadow-sm'
-                  : 'bg-foreground/5 text-muted hover:bg-foreground/10'
-              }`}
-            >
-              ↑ Moitiés Haut (10)
-            </button>
-            <button
-              onClick={() => setCategoryFilter('LEGENDE_BAS')}
-              className={`px-2.5 py-1.5 rounded-lg text-xs font-medium active:scale-[0.97] transition-all ${
-                categoryFilter === 'LEGENDE_BAS'
-                  ? 'bg-accent-secondary text-accent-foreground font-semibold shadow-sm'
-                  : 'bg-foreground/5 text-muted hover:bg-foreground/10'
-              }`}
-            >
-              ↓ Moitiés Bas (10)
-            </button>
-          </div>
-
-          <div className="flex items-center gap-1.5">
-            <button
-              onClick={() => setOwnershipFilter('ALL')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold active:scale-[0.97] transition-all ${
-                ownershipFilter === 'ALL'
-                  ? 'bg-foreground text-background'
-                  : 'bg-foreground/5 text-muted hover:bg-foreground/10'
-              }`}
-            >
-              Tout voir
-            </button>
-            <button
-              onClick={() => setOwnershipFilter('OWNED')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold active:scale-[0.97] transition-all ${
-                ownershipFilter === 'OWNED'
-                  ? 'bg-accent text-accent-foreground shadow-sm'
-                  : 'bg-foreground/5 text-accent hover:bg-foreground/10'
-              }`}
-            >
-              Possédées ({counts.owned})
-            </button>
-            <button
-              onClick={() => setOwnershipFilter('MISSING')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold active:scale-[0.97] transition-all ${
-                ownershipFilter === 'MISSING'
-                  ? 'bg-negative text-accent-foreground shadow-sm'
-                  : 'bg-foreground/5 text-muted hover:bg-foreground/10'
-              }`}
-            >
-              Manquantes ({counts.missing})
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Résumé du filtre actif */}
-      <div className="flex items-center justify-between text-xs text-muted px-1">
-        <span>
-          Affichage de <strong className="text-foreground">{filteredCards.length}</strong> carte(s) sur{' '}
-          {cards.length}
-        </span>
-        {(searchQuery || categoryFilter !== 'ALL' || ownershipFilter !== 'ALL' || selectedSet !== 'ALL') && (
-          <button
-            onClick={() => {
-              setSearchQuery('');
-              setCategoryFilter('ALL');
-              setOwnershipFilter('ALL');
-              setSelectedSet('ALL');
+        {/* Layout Principal : Sidebar verticale sticky centrée à gauche (Desktop) + Galerie Vitrine */}
+        <div className="relative flex items-start">
+          {/* Sidebar Desktop (lg:) toujours montée avec transition fluide de largeur, marge et opacité */}
+          <aside
+            ref={sidebarRef}
+            aria-label="Filtres et tri du catalogue"
+            aria-hidden={isSidebarCollapsed}
+            onTransitionEnd={(e) => {
+              if (e.target === e.currentTarget && e.propertyName === 'width' && !isSidebarCollapsed) {
+                setIsSidebarOverflowVisible(true);
+              }
             }}
-            className="text-accent hover:underline font-medium"
+            style={{
+              top:
+                sidebarHeight > 0
+                  ? `max(5.25rem, calc(50vh - ${Math.round(sidebarHeight / 2)}px))`
+                  : '5.25rem',
+            }}
+            className={`hidden lg:block sticky self-start shrink-0 transition-[width,margin,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              isSidebarCollapsed
+                ? 'w-0 mr-0 opacity-0 pointer-events-none overflow-hidden'
+                : `w-76 xl:w-80 mr-6 xl:mr-8 opacity-100 pointer-events-auto z-20 ${
+                    isSidebarOverflowVisible ? 'overflow-visible' : 'overflow-hidden'
+                  }`
+            }`}
           >
-            Réinitialiser tous les filtres
+            <div
+              className={`w-76 xl:w-80 rounded-3xl bg-surface/50 backdrop-blur-xl border border-border/60 p-4 overflow-visible transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                isSidebarCollapsed ? '-translate-x-4' : 'translate-x-0'
+              }`}
+            >
+              {renderFiltersPanelContent(false)}
+            </div>
+          </aside>
+
+          {/* Languette verticale Desktop centrée à gauche pour rouvrir la sidebar repliée */}
+          <button
+            type="button"
+            onClick={handleExpandSidebar}
+            title="Afficher le panneau latéral de filtres"
+            aria-label="Afficher le panneau latéral de filtres"
+            tabIndex={isSidebarCollapsed ? 0 : -1}
+            className={`hidden lg:flex fixed left-3 top-1/2 -translate-y-1/2 z-30 glass-panel flex-col items-center gap-2 px-2.5 py-3.5 rounded-2xl border border-border/70 text-foreground hover:border-accent hover:text-accent shadow-lg active:scale-95 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              isSidebarCollapsed
+                ? 'opacity-100 translate-x-0 pointer-events-auto'
+                : 'opacity-0 -translate-x-6 pointer-events-none'
+            }`}
+          >
+            <PanelLeftOpen className="w-4 h-4 text-accent shrink-0" />
+            <span className="[writing-mode:vertical-rl] rotate-180 text-[11px] font-bold tracking-wider uppercase select-none">
+              Filtres
+            </span>
+            {activeFiltersCount > 0 && (
+              <span className="min-w-5 h-5 px-1 rounded-full text-[10px] font-black bg-accent text-accent-foreground flex items-center justify-center">
+                {activeFiltersCount}
+              </span>
+            )}
           </button>
+
+          {/* Zone Galerie Vitrine (observée par ResizeObserver debouncé à 120ms pour garantir >= 180px par carte) */}
+          <div ref={galleryRef} className="flex-1 min-w-0 space-y-4">
+            {/* Barre d'outils en haut de la galerie : Filtres (mobile) à gauche + Sélecteur de densité Desktop à droite */}
+            <div className="flex items-center justify-between gap-3">
+              {/* Mobile / Tablette : ouverture du drawer */}
+              <button
+                type="button"
+                onClick={() => setIsMobileDrawerOpen(true)}
+                className="lg:hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-surface/80 backdrop-blur-md text-foreground border border-border/70 hover:border-accent active:scale-95 transition-all"
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5 text-accent" />
+                Filtres
+                {activeFiltersCount > 0 && (
+                  <span className="px-1.5 py-0.2 rounded-full text-[10px] font-black bg-accent text-accent-foreground">
+                    {activeFiltersCount}
+                  </span>
+                )}
+              </button>
+
+              {/* Sélecteur compact de densité Desktop (5 | 6 | 7 | 8) : masqué si la largeur actuelle ne permet pas au moins 5 colonnes */}
+              {maxAllowedCols >= 5 && (
+                <div
+                  role="group"
+                  aria-label="Nombre de cartes par ligne"
+                  className="hidden lg:inline-flex items-center gap-1 p-1 rounded-2xl bg-surface/50 backdrop-blur-md border border-border/60 ml-auto"
+                >
+                  <span className="px-2 text-[11px] font-semibold text-muted flex items-center gap-1.5 select-none">
+                    <LayoutGrid className="w-3.5 h-3.5 text-accent" />
+                    Colonnes
+                  </span>
+                  {([5, 6, 7, 8] as DesktopCols[]).map((cols) => {
+                    const isImpossibleAtCurrentWidth = galleryWidth > 0 && cols > maxAllowedCols;
+                    const isActive = effectiveCols === cols;
+                    return (
+                      <button
+                        key={cols}
+                        type="button"
+                        disabled={isImpossibleAtCurrentWidth}
+                        onClick={() => handleSelectDesktopCols(cols)}
+                        title={
+                          isImpossibleAtCurrentWidth
+                            ? `Largeur insuffisante pour ${cols} colonnes (replie la sidebar ou agrandis la fenêtre)`
+                            : `Afficher ${cols} cartes par ligne`
+                        }
+                        aria-pressed={isActive}
+                        className={`min-w-7 px-2 py-1 rounded-xl text-xs font-mono font-bold transition-all ${
+                          isImpossibleAtCurrentWidth
+                            ? 'opacity-30 cursor-not-allowed text-muted'
+                            : isActive
+                              ? 'bg-accent text-accent-foreground shadow-sm active:scale-95'
+                              : 'text-muted hover:text-foreground hover:bg-foreground/5 active:scale-95'
+                        }`}
+                      >
+                        {cols}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Grille fluide haute densité plafonnée dynamiquement pour qu'une carte ne descende jamais sous ~180px */}
+            {filteredCards.length === 0 ? (
+              <div className="p-12 text-center rounded-3xl bg-surface/40 backdrop-blur-md border border-border/60 text-muted space-y-3">
+                <p className="text-sm">Aucune carte ne correspond à tes critères de recherche.</p>
+                {hasFilterCriteria && (
+                  <button
+                    type="button"
+                    onClick={resetAllFilters}
+                    className="px-4 py-2 rounded-xl text-xs font-bold bg-accent/15 text-accent border border-accent/30 hover:bg-accent hover:text-accent-foreground transition-all"
+                  >
+                    Réinitialiser tous les filtres
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div
+                className={`grid ${EFFECTIVE_GRID_COLS_CLASSES[effectiveCols]} gap-x-4 gap-y-6 sm:gap-x-6 sm:gap-y-7 lg:gap-x-7 lg:gap-y-8 xl:gap-x-8 xl:gap-y-9 items-start transition-all duration-300`}
+              >
+                {filteredCards.map((card) => (
+                  <CardItem
+                    key={card.id}
+                    card={card}
+                    isAdmin={isAdmin}
+                    onEdit={(selectedCard) => setEditingCard(selectedCard)}
+                    onViewDetails={(selectedCard) => setDetailsCardId(selectedCard.id)}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Bouton discret « Retour en haut » centré en bas de l'écran */}
+        <button
+          type="button"
+          onClick={handleScrollToTop}
+          aria-label="Remonter en haut de la page"
+          title="Remonter en haut de la page"
+          tabIndex={showScrollTop ? 0 : -1}
+          aria-hidden={!showScrollTop}
+          className={`fixed bottom-6 left-1/2 -translate-x-1/2 z-30 glass-panel p-3 rounded-full border border-border text-foreground hover:text-accent hover:border-accent/60 active:scale-95 transition-all duration-300 ${
+            showScrollTop
+              ? 'opacity-100 translate-y-0'
+              : 'opacity-0 translate-y-3 pointer-events-none'
+          }`}
+        >
+          <ArrowUp className="w-4 h-4" />
+        </button>
+
+        {/* Bouton flottant Mobile / Tablette pour ouvrir le tiroir de filtres */}
+        <button
+          type="button"
+          onClick={() => setIsMobileDrawerOpen(true)}
+          aria-label="Ouvrir le tiroir des filtres"
+          className="lg:hidden fixed bottom-5 right-5 z-40 glass-panel px-4 py-3 rounded-full border border-accent/40 text-foreground font-bold text-xs flex items-center gap-2 shadow-2xl active:scale-95 transition-transform"
+        >
+          <SlidersHorizontal className="w-4 h-4 text-accent" />
+          <span>Filtres</span>
+          {activeFiltersCount > 0 && (
+            <span className="px-1.5 py-0.5 rounded-full text-[10px] font-black bg-accent text-accent-foreground">
+              {activeFiltersCount}
+            </span>
+          )}
+        </button>
+
+        {/* Tiroir coulissant (Drawer) Mobile / Tablette */}
+        {isMobileDrawerOpen && (
+          <div
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setIsMobileDrawerOpen(false);
+            }}
+            className="modal-backdrop-enter lg:hidden fixed inset-0 z-50 bg-background/70 backdrop-blur-md flex"
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Filtres et tri"
+              className="drawer-panel-enter glass-panel w-[88vw] max-w-sm h-full border-r border-border/70 p-5 flex flex-col justify-between overflow-y-auto"
+            >
+              {renderFiltersPanelContent(true)}
+
+              <div className="pt-4 mt-6 border-t border-border/60">
+                <button
+                  type="button"
+                  onClick={() => setIsMobileDrawerOpen(false)}
+                  className="w-full py-2.5 px-4 rounded-2xl text-xs font-bold bg-accent text-accent-foreground active:scale-[0.98] transition-all"
+                >
+                  Voir les {filteredCards.length} carte(s)
+                </button>
+              </div>
+            </div>
+          </div>
         )}
+
+        {/* Modale de connexion Admin */}
+        <AdminLoginModal
+          isOpen={isLoginModalOpen}
+          onClose={() => setIsLoginModalOpen(false)}
+          onSuccess={() => setIsAdmin(true)}
+        />
+
+        {/* Modale d'édition d'une carte de la collection */}
+        <EditCollectionModal
+          card={editingCard}
+          onClose={() => setEditingCard(null)}
+          onSaved={handleCollectionSaved}
+        />
+
+        {/* Modale de détails et graphique d'évolution de la cote (Recharts) */}
+        <CardDetailsModal
+          card={detailsCard}
+          isAdmin={isAdmin}
+          onClose={() => setDetailsCardId(null)}
+          onEditCollection={(selectedCard) => setEditingCard(selectedCard)}
+          onAddManualSaleForCard={(selectedCard) => {
+            setManualSaleCard(selectedCard);
+            setIsSalesModalOpen(true);
+          }}
+          onHistoryChanged={async () => {
+            await refreshCardsAndHistory();
+          }}
+        />
+
+        {/* Modale Admin : Sas de validation eBay & Pondération des lots */}
+        <SalesValidationModal
+          isOpen={isSalesModalOpen}
+          onClose={() => {
+            setIsSalesModalOpen(false);
+            setManualSaleCard(null);
+          }}
+          cards={cards}
+          initialManualCard={manualSaleCard}
+          onSalesUpdated={refreshCardsAndHistory}
+        />
       </div>
-
-      {/* Grille des cartes */}
-      {filteredCards.length === 0 ? (
-        <div className="p-12 text-center rounded-2xl bg-surface border border-border text-muted">
-          Aucune carte ne correspond à tes critères de recherche.
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-5 items-stretch">
-          {filteredCards.map((card) => (
-            <CardItem
-              key={card.id}
-              card={card}
-              isAdmin={isAdmin}
-              onEdit={(selectedCard) => setEditingCard(selectedCard)}
-              onViewDetails={(selectedCard) => setDetailsCardId(selectedCard.id)}
-            />
-          ))}
-        </div>
-      )}
-
-      {/* Modale de connexion Admin */}
-      <AdminLoginModal
-        isOpen={isLoginModalOpen}
-        onClose={() => setIsLoginModalOpen(false)}
-        onSuccess={() => setIsAdmin(true)}
-      />
-
-      {/* Modale d'édition d'une carte de la collection */}
-      <EditCollectionModal
-        card={editingCard}
-        onClose={() => setEditingCard(null)}
-        onSaved={handleCollectionSaved}
-      />
-
-      {/* Modale de détails et graphique d'évolution de la cote (Recharts) */}
-      <CardDetailsModal
-        card={detailsCard}
-        isAdmin={isAdmin}
-        onClose={() => setDetailsCardId(null)}
-        onEditCollection={(selectedCard) => setEditingCard(selectedCard)}
-        onAddManualSaleForCard={(selectedCard) => {
-          setManualSaleCard(selectedCard);
-          setIsSalesModalOpen(true);
-        }}
-        onHistoryChanged={async () => {
-          await refreshCardsAndHistory();
-        }}
-      />
-
-      {/* Modale Admin : Sas de validation eBay & Pondération des lots */}
-      <SalesValidationModal
-        isOpen={isSalesModalOpen}
-        onClose={() => {
-          setIsSalesModalOpen(false);
-          setManualSaleCard(null);
-        }}
-        cards={cards}
-        initialManualCard={manualSaleCard}
-        onSalesUpdated={refreshCardsAndHistory}
-      />
-    </div>
     </>
   );
 }

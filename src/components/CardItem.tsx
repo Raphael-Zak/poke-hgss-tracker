@@ -1,6 +1,7 @@
 'use client';
 
-import { CardWithCollection } from '@/types/database';
+import { useMemo } from 'react';
+import { CardWithCollection, PriceHistoryItem } from '@/types/database';
 import { useCardTilt } from '@/hooks/useCardTilt';
 import {
   CheckCircle2,
@@ -8,10 +9,11 @@ import {
   ArrowUp,
   ArrowDown,
   Sparkles,
-  TrendingUp,
   Edit3,
   PlusCircle,
   LineChart,
+  TrendingUp,
+  TrendingDown,
 } from 'lucide-react';
 
 interface CardItemProps {
@@ -21,7 +23,14 @@ interface CardItemProps {
   onViewDetails?: (card: CardWithCollection) => void;
 }
 
-// URL haute résolution de secours si un scan FR n'est pas encore sur TCGdex
+// Scans français locaux prioritaires (0 requête CDN, disponibles hors-ligne)
+const LOCAL_CARD_IMAGES: Record<string, string> = {
+  'hgssp-hgss07': '/cards/hgssp-hgss07.png',
+  'hgssp-hgss08': '/cards/hgssp-hgss08.png',
+  'hgssp-hgss09': '/cards/hgssp-hgss09.png',
+};
+
+// URL haute résolution de secours si un scan FR/EN n'est pas encore sur TCGdex
 function getFallbackImageUrl(cardId: string): string {
   if (cardId === 'cel30c-94') return 'https://images.pokemontcg.io/hgss4/94_hires.png';
   if (cardId === 'cel30c-99') return 'https://images.pokemontcg.io/hgss4/99_hires.png';
@@ -34,6 +43,44 @@ function getFallbackImageUrl(cardId: string): string {
   return `https://images.pokemontcg.io/${setPart}/${formattedNum}_hires.png`;
 }
 
+/**
+ * Calcule la variation entre la cote actuelle (moyenne des 5 dernières ventes)
+ * et la moyenne glissante précédente (moyenne des 5 ventes précédant la dernière entrée).
+ */
+function computePriceTrend(history?: PriceHistoryItem[]): {
+  diff: number;
+  formattedDiff: string;
+} | null {
+  if (!history || history.length < 2) return null;
+
+  const sorted = [...history].sort((a, b) => {
+    const dateCmp = a.sale_date.localeCompare(b.sale_date);
+    if (dateCmp !== 0) return dateCmp;
+    return (a.created_at || '').localeCompare(b.created_at || '');
+  });
+
+  const currentWindow = sorted.slice(Math.max(0, sorted.length - 5));
+  const currentAvg =
+    currentWindow.reduce((sum, item) => sum + Number(item.price), 0) / currentWindow.length;
+
+  const prevWindow = sorted.slice(Math.max(0, sorted.length - 6), sorted.length - 1);
+  if (prevWindow.length === 0) return null;
+
+  const prevAvg =
+    prevWindow.reduce((sum, item) => sum + Number(item.price), 0) / prevWindow.length;
+
+  const diff = Number((Number(currentAvg.toFixed(2)) - Number(prevAvg.toFixed(2))).toFixed(2));
+  if (Math.abs(diff) < 0.01) return null;
+
+  const sign = diff > 0 ? '+' : '';
+  const formattedDiff = `${sign}${diff.toLocaleString('fr-FR', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}\u00A0€`;
+
+  return { diff, formattedDiff };
+}
+
 export default function CardItem({
   card,
   isAdmin = false,
@@ -44,183 +91,235 @@ export default function CardItem({
   const { targetRef: tiltRef, handlers: tiltHandlers } = useCardTilt<HTMLDivElement>();
   const purchasePrice = card.collection?.purchase_price ?? null;
   const salesCount = card.price_history?.length ?? 1;
+  const localImageUrl = LOCAL_CARD_IMAGES[card.id.toLowerCase()];
+  const primaryImageUrl = localImageUrl ?? card.image_url;
 
   const priceDiff =
     isOwned && purchasePrice !== null
       ? Number((card.current_market_price - purchasePrice).toFixed(2))
       : null;
 
+  const priceTrend = useMemo(() => computePriceTrend(card.price_history), [card.price_history]);
+
   return (
-    <div
-      className={`group relative h-full flex flex-col justify-between rounded-2xl border transition-all duration-300 overflow-hidden ${
-        isOwned
-          ? 'bg-surface backdrop-blur-md border-accent/50 shadow-lg shadow-accent/10 hover:border-accent'
-          : 'bg-surface/60 backdrop-blur-md border-border hover:border-accent/50 hover:bg-surface'
-      }`}
-    >
-      {/* Zone 1 (Top) : Badges + Image + Titre + Cote */}
-      <div>
-        {/* En-tête de la carte : Catégorie + Moitié Haut/Bas + Statut Collection */}
-        <div className="h-10 flex flex-nowrap items-center justify-between gap-2 px-3.5 pt-2 pb-1">
-          <div className="flex flex-nowrap items-center gap-1.5 min-w-0">
-            {card.category === 'PRIME' ? (
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-prime/15 text-prime border border-prime/30 shrink-0">
-                <Sparkles className="w-3 h-3" />
-                PRIME
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-legend/15 text-legend border border-legend/30 shrink-0">
-                LÉGENDE
-              </span>
-            )}
-
-            {card.legend_half === 'HAUT' && (
-              <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[11px] font-bold bg-accent-tertiary/15 text-accent-tertiary border border-accent-tertiary/30 shrink-0">
-                <ArrowUp className="w-3 h-3" />
-                HAUT
-              </span>
-            )}
-
-            {card.legend_half === 'BAS' && (
-              <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[11px] font-bold bg-accent-secondary/15 text-accent-secondary border border-accent-secondary/30 shrink-0">
-                <ArrowDown className="w-3 h-3" />
-                BAS
-              </span>
-            )}
-          </div>
-
-          {isOwned ? (
-            <span
-              title="Possédée"
-              aria-label="Possédée"
-              className="inline-flex items-center justify-center p-1 rounded-full bg-accent/20 text-accent border border-accent/40 shrink-0"
-            >
-              <CheckCircle2 className="w-3.5 h-3.5" />
-            </span>
-          ) : (
-            <span
-              title="Manquante"
-              aria-label="Manquante"
-              className="inline-flex items-center justify-center p-1 rounded-full bg-foreground/10 text-muted border border-border shrink-0"
-            >
-              <CircleDashed className="w-3.5 h-3.5" />
-            </span>
-          )}
-        </div>
-
-        {/* Visuel de la carte */}
-        <div
-          onClick={() => onViewDetails?.(card)}
-          {...tiltHandlers}
-          className="relative flex items-center justify-center p-4 bg-gradient-to-b from-foreground/5 to-foreground/10 cursor-pointer"
-          title="Voir le graphique d'évolution et l'historique des ventes"
-        >
-          <div ref={tiltRef} className="card-tilt card-holo w-full max-w-[210px]">
+    <article className="group relative flex flex-col min-w-0">
+      {/* Scan flottant librement au-dessus du fond "poussière d'étoiles" */}
+      <div
+        onClick={() => onViewDetails?.(card)}
+        {...tiltHandlers}
+        className="relative flex items-center justify-center p-1.5 cursor-pointer select-none"
+        title={`${card.name} (${card.card_number}) — Voir la courbe de cote et les ${salesCount} vente(s)`}
+      >
+        <div ref={tiltRef} className="card-tilt w-full">
+          <div className="card-holo card-scan-float w-full">
             <img
-              src={card.image_url}
+              src={primaryImageUrl}
               alt={`${card.name} ${card.card_number}`}
               loading="lazy"
               onError={(e) => {
-                const fallback = getFallbackImageUrl(card.id);
-                if (e.currentTarget.src !== fallback) {
-                  e.currentTarget.src = fallback;
+                const img = e.currentTarget;
+                const step = img.dataset.fallbackStep ?? '0';
+                const enUrl = card.image_url.includes('/fr/')
+                  ? card.image_url.replace('/fr/', '/en/')
+                  : null;
+                const pokeTcgUrl = getFallbackImageUrl(card.id);
+
+                if (step === '0') {
+                  if (localImageUrl && img.getAttribute('src') === localImageUrl) {
+                    img.dataset.fallbackStep = '1';
+                    img.src = card.image_url;
+                    return;
+                  }
+                  if (enUrl && img.src !== enUrl) {
+                    img.dataset.fallbackStep = '2';
+                    img.src = enUrl;
+                    return;
+                  }
+                  img.dataset.fallbackStep = '3';
+                  if (img.src !== pokeTcgUrl) {
+                    img.src = pokeTcgUrl;
+                  }
+                } else if (step === '1') {
+                  if (enUrl && img.src !== enUrl) {
+                    img.dataset.fallbackStep = '2';
+                    img.src = enUrl;
+                    return;
+                  }
+                  img.dataset.fallbackStep = '3';
+                  if (img.src !== pokeTcgUrl) {
+                    img.src = pokeTcgUrl;
+                  }
+                } else if (step === '2') {
+                  img.dataset.fallbackStep = '3';
+                  if (img.src !== pokeTcgUrl) {
+                    img.src = pokeTcgUrl;
+                  }
                 }
               }}
-              className={`w-full aspect-[2.5/3.5] object-contain rounded-lg ${
-                !isOwned
-                  ? 'opacity-80 group-hover:opacity-100'
-                  : 'drop-shadow-[0_0_12px_var(--glow-1)]'
+              className={`block w-full aspect-[2.5/3.5] object-cover rounded-[4.5%/3.2%] transition-opacity duration-300 ${
+                isOwned ? 'opacity-100' : 'opacity-80 group-hover:opacity-100'
               }`}
             />
           </div>
         </div>
+      </div>
 
-        {/* Titre, Set & Cote actuelle */}
-        <div className="px-4 pt-3 border-t border-border">
-          <div>
-            <div className="flex items-baseline justify-between gap-2">
-              <h3 className="font-bold text-base text-foreground group-hover:text-accent transition-colors truncate">
-                {card.name}
-              </h3>
-            </div>
-            <p className="text-xs text-muted mt-0.5 flex items-center justify-between gap-2">
-              <span className="truncate">{card.set_name}</span>
-              <span className="font-mono font-semibold text-foreground bg-foreground/10 px-1.5 py-0.5 rounded shrink-0">
-                {card.card_number}
-              </span>
-            </p>
-          </div>
-
-          <div className="mt-4 pt-3 border-t border-border">
-            <div className="flex items-center justify-between">
-              <span className="text-xs text-muted flex items-center gap-1">
-                <TrendingUp className="w-3.5 h-3.5 text-accent" />
-                Cote actuelle (FR)
-              </span>
-              <span className="text-base font-extrabold text-accent">
-                {Number(card.current_market_price).toFixed(2)} €
-              </span>
-            </div>
-
-            {/* Zone 2 (Middle) : Ligne discrète Achat + PNL */}
-            {isOwned && isAdmin && (
-              <div className="mt-1.5 flex items-center justify-between text-xs text-muted">
-                <span>
-                  Achat :{' '}
-                  <span className="font-mono font-semibold text-foreground/85">
-                    {purchasePrice !== null ? `${Number(purchasePrice).toFixed(2)} €` : 'Non renseigné'}
-                  </span>
-                </span>
-                {priceDiff !== null && (
-                  <span
-                    className={`font-mono font-bold ${
-                      priceDiff >= 0 ? 'text-accent' : 'text-negative'
-                    }`}
-                  >
-                    ({priceDiff >= 0 ? `+${priceDiff.toFixed(2)} €` : `${priceDiff.toFixed(2)} €`})
-                  </span>
+      {/* Footer ultra-épuré blindé contre les débordements : Nom, Cote + Tendance, Badge Catégorie & Actions */}
+      <div className="pt-2 px-1 flex flex-col gap-1 min-w-0">
+        {/* Ligne 1 : Nom du Pokémon (truncate) + Cote & Flèche de tendance (shrink-0 whitespace-nowrap) */}
+        <div className="flex items-baseline justify-between gap-2 min-w-0">
+          <h3
+            onClick={() => onViewDetails?.(card)}
+            className="font-bold text-xs sm:text-sm text-foreground group-hover:text-accent transition-colors truncate min-w-0 flex-1 cursor-pointer"
+            title={card.name}
+          >
+            {card.name}
+          </h3>
+          <div className="flex items-center gap-1 shrink-0 whitespace-nowrap">
+            <span className="font-mono tabular-nums text-xs sm:text-sm font-extrabold text-accent whitespace-nowrap">
+              {Number(card.current_market_price).toFixed(2)}&nbsp;€
+            </span>
+            {priceTrend && (
+              <span
+                title={priceTrend.formattedDiff}
+                aria-label={`Tendance de la cote : ${priceTrend.formattedDiff}`}
+                className={`inline-flex items-center shrink-0 ${
+                  priceTrend.diff > 0 ? 'text-accent' : 'text-negative'
+                }`}
+              >
+                {priceTrend.diff > 0 ? (
+                  <TrendingUp className="w-3.5 h-3.5" />
+                ) : (
+                  <TrendingDown className="w-3.5 h-3.5" />
                 )}
-              </div>
+              </span>
             )}
           </div>
         </div>
-      </div>
 
-      {/* Zone 3 (Bottom) : Boutons d'action collés en bas */}
-      <div className="mt-auto px-4 pt-3 pb-4 space-y-1.5">
-        {onViewDetails && (
-          <button
-            onClick={() => onViewDetails(card)}
-            className="w-full py-2 px-3 rounded-xl text-xs font-semibold bg-foreground/10 hover:bg-foreground/15 cursor-pointer active:scale-[0.98] text-foreground hover:text-accent border border-border hover:border-accent/30 transition-all flex items-center justify-center gap-1.5"
-          >
-            <LineChart className="w-3.5 h-3.5 text-accent" />
-            Cote & Historique ({salesCount})
-          </button>
-        )}
-
-        {isAdmin && onEdit && (
-          <button
-            onClick={() => onEdit(card)}
-            className={`w-full py-2 px-3 rounded-xl text-xs font-bold cursor-pointer active:scale-[0.98] transition-all flex items-center justify-center gap-1.5 ${
-              isOwned
-                ? 'bg-foreground/10 hover:bg-foreground/15 text-accent border border-accent/30'
-                : 'bg-accent/15 hover:bg-accent hover:text-accent-foreground text-accent border border-accent/30'
-            }`}
-          >
-            {isOwned ? (
-              <>
-                <Edit3 className="w-3.5 h-3.5" />
-                Modifier ma fiche
-              </>
+        {/* Ligne 2 : Badge discret de catégorie + Numéro/Extension + Actions compactes */}
+        <div className="flex items-center justify-between gap-2 min-w-0">
+          <div className="flex items-center gap-1.5 min-w-0 flex-1 overflow-hidden">
+            {card.category === 'PRIME' ? (
+              <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-prime/15 text-prime border border-prime/25 shrink-0 whitespace-nowrap">
+                <Sparkles className="w-2.5 h-2.5 shrink-0" />
+                Prime
+              </span>
             ) : (
-              <>
-                <PlusCircle className="w-3.5 h-3.5" />
-                Ajouter à ma collection
-              </>
+              <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-legend/15 text-legend border border-legend/25 shrink-0 whitespace-nowrap">
+                {card.legend_half === 'HAUT' ? (
+                  <>
+                    Légende
+                    <ArrowUp className="w-2.5 h-2.5 text-accent-tertiary shrink-0" />
+                  </>
+                ) : card.legend_half === 'BAS' ? (
+                  <>
+                    Légende
+                    <ArrowDown className="w-2.5 h-2.5 text-accent-secondary shrink-0" />
+                  </>
+                ) : (
+                  'Légende'
+                )}
+              </span>
             )}
-          </button>
+
+            <span
+              className="text-[11px] text-muted truncate min-w-0"
+              title={`${card.set_name} • ${card.card_number}`}
+            >
+              <span className="font-mono font-semibold text-foreground/80 whitespace-nowrap">
+                {card.card_number}
+              </span>{' '}
+              <span className="hidden sm:inline">• {card.set_name}</span>
+            </span>
+          </div>
+
+          {/* Actions compactes à droite : Historique/Graphique + Statut Possédé / Édition Admin */}
+          <div className="flex items-center gap-1 shrink-0">
+            {onViewDetails && (
+              <button
+                type="button"
+                onClick={() => onViewDetails(card)}
+                title={`Cote & Historique (${salesCount} vente${salesCount > 1 ? 's' : ''})`}
+                aria-label={`Voir la cote et l'historique de ${card.name}`}
+                className="p-1 rounded-lg text-muted hover:text-accent hover:bg-foreground/10 active:scale-95 transition-all shrink-0"
+              >
+                <LineChart className="w-3.5 h-3.5" />
+              </button>
+            )}
+
+            {isAdmin && onEdit ? (
+              <button
+                type="button"
+                onClick={() => onEdit(card)}
+                title={
+                  isOwned
+                    ? 'Possédée — Modifier ma fiche collection'
+                    : 'Manquante — Ajouter à ma collection'
+                }
+                aria-label={
+                  isOwned
+                    ? `Modifier la fiche collection de ${card.name}`
+                    : `Ajouter ${card.name} à ma collection`
+                }
+                className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-lg text-[10px] font-bold border active:scale-95 transition-all shrink-0 ${
+                  isOwned
+                    ? 'bg-accent/15 text-accent border-accent/35 hover:bg-accent hover:text-accent-foreground'
+                    : 'bg-foreground/5 text-muted border-border/70 hover:text-accent hover:border-accent/40'
+                }`}
+              >
+                {isOwned ? (
+                  <>
+                    <CheckCircle2 className="w-3 h-3" />
+                    <Edit3 className="w-2.5 h-2.5" />
+                  </>
+                ) : (
+                  <PlusCircle className="w-3 h-3" />
+                )}
+              </button>
+            ) : isOwned ? (
+              <span
+                title="Carte possédée"
+                aria-label="Carte possédée"
+                className="inline-flex items-center justify-center p-1 rounded-full text-accent shrink-0"
+              >
+                <CheckCircle2 className="w-3.5 h-3.5" />
+              </span>
+            ) : (
+              <span
+                title="Carte manquante"
+                aria-label="Carte manquante"
+                className="inline-flex items-center justify-center p-1 rounded-full text-muted/50 shrink-0"
+              >
+                <CircleDashed className="w-3.5 h-3.5" />
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* Ligne 3 discrète (Admin uniquement si carte possédée) : Prix d'achat & PNL avec whitespace-nowrap */}
+        {isOwned && isAdmin && (
+          <div className="pt-1 mt-0.5 border-t border-border/40 flex items-center justify-between gap-2 text-[10px] font-mono tabular-nums text-muted min-w-0">
+            <span className="truncate min-w-0">
+              Achat :{' '}
+              <strong className="text-foreground/80 whitespace-nowrap">
+                {purchasePrice !== null ? `${Number(purchasePrice).toFixed(2)}\u00A0€` : '—'}
+              </strong>
+            </span>
+            {priceDiff !== null && (
+              <span
+                className={`font-bold shrink-0 whitespace-nowrap ${
+                  priceDiff >= 0 ? 'text-accent' : 'text-negative'
+                }`}
+              >
+                {priceDiff >= 0
+                  ? `+${priceDiff.toFixed(2)}\u00A0€`
+                  : `${priceDiff.toFixed(2)}\u00A0€`}
+              </span>
+            )}
+          </div>
         )}
       </div>
-    </div>
+    </article>
   );
 }

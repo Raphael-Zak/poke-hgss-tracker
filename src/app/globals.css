@@ -23,6 +23,8 @@
   color-scheme: light;
   --accent-foreground: #ffffff;
   --glow-1: rgba(22, 101, 52, 0.18);
+  --scrollbar-thumb: #6b8274; /* gris-vert ardoise contrasté sur fond clair */
+  --scrollbar-track: transparent;
 }
 
 .dark {
@@ -46,6 +48,8 @@
   color-scheme: dark;
   --accent-foreground: #04120a;
   --glow-1: rgba(74, 222, 128, 0.22);
+  --scrollbar-thumb: #4f6b5a; /* vert-gris lisible sur fond sombre */
+  --scrollbar-track: transparent;
 }
 
 @theme inline {
@@ -72,6 +76,37 @@ body {
   color: var(--foreground);
   font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
   transition: background-color 0.3s ease, color 0.3s ease;
+  overflow-x: clip;
+}
+
+/* Scrollbar personnalisée fine et organique :
+   En Chromium 121+, la présence de scrollbar-width / scrollbar-color désactive ::-webkit-scrollbar.
+   On cible donc Chromium/Safari via ::-webkit-scrollbar* et on isole Firefox dans @supports not selector(::-webkit-scrollbar). */
+::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--scrollbar-track);
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: var(--scrollbar-thumb);
+  border-radius: 9999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--accent-primary);
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: auto;
+    scrollbar-color: var(--scrollbar-thumb) transparent;
+  }
 }
 
 button,
@@ -230,10 +265,39 @@ html::after {
   }
 }
 
-/* ===== Étape 2 : effet "carte physique" (tilt 3D + reflet holographique) ===== */
+/* ===== Étape 2 : effet "carte physique" (tilt 3D + reflet holographique argenté) ===== */
 .card-tilt {
   position: relative;
-  border-radius: 0.5rem;
+}
+
+.card-holo {
+  position: relative;
+  border-radius: 4.5% / 3.2%;
+  overflow: hidden;
+}
+
+/* Vitrine organique : box-shadow homogène (sans filter: drop-shadow pour préserver le stacking de .card-holo) */
+.card-scan-float {
+  box-shadow: 0 4px 12px -4px rgba(0, 0, 0, 0.08);
+  transition: box-shadow 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.group:hover .card-scan-float {
+  box-shadow: 0 12px 22px -6px rgba(0, 0, 0, 0.16);
+}
+
+.dark .card-scan-float {
+  box-shadow:
+    0 8px 18px -6px rgba(0, 0, 0, 0.55),
+    0 0 26px -2px rgba(74, 222, 128, 0),
+    0 0 0 1px rgba(134, 239, 172, 0);
+}
+
+.dark .group:hover .card-scan-float {
+  box-shadow:
+    0 18px 34px -6px rgba(0, 0, 0, 0.9),
+    0 0 26px -2px rgba(74, 222, 128, 0.3),
+    0 0 0 1px rgba(134, 239, 172, 0.18);
 }
 
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
@@ -253,6 +317,7 @@ html::after {
     content: "";
     position: absolute;
     inset: 0;
+    z-index: 2;
     border-radius: inherit;
     pointer-events: none;
     opacity: 0;
@@ -293,8 +358,14 @@ html::after {
   -webkit-backdrop-filter: blur(24px) saturate(150%);
   backdrop-filter: blur(24px) saturate(150%);
   box-shadow:
-    0 25px 50px -12px rgba(0, 0, 0, 0.45),
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.1);
+    0 24px 48px -12px rgba(20, 45, 28, 0.16),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.45);
+}
+
+.dark .glass-panel {
+  box-shadow:
+    0 25px 50px -12px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.08);
 }
 
 .glass-tooltip {
@@ -302,8 +373,29 @@ html::after {
   -webkit-backdrop-filter: blur(20px) saturate(160%);
   backdrop-filter: blur(20px) saturate(160%);
   box-shadow:
-    0 16px 36px -6px rgba(0, 0, 0, 0.4),
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.12);
+    0 16px 36px -6px rgba(20, 45, 28, 0.18),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.45);
+}
+
+.dark .glass-tooltip {
+  box-shadow:
+    0 16px 36px -6px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.1);
+}
+
+@keyframes drawer-slide-in {
+  0% {
+    opacity: 0;
+    transform: translateX(-100%);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.drawer-panel-enter {
+  animation: drawer-slide-in 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @keyframes modal-backdrop-in {

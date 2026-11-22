@@ -207,16 +207,16 @@ export default function CardDetailsModal({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="modal-backdrop-enter fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-background/75 backdrop-blur-md overflow-y-auto"
+      className="modal-backdrop-enter fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-background/70 backdrop-blur-md overflow-y-auto"
     >
       <div
         role="dialog"
         aria-modal="true"
-        className="modal-panel-enter glass-panel relative w-full max-w-4xl rounded-2xl border border-border my-auto max-h-[92vh] flex flex-col overflow-hidden"
+        className="modal-panel-enter glass-panel relative w-full max-w-4xl rounded-3xl border border-border/60 my-auto max-h-[92vh] flex flex-col overflow-hidden"
       >
         {/* En-tête de la modale */}
-        <div className="flex items-start justify-between gap-4 p-5 sm:p-6 border-b border-border bg-surface/60">
-          <div className="flex items-center gap-4">
+        <div className="flex items-start justify-between gap-4 p-5 sm:p-7 border-b border-border/50 bg-surface/40">
+          <div className="flex items-center gap-5">
             <img
               src={card.image_url}
               alt={card.name}
@@ -227,7 +227,7 @@ export default function CardDetailsModal({
                   e.currentTarget.src = fallback;
                 }
               }}
-              className="w-16 h-24 sm:w-20 sm:h-28 object-contain rounded-xl bg-foreground/5 p-1.5 border border-border shrink-0"
+              className="card-scan-float w-16 h-24 sm:w-20 sm:h-28 object-contain rounded-xl shrink-0"
             />
             <div className="space-y-1.5">
               <div className="flex flex-wrap items-center gap-1.5">
@@ -256,7 +256,7 @@ export default function CardDetailsModal({
                   </span>
                 )}
 
-                <span className="text-xs font-mono font-semibold text-foreground bg-foreground/10 px-2 py-0.5 rounded">
+                <span className="text-xs font-mono font-semibold text-foreground bg-foreground/10 px-2 py-0.5 rounded-md">
                   {card.set_name} • {card.card_number}
                 </span>
               </div>
@@ -268,19 +268,19 @@ export default function CardDetailsModal({
                   <span className="text-[11px] uppercase tracking-wider text-muted block">
                     Cote actuelle (Moy. 5 ventes)
                   </span>
-                  <span className="text-xl font-black text-accent">
+                  <span className="text-xl font-black font-mono tabular-nums text-accent">
                     {currentPrice.toFixed(2)} €
                   </span>
                 </div>
 
-                <div className="h-7 w-px bg-foreground/10 hidden sm:block" />
+                <div className="h-7 w-px bg-border/60 hidden sm:block" />
 
                 <div>
                   <span className="text-[11px] uppercase tracking-wider text-muted block">
                     Évolution vs Cote initiale ({initialPrice.toFixed(2)} €)
                   </span>
                   <span
-                    className={`text-sm font-bold inline-flex items-center gap-1 ${
+                    className={`text-sm font-bold font-mono tabular-nums inline-flex items-center gap-1 ${
                       marketEvolutionEuro >= 0 ? 'text-accent' : 'text-negative'
                     }`}
                   >
@@ -297,12 +297,12 @@ export default function CardDetailsModal({
 
                 {purchasePrice !== null && (
                   <>
-                    <div className="h-7 w-px bg-foreground/10 hidden sm:block" />
+                    <div className="h-7 w-px bg-border/60 hidden sm:block" />
                     <div>
                       <span className="text-[11px] uppercase tracking-wider text-accent/80 block">
                         Mon prix d&apos;achat (Admin)
                       </span>
-                      <span className="text-sm font-bold text-foreground">
+                      <span className="text-sm font-bold font-mono tabular-nums text-foreground">
                         {purchasePrice.toFixed(2)} €{' '}
                         <span
                           className={
@@ -325,22 +325,22 @@ export default function CardDetailsModal({
           <button
             onClick={onClose}
             aria-label="Fermer"
-            className="p-2 rounded-xl text-muted hover:text-foreground hover:bg-foreground/10 active:scale-95 transition-all"
+            className="p-2 rounded-2xl text-muted hover:text-foreground hover:bg-foreground/10 active:scale-95 transition-all"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Corps scrollable */}
-        <div className="p-5 sm:p-6 overflow-y-auto space-y-6">
+        <div className="p-5 sm:p-7 overflow-y-auto space-y-6">
           {error && (
-            <div className="p-3.5 rounded-xl bg-negative/15 border border-negative/40 text-xs text-negative">
+            <div className="p-3.5 rounded-2xl bg-negative/15 border border-negative/35 text-xs text-negative">
               {error}
             </div>
           )}
 
           {/* Section 1 : Courbe d'évolution Recharts */}
-          <div className="p-4 sm:p-5 rounded-2xl bg-foreground/5 border border-border space-y-4">
+          <div className="p-4 sm:p-6 rounded-3xl bg-background/40 border border-border/50 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 className="text-sm font-bold text-foreground flex items-center gap-2">

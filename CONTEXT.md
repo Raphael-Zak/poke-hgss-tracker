@@ -1,8 +1,9 @@
 # Document d'Architecture et d'État du Projet : `poke-hgss-tracker`
 
-Ce document constitue la référence technique absolue du projet. Il décrit l'architecture finale d'un outil full-stack de suivi de collection et de cotation financière ciblant **51 cartes spécifiques du JCC Pokémon** : **31 cartes Prime** et **20 moitiés de Légende** gérées indépendamment (incluant les rééditions 25 ans et 30 ans Collection Classique).
+Ce document constitue la référence technique absolue du projet. Il décrit l'architecture d'un outil full-stack de suivi de collection et de cotation financière ciblant **51 cartes spécifiques du JCC Pokémon** : **31 cartes Prime** et **20 moitiés de Légende** gérées indépendamment (incluant les rééditions 25 ans et 30 ans Collection Classique).
 
-* **Statut du projet :** **Déployé en production** sur `https://cartes.raphael-zakrzewski.fr` (100 % des fonctionnalités métier, scrapers et refonte graphique avancée livrés, testés et validés ; `npm run build` et `npm run lint` à 0 erreur).
+* **Statut en production :** **Déployé en production** sur `https://cartes.raphael-zakrzewski.fr` (100 % des fonctionnalités métier, BDD/RLS, scrapers eBay FR & Cardmarket 51/51 cartes et refonte UI « Vitrine Organique & Pleine Largeur » livrés, testés et validés ; `npm run build` et `npm run lint` à 0 erreur).
+* **Dernier jalon livré :** **Refonte graphique complète « Vitrine Organique & Pleine Largeur »** (voir **Section 6**). Toutes les sections techniques (Sections 1 à 7) sont alignées et font foi en production.
 
 ---
 
@@ -12,6 +13,7 @@ Ce document constitue la référence technique absolue du projet. Il décrit l'a
 * **Composants Next.js :** Maintenir une séparation stricte entre les *Server Components* et les *Client Components* (isoler les animations et l'interactivité dans les *Client Components* pour préserver le *bundle size* initial).
 * **Opt-out `next/image` :** Ne **jamais** utiliser le composant `<Image>` de `next/image` pour les cartes (préservation des quotas Vercel). Utiliser exclusivement la balise HTML native `<img>` avec `loading="lazy"`.
 * **Zéro couleur codée en dur :** Ne **jamais** utiliser de classes Tailwind de couleurs brutes (`slate-*`, `amber-*`, `purple-*`, `green-*`, etc.). Utiliser exclusivement les variables CSS sémantiques définies dans `src/app/globals.css` (`bg-surface`, `text-accent`, `text-prime`, `text-legend`, `text-lot`, `text-average`, `text-negative`, etc.).
+* **Zéro librairie d'animation externe :** Ne **jamais** installer `framer-motion`, `Aceternity UI`, `Magic UI` ou équivalent. Toutes les transitions, animations de tiroir/sidebar, compteurs et effets 3D restent en CSS pur et `requestAnimationFrame`.
 * **Zéro supposition :** En cas de doute sur la structure d'une table, d'un fichier ou d'une règle métier, ne jamais inventer le code — s'arrêter et poser des questions ciblées.
 * **Validation avant action massive :** Avant de modifier plusieurs fichiers ou d'installer une dépendance, présenter brièvement le plan et demander la validation de l'utilisateur.
 * **Maintien du contexte :** Rappeler de mettre à jour ce fichier `CONTEXT.md` après toute décision architecturale importante.
@@ -69,7 +71,9 @@ La sécurité est assurée par des polices **Row Level Security (RLS)** : lectur
 
 Le thème repose sur un moteur de variables CSS sémantiques basculant automatiquement entre le mode clair (`:root`, `color-scheme: light`) et le mode sombre (`.dark`, `color-scheme: dark`).
 
-### Palette Sémantique Active
+**Règle de conservation pour la refonte :** Toutes les teintes sémantiques ci-dessous sont **strictement conservées à l'identique** (modes clair et sombre). Seuls les rayons de bordure, ombres portées, opacités, séparateurs fins (*hairlines*) et espacements évoluent pour obtenir un rendu « Vitrine organique & moderne ».
+
+### Palette Sémantique Active (Inchangée)
 
 | Variable CSS | Utilitaire Tailwind | Rôle & Comportement (Clair / Sombre) |
 | :--- | :--- | :--- |
@@ -77,7 +81,7 @@ Le thème repose sur un moteur de variables CSS sémantiques basculant automatiq
 | `--foreground` | `text-foreground` | Texte principal |
 | `--surface` | `bg-surface` | Panneaux, cartes et conteneurs standards |
 | `--surface-glass` | *(via `.glass-panel` / `.glass-tooltip`)* | Surface verre dépoli à **94 % d'opacité** (clair et sombre) |
-| `--border` | `border-border` | Bordures et séparateurs |
+| `--border` | `border-border` | Bordures et séparateurs fins (*hairlines*) |
 | `--muted` | `text-muted` | Textes secondaires et métadonnées |
 | `--accent-primary` | `text-accent`, `bg-accent` | Couleur signature (vert forêt en clair / vert néon lumineux en sombre) |
 | `--accent-secondary` | `text-accent-secondary` | Accent secondaire / ligne de repère d'achat Recharts |
@@ -90,7 +94,7 @@ Le thème repose sur un moteur de variables CSS sémantiques basculant automatiq
 | `--negative` | `text-negative`, `bg-negative/15` | Moins-values, pertes financières et alertes d'erreur |
 | `--glow-1` | *(usage CSS interne)* | Halo lumineux des cartes (`CardItem.tsx`) |
 
-### Fond Dynamique « Poussière d'Étoiles » & Parallaxe
+### Fond Dynamique « Poussière d'Étoiles » & Parallaxe (Conservé à l'identique)
 * **Architecture sans `radial-gradient` :** Deux masques SVG inline en data-URI de grande taille avec cercles placés à des coordonnées pseudo-aléatoires (`mask-image` / `-webkit-mask-image`, `mask-repeat: repeat`) appliqués sur un calque coloré par `--dust-color` (vert sapin `#15803d` en clair, vert néon `#86efac` en sombre), modulé par `--dust-opacity` (`0.40` en clair / `0.28` en sombre) et `--dust-peak` (`0.92`).
 * **Calques de dérive et scintillement :**
   * `body::before` (900 px, ~55 points fins) : dérive continue sur `120 s`.
@@ -100,15 +104,18 @@ Le thème repose sur un moteur de variables CSS sémantiques basculant automatiq
 
 ### Classes d'UI, Glassmorphism & Micro-interactions
 * `.glass-panel` & `.glass-tooltip` : habillage verre dépoli appuyé sur `--surface-glass` (opacité 94 %).
-* `.modal-backdrop-enter` (fondu `250 ms`), `.modal-panel-enter` (rebond spring `380 ms`), `.dropdown-enter` (`240 ms`).
-* `.card-tilt` & `.card-holo` : classes CSS pilotant la rotation 3D et le reflet spéculaire argenté des cartes.
+* `.modal-backdrop-enter` (fondu `250 ms`), `.modal-panel-enter` (rebond spring `380 ms`), `.dropdown-enter` (`240 ms`), `.drawer-panel-enter` (`300 ms`).
+* `.card-tilt` & `.card-holo` : classes CSS pilotant la rotation 3D (**20° max** + élévation `scale(1.03)`) et le reflet spéculaire argenté d'origine (balayage diagonal doux + `mix-blend-mode: soft-light`, sans voile blanc laiteux).
+* `.card-scan-float` : ombre portée diffuse en mode clair, et ombre noire douce couplée à une lueur verte très subtile et contenue en mode sombre.
+* **Scrollbar personnalisée (`::-webkit-scrollbar` + `@supports not selector(::-webkit-scrollbar)`) :** Barre de défilement de `12px` avec variables dédiées `--scrollbar-thumb` (contrastée en clair et en sombre) et `--scrollbar-track` (transparente), poignée passant sur `var(--accent-primary)` au survol ; `scrollbar-width: auto` et `scrollbar-color: var(--scrollbar-thumb) transparent` isolés dans `@supports not selector(::-webkit-scrollbar)` pour éviter le conflit Chromium 121+.
+* **Filtres sidebar :** Catégorie en 3 lignes (`Toutes` pleine largeur, `Prime`/`Légende`, `Moitié Haut`/`Moitié Bas`) et Possession en 2 lignes (`Toutes` pleine largeur, `Possédées`/`Manquantes`). `Moitié Haut` (`accent-tertiary`, teal) / `Moitié Bas` (`accent-secondary`, vert-lime) avec bordure permanente, fond transparent au repos, translucide au survol et plein lorsqu'actifs (le violet `legend` reste exclusif au bouton `Légende`).
 * Retours tactiles `active:scale-[0.97]` / `active:scale-[0.98]` généralisés sur l'ensemble des boutons interactifs.
 
 ---
 
-## 5. Fonctionnalités Livrées (État Final Consolidé)
+## 5. Fonctionnalités Livrées en Production (Socle Existant)
 
-### 5.1 Scrapers & Alimentation des Cotes
+### 5.1 Scrapers & Alimentation des Cotes (Figé)
 
 #### Initialisation & Mise à jour Cardmarket (`scripts/reset-and-seed-cardmarket.ts`)
 * **Exécution :** `npm run seed:cardmarket` via Playwright + Brave (profil navigateur persistant).
@@ -126,56 +133,86 @@ Le thème repose sur un moteur de variables CSS sémantiques basculant automatiq
 
 ---
 
-### 5.2 Navigation, Tableau de Bord Bento & Catalogue Client
+### 5.2 Logique Métier Frontend & Composants Existants (En Production)
 
-#### Navbar Unifiée (`src/components/CatalogClient.tsx` & `src/app/page.tsx`)
-* Header sticky en `backdrop-blur-xl` intégré directement dans `CatalogClient.tsx`.
-* Regroupe à droite les contrôles d'authentification Administrateur (`Connexion Admin`, `Sas de Validation & Cotes` avec badge de ventes `PENDING`, `Déconnexion`) juste à côté du bouton de thème `ThemeToggle.tsx`.
+Toute la logique métier suivante est déjà opérationnelle en production et **doit être intégralement préservée** lors de la refonte visuelle décrite en Section 6 :
 
-#### Tableau de Bord Financier *Bento Grid* (`src/components/DashboardStats.tsx` & `src/components/AnimatedCounter.tsx`)
-* **Compteurs animés (`AnimatedCounter.tsx`) :** Composant maison sans dépendance basé sur `requestAnimationFrame` (délai initial de `250 ms` puis courbe *ease-out cubic* sur `1700 ms`, respectant `prefers-reduced-motion`). Formatage monétaire français via `Intl.NumberFormat('fr-FR')` (`1 234,50 €`), police `font-mono tabular-nums` doublée d'un calque fantôme (`inline-grid` avec valeur finale invisible) verrouillant la largeur exacte pour éliminer tout tremblement horizontal.
-* **Mode Visiteur Public :** 1 carte Hero centrée et mise en valeur (« Valeur Totale Estimée » du Master Set des 51 cartes, padding `p-6 sm:p-8`, typographie `text-4xl sm:text-5xl`).
-* **Mode Administrateur :** Grille de 4 cartes sur 12 colonnes (« Valeur Totale Estimée » + 3 cartes privées avec cadenas : « Valeur de ma Collection », « Coût Total Investi » et « PNL Latent » en € et % avec coloration dynamique `text-accent` / `text-negative`, calculés uniquement sur les cartes possédées ayant un `purchase_price` renseigné).
-* **Jauges Master Set :** Panneau inférieur pleine largeur regroupant les 3 barres de progression (Globale en `accent`, Prime en `prime`, Légende en `legend`) séparées par des diviseurs verticaux sur grand écran.
-
-#### Catalogue Interactif & Menus Déroulants (`src/components/CatalogClient.tsx` & `src/components/FilterSelect.tsx`)
-* **Filtrage & Tri en temps réel :** Recherche textuelle, catégorie (boutons filtres dédiés en `bg-prime` et `bg-legend`), sous-type Haut/Bas, possession et extension ; tri dynamique par prix, ordre du set ou ordre alphabétique.
-* **Menu déroulant custom (`FilterSelect.tsx`) :** Composant React en verre dépoli opaque (`.dropdown-enter`) avec gestion d'état ouvert/fermé, liste `ul`/`li`, survol `bg-accent`, fermeture au clic extérieur et navigation complète au clavier (`↑`, `↓`, `Entrée`, `Échap`). La barre d'outils du catalogue est positionnée en `relative z-20` pour s'afficher au-dessus des cartes en 3D.
-
-#### Cartes & Effet Physique 3D (`src/components/CardItem.tsx` & `src/hooks/useCardTilt.ts`)
-* **Affichage résilient :** Balise native `<img>` pointant vers le CDN haute définition de **TCGdex (VF)** avec bascule automatique (`onError`) sur le CDN anglophone **pokemontcg.io** si le scan français est indisponible.
-* **Effet Tilt 3D & Reflet Argenté :** Hook `useCardTilt.ts` (Pointer Events + `requestAnimationFrame`) mettant à jour les variables CSS `--rx`, `--ry`, `--mx`, `--my` et `--hover` directement sur le DOM sans re-render React.
-  * Angle d'inclinaison maximal de **16°** + reflet **argenté sobre** (balayage blanc diagonal + halo spéculaire doux suivant le curseur, sans irisation arc-en-ciel).
-  * **Uniformité :** Intensité et style du reflet strictement identiques sur toutes les cartes (possédées ou non, Prime ou Légende).
-  * Les handlers sont attachés au conteneur fixe du visuel ; seul le calque interne pivote. Désactivé sur les écrans tactiles (`hover: none`) et avec `prefers-reduced-motion`.
+* **Compteurs animés (`src/components/AnimatedCounter.tsx`) :** Composant maison sans dépendance basé sur `requestAnimationFrame` (délai initial `250 ms`, courbe *ease-out cubic* sur `1700 ms`, respect de `prefers-reduced-motion`). Formatage monétaire français via `Intl.NumberFormat('fr-FR')` (`1 234,50 €`), police `font-mono tabular-nums` + calque fantôme (`inline-grid` avec valeur finale invisible) pour empêcher tout tremblement horizontal.
+* **Filtrage & Tri en temps réel (`CatalogClient.tsx` & `FilterSelect.tsx`) :** Recherche textuelle, catégorie (`Prime`, `Légende`), sous-type (`Moitié Haut`, `Moitié Bas`), possession, extension, et tri dynamique (prix, ordre du set, alphabétique). `FilterSelect.tsx` gère l'état ouvert/fermé, liste `ul`/`li`, survol `bg-accent`, fermeture au clic extérieur et navigation complète au clavier (`↑`, `↓`, `Entrée`, `Échap`).
+* **Affichage résilient & Effet Physique 3D (`CardItem.tsx` & `src/hooks/useCardTilt.ts`) :**
+  * Balise native `<img>` (`loading="lazy"`, jamais `next/image`) utilisant en priorité les scans VF locaux de `public/cards/` (`LOCAL_CARD_IMAGES` dans `CardItem.tsx` pour `hgssp-hgss07.png`, `hgssp-hgss08.png`, `hgssp-hgss09.png`), sinon le CDN HD **TCGdex (VF)** avec chaîne de fallback automatique (`onError`) sur **TCGdex (EN)** puis **images.pokemontcg.io**.
+  * Hook `useCardTilt.ts` (Pointer Events + `requestAnimationFrame`) pilotant `--rx`, `--ry`, `--mx`, `--my`, `--hover` sans re-render React : inclinaison max **20°** (`scale(1.03)`) + reflet **argenté sobre** renforcé (balayage blanc diagonal + halo spéculaire doux, sans irisation arc-en-ciel), **strictement identique sur toutes les cartes**, désactivé sur écrans tactiles (`hover: none`) et avec `prefers-reduced-motion`. Les handlers restent attachés au conteneur fixe du visuel ; seul le calque interne pivote.
+* **Logique financière (`DashboardStats.tsx`) :** Calcul de la valeur marchande du Master Set (51 cartes), de la valeur de la collection personnelle, du coût investi et du PNL latent en € et % (calculés strictement sur les cartes possédées ayant un `purchase_price` renseigné, visibles uniquement en mode Admin), ainsi que les 3 progressions (Globale, Prime, Légende).
+* **Les 4 Modales Métier (logique inchangée) :**
+  * `AdminLoginModal.tsx` : authentification Supabase Auth.
+  * `EditCollectionModal.tsx` : édition d'une carte (`is_owned`, prix et date d'achat, état, notes) avec calcul en direct du PNL latent et mise à jour instantanée du catalogue.
+  * `CardDetailsModal.tsx` : consultation publique avec graphique `Recharts` (ventes unitaires en `var(--accent-primary)`, moyenne glissante 5 ventes en `var(--accent-average)`, repère d'achat Admin en `var(--accent-secondary)`), `.glass-tooltip dropdown-enter` (opacité 94 %, `font-mono tabular-nums`, pastilles `bg-accent` / `bg-average`, curseur vertical pointillé `#4ade80`), historique chronologique (`SINGLE`, `LOT_WEIGHTED` en `text-lot bg-lot/15`, `MANUAL_INIT`, badge « Top 5 actif ») et purge Admin avec recalcul via trigger SQL.
+  * `SalesValidationModal.tsx` : validation/rejet des annonces eBay `PENDING` (`matched_card_ids`), saisie manuelle unitaire ou lot, **algorithme de pondération des lots** au prorata des `current_market_price` avec part optionnelle « hors-tracker / autres cartes » et surcharges manuelles, simulateur de ventes de test et déclenchement local de `/api/scrape`.
 
 ---
 
-### 5.3 Modales Glassmorphism & Graphiques Recharts
+## 6. Architecture UI/UX Active : « Vitrine Organique & Pleine Largeur »
 
-Toutes les modales partagent le socle visuel `.glass-panel` (overlay `bg-background/80 backdrop-blur-md`, entrée `.modal-backdrop-enter` + `.modal-panel-enter`), se ferment au clic sur le backdrop ou via la touche `Escape`, et utilisent des bannières d'alerte contrastées (`bg-negative/15`, `bg-accent/15`).
+> **Statut : IMPLÉMENTÉ & LIVRÉ.** Cette section décrit l'architecture UI/UX active sur les composants clients, ayant remplacé l'ancien layout centré à cartes rectangulaires bordées.
 
-* **`AdminLoginModal.tsx` :** Authentification administrateur connectée à Supabase Auth.
-* **`EditCollectionModal.tsx` :** Édition d'une carte de la collection (statut `is_owned`, prix et date d'achat, état, notes) avec calcul en direct de la plus-value ou moins-value latente et mise à jour instantanée du catalogue.
-* **`CardDetailsModal.tsx` :** Consultation publique (« Cote & Historique » ou clic sur la carte) :
-  * Graphique `Recharts` combinant les points de vente unitaires (`var(--accent-primary)`), la courbe de moyenne glissante sur 5 ventes (`var(--accent-average)`) et la ligne de repère d'achat personnel en mode Admin (`var(--accent-secondary)`).
-  * **Tooltip verre dépoli (`.glass-tooltip dropdown-enter`) :** Fond opaque à 94 %, alignement labels à gauche / montants à droite en `font-mono tabular-nums`, pastilles de couleur (`bg-accent` / `bg-average`) et curseur vertical pointillé (`#4ade80`).
-  * Historique chronologique des ventes (`SINGLE`, `LOT_WEIGHTED` badgé en `text-lot bg-lot/15`, `MANUAL_INIT`) avec lien source, état, badge « Top 5 actif » et bouton Admin de purge unitaire (déclenchant le recalcul instantané via trigger SQL).
-* **`SalesValidationModal.tsx` :** Sas d'administration et moteur de cotation :
-  * Validation ou rejet des annonces eBay `PENDING` avec affectation intelligente des cartes (`matched_card_ids`).
-  * Saisie manuelle de ventes unitaires ou en lot.
-  * **Algorithme de pondération des lots :** Répartition automatique du prix total du lot au prorata des cotes actuelles (`current_market_price`) des cartes sélectionnées, gestion d'une part optionnelle « hors-tracker / autres cartes », et surcharge manuelle possible des montants attribués avant validation.
-  * Simulateur intégré de ventes de test (unitaires et lots) et bouton de déclenchement local de `/api/scrape`.
+### 6.1 Direction Artistique & Vraie Pleine Largeur
+* **Vraie pleine largeur (1080p & 1440p sans bandes vides) :** Suppression des plafonds `max-w-*` sur la Navbar, `DashboardStats` et le conteneur principal (`page.tsx` et `CatalogClient.tsx`) au profit de `w-full max-w-none` avec des marges latérales proportionnées (`px-4 sm:px-6 lg:px-8 xl:px-10`).
+* **Style « Vitrine organique & moderne » :** Hiérarchie visuelle construite par la typographie, l'espace négatif, des séparateurs fins (*hairlines* en `border-border/60`), des halos lumineux subtils et un glassmorphism aérien laissant vivre le fond « poussière d'étoiles ».
+* **Palette strictement préservée :** Conservation à l'identique de toutes les teintes sémantiques de `src/app/globals.css` (modes clair et sombre).
+
+### 6.2 Layout : Navbar + Sidebar Sticky Rétractable + Drawer Mobile (`CatalogClient.tsx` & `page.tsx`)
+* **Navbar sticky pleine largeur :** Barre supérieure épurée en `backdrop-blur-xl` (`w-full max-w-none`), avec le logo/titre à gauche et les contrôles Administrateur (`Connexion Admin`, `Sas de Validation & Cotes` avec compteur `PENDING`, `Déconnexion`) + `ThemeToggle.tsx` à droite.
+* **Sidebar verticale sticky centrée à gauche (Desktop) :**
+  * **Centrage vertical dynamique au scroll :** Positionnement `sticky self-start` sur `<aside>` (`items-start` sur le conteneur flex parent, `overflow-x-clip` sur `body` / `main`) combiné à un `ResizeObserver` léger mesurant `offsetHeight` pour appliquer `top: max(5.25rem, calc(50vh - ${height / 2}px))`. La sidebar reste centrée verticalement en 1080p comme en 1440p sans `translateY` négatif et sans jamais chevaucher le tableau de bord ni la Navbar.
+  * **Boutons filtres à bordure sémantique permanente :** Au repos, les pills de Catégorie (`Toutes` en `border-accent`, `Prime` en `border-prime`, `Légende` en `border-legend`, `Moitié Haut/Bas` en `border-legend/60`) et les 3 boutons de Possession alignés en `grid-cols-3` sur une seule ligne (`Toutes` en `border-foreground/50`, `Possédées` en `border-accent`, `Manquantes` en `border-negative`) ont un fond transparent (`bg-transparent`), un fond translucide au survol (`hover:bg-*/15`) et un fond plein lorsqu'ils sont sélectionnés.
+* **Point de contrôle unique pour le repli & Animation fluide (Desktop) :**
+  * Bouton de repli (`PanelLeftClose`) situé uniquement dans l'en-tête de la sidebar lorsqu'elle est ouverte.
+  * `<aside>` reste monté sur Desktop avec une transition fluide `transition-[width,margin,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]` (panneau interne à largeur fixe `w-76 xl:w-80` + léger `translate-x`, retour à `overflow-visible` en fin de transition pour ne jamais couper `FilterSelect`, et `ResizeObserver` de la galerie debouncé à `120 ms`).
+  * Une fois repliée, une **languette verticale discrète « Filtres »** (`.glass-panel`, `fixed left-3 top-1/2 -translate-y-1/2 z-30`, animée en `opacity` + `translate-x`, avec badge numérique des filtres actifs si `> 0`) s'affiche sur le même axe vertical centré que la sidebar pour la rouvrir à tout moment pendant le scroll.
+* **Mobile / Tablette :** La sidebar bascule automatiquement en **tiroir coulissant (drawer)** en verre dépoli (`.drawer-panel-enter`), ouvert via un bouton flottant « Filtres » affichant un badge numérique du nombre de filtres actifs (fermeture par bouton, clic sur le backdrop ou touche `Escape`).
+
+### 6.3 Tableau de Bord Organique & Sous-totaux Prime / Légende (`DashboardStats.tsx`)
+* **Suppression des boîtes lourdes :** Bandeau supérieur organique pleine largeur (`w-full max-w-none`) structuré par des **séparateurs verticaux fins (*hairlines*)** et de légers halos d'ambiance.
+* **Bloc Hero « Valeur Totale Estimée » (Master Set des 51 cartes) :**
+  * Chiffre principal grand format animé via `AnimatedCounter`.
+  * Accompagné juste en dessous de **deux sous-totaux séparés et colorés** (pills) :
+    * **Prime (31)** stylisé avec les tokens `prime` (ambre) et son sous-total financier dédié.
+    * **Légende (20)** stylisé avec les tokens `legend` (violet) et son sous-total financier dédié.
+* **KPIs Administrateur (si connecté) :**
+  * « Valeur de ma Collection », « Coût Total Investi » et « PNL Latent » présentés en 4 colonnes équilibrées séparées par des *hairlines*, avec icône cadenas et coloration dynamique (`accent` / `negative`).
+  * **Sous-lignes discrètes de répartition `Prime : X,XX € · Légende : Y,YY €`** (en `text-prime` et `text-legend`) présentes à la fois sous **« Valeur de ma Collection »** (cotes des cartes possédées) et sous **« Coût Total Investi »** (somme des `purchase_price` saisis par catégorie).
+* **Mode Visiteur Public :** Mise en page pleine largeur équilibrée autour du Hero, des sous-totaux Prime/Légende et des jauges de progression.
+* **Jauges Master Set :** Bande horizontale légère regroupant les 3 barres de progression fines et lumineuses : **Progression Globale** (`accent`), **Cartes Prime** (`prime`) et **Moitiés Légende** (`legend`).
+
+### 6.4 Galerie de Cartes « Vitrine » (`CardItem.tsx` & `CatalogClient.tsx`)
+* **Densité par défaut à 6 colonnes, Sélecteur (`5 | 6 | 7 | 8`) & Plafonnement Responsive Dynamique :**
+  * Affichage par défaut sur Desktop fixé à **6 cartes par ligne** avec un espacement généreux (`gap-x-7 gap-y-8 xl:gap-x-8 xl:gap-y-9`).
+  * **Plafonnement dynamique (`ResizeObserver` sur la galerie) :** Une carte ne descend jamais sous `~180 px` de large (`computeMaxAllowedCols`). Sur mobile (`2` col), tablette (`3` col) ou écran intermédiaire (1024–1366 px avec sidebar ouverte, `3` à `4` col), le nombre de colonnes affichées est automatiquement plafonné. Le sélecteur `5 | 6 | 7 | 8` (persisté dans `localStorage` sous `poke-hgss-desktop-cols`) est masqué tant que la largeur ne permet pas au moins 5 colonnes et désactive les options dépassant la capacité de la largeur courante.
+* **Cartes flottantes sans cadre lourd (`.card-scan-float`) :**
+  * Scans Pokémon flottant librement au-dessus du fond « poussière d'étoiles ».
+  * **Mode sombre :** Ombre portée noire douce au survol couplée à une lueur verte très subtile et contenue (sans effet aura néon).
+  * **Mode clair :** Ombre portée diffuse profonde sous chaque scan.
+* **Footer ultra-épuré, Blindage Responsive & Indicateur de tendance de prix :**
+  * Légende compacte protégée contre toute coupure (`min-w-0`, `truncate` sur le nom, `shrink-0 whitespace-nowrap` avec espace insécable `\u00A0€` sur la cote, le prix d'achat et le PNL).
+  * **Indicateur de tendance de prix :** Flèche discrète à côté de la cote (`TrendingUp` en `text-accent` si hausse, `TrendingDown` en `text-negative` si baisse, masquée si stable ou `< 2` entrées dans `price_history`) comparant la cote actuelle (moyenne des 5 dernières ventes) à la moyenne glissante précédente (moyenne des 5 ventes précédant la dernière entrée), avec infobulle `title` affichant la variation exacte (`+12,50 €` / `-4,20 €`) et mise à jour dynamique après validation ou purge Admin.
+* **Lecture Possédées vs Manquantes :**
+  * Atténuation subtile des cartes manquantes au repos (`opacity-80 saturate-[0.80]`) avec retour fluide à `opacity-100 saturate-100` au survol, tout en **conservant exactement le même tilt 3D (20° max, `scale(1.03)`) et le même reflet argenté uniforme** pilotés par `useCardTilt.ts`.
+
+### 6.5 Harmonisation des Modales, Calendrier Custom (`DatePicker.tsx`) & Scrollbar
+* `CardDetailsModal.tsx`, `SalesValidationModal.tsx`, `EditCollectionModal.tsx` et `AdminLoginModal.tsx` alignées sur le langage visuel organique : bordures adoucies (*hairlines* `border-border/60`), rayons `rounded-3xl`, miniatures flottantes `.card-scan-float`, espacements internes aérés et glassmorphism cohérent en modes clair et sombre.
+* **Calendrier custom sans dépendance (`src/components/DatePicker.tsx`) :** Remplace tous les `<input type="date">` natifs dans `EditCollectionModal.tsx` et `SalesValidationModal.tsx`. Popover `.glass-panel dropdown-enter` avec grille mensuelle en français (`lu ma me je ve sa di`), navigation par mois et sélecteur rapide d'année, affichage `JJ/MM/AAAA` tout en conservant le format ISO `YYYY-MM-DD` pour Supabase, boutons « Effacer » et « Aujourd'hui », fermeture au clic extérieur et via `Escape`.
+* **Scrollbar personnalisée (`src/app/globals.css`) :** Barre de défilement fine (`8px`, `scrollbar-width: thin`) avec piste transparente et poignée arrondie en `var(--border)` passant sur `var(--accent-primary)` au survol (compatible Chromium et Firefox, modes clair et sombre).
+* **Zéro régression :** Préservation intégrale des graphiques `Recharts`, `.glass-tooltip`, de la fermeture au backdrop / `Escape`, de la purge Admin, du simulateur de ventes et de l'algorithme de pondération des lots.
 
 ---
 
-## 6. Journal d'Architecture & Pistes Abandonnées (Anti-Régression)
+## 7. Journal d'Architecture & Pistes Abandonnées (Anti-Régression)
 
 Cette section archive les pistes techniques écartées au cours du projet. **Ne jamais les réintroduire :**
 
-1. **Aucune librairie d'animation externe (`framer-motion`, `Aceternity UI`, `Magic UI`) :** Envisagées au début de la refonte, elles ont été écartées au profit d'implémentations natives ultra-légères en CSS pur et `requestAnimationFrame` (`useCardTilt.ts`, `AnimatedCounter.tsx`, animations keyframes spring).
+1. **Aucune librairie d'animation externe (`framer-motion`, `Aceternity UI`, `Magic UI`) :** Écartées au profit d'implémentations natives ultra-légères en CSS pur et `requestAnimationFrame` (`useCardTilt.ts`, `AnimatedCounter.tsx`, animations keyframes spring).
 2. **Abandon des fonds `mesh gradient` (`mesh-drift`), grain SVG et grilles `radial-gradient` :** Les dégradés radiaux répétés créaient un effet de carrelage visible. Ils ont été définitivement remplacés par les 4 calques de masques SVG « poussière d'étoiles » avec parallaxe au scroll.
-3. **Abandon des `<select>` et `<option>` HTML natifs :** Le rendu natif des menus déroulants restait incohérent selon les navigateurs malgré `color-scheme: light/dark`. Ils ont été intégralement remplacés par le composant custom `FilterSelect.tsx`.
+3. **Abandon des `<select>`, `<option>` et `<input type="date">` HTML natifs :** Le rendu natif des menus déroulants et des sélecteurs de date restait incohérent selon les navigateurs malgré `color-scheme: light/dark`. Ils ont été remplacés par les composants custom sans dépendance `FilterSelect.tsx` et `DatePicker.tsx`.
 4. **Suppression des variables `--glow-2` et `--glow-3` :** Seule `--glow-1` est conservée dans `globals.css` pour le halo des cartes.
 5. **Suppression du bandeau d'introduction dans `page.tsx` et de la sous-bannière Admin :** Le header sticky et `ThemeToggle.tsx` (initialement dans `page.tsx` avec un doublon de la valeur totale du set) ont été unifiés dans `CatalogClient.tsx`, et le texte d'introduction a été retiré pour promouvoir la carte « Valeur Totale Estimée » en widget Hero.
 6. **Séparation sémantique des couleurs de graphique et de lots :**

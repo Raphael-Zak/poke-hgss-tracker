@@ -7,6 +7,7 @@ import {
   PendingScrapedSale,
   SaleType,
 } from '@/types/database';
+import DatePicker from './DatePicker';
 import {
   X,
   CheckCircle2,
@@ -19,7 +20,6 @@ import {
   Sparkles,
   Calculator,
   Search,
-  Calendar,
   Euro,
   AlertCircle,
   FlaskConical,
@@ -603,17 +603,17 @@ function SalesValidationContent({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="modal-backdrop-enter fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-background/75 backdrop-blur-md overflow-y-auto"
+      className="modal-backdrop-enter fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-background/70 backdrop-blur-md overflow-y-auto"
     >
       <div
         role="dialog"
         aria-modal="true"
-        className="modal-panel-enter glass-panel relative w-full max-w-6xl rounded-2xl border border-border my-auto max-h-[92vh] flex flex-col overflow-hidden"
+        className="modal-panel-enter glass-panel relative w-full max-w-6xl rounded-3xl border border-border/60 my-auto max-h-[92vh] flex flex-col overflow-hidden"
       >
         {/* Barre supérieure de la modale */}
-        <div className="flex flex-wrap items-center justify-between gap-4 p-5 border-b border-border bg-surface/60">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-accent/15 border border-accent/30 flex items-center justify-center text-accent">
+        <div className="flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6 border-b border-border/50 bg-surface/40">
+          <div className="flex items-center gap-3.5">
+            <div className="w-10 h-10 rounded-2xl bg-accent/15 border border-accent/30 flex items-center justify-center text-accent shrink-0">
               <Calculator className="w-5 h-5" />
             </div>
             <div>
@@ -628,11 +628,11 @@ function SalesValidationContent({
 
           <div className="flex items-center gap-2">
             {/* Onglets */}
-            <div className="flex items-center bg-foreground/5 p-1 rounded-xl border border-border">
+            <div className="flex items-center bg-background/50 p-1 rounded-2xl border border-border/70">
               <button
                 type="button"
                 onClick={handleSwitchToPendingQueue}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold active:scale-[0.97] transition-all flex items-center gap-1.5 ${
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold active:scale-[0.97] transition-all flex items-center gap-1.5 ${
                   activeTab === 'PENDING_QUEUE'
                     ? 'bg-accent text-accent-foreground'
                     : 'text-muted hover:text-foreground'
@@ -644,7 +644,7 @@ function SalesValidationContent({
               <button
                 type="button"
                 onClick={handleSwitchToManual}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold active:scale-[0.97] transition-all flex items-center gap-1.5 ${
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold active:scale-[0.97] transition-all flex items-center gap-1.5 ${
                   activeTab === 'MANUAL_ENTRY'
                     ? 'bg-accent text-accent-foreground'
                     : 'text-muted hover:text-foreground'
@@ -658,7 +658,7 @@ function SalesValidationContent({
             <button
               onClick={onClose}
               aria-label="Fermer"
-              className="p-2 rounded-xl text-muted hover:text-foreground hover:bg-foreground/10 active:scale-95 transition-all"
+              className="p-2 rounded-2xl text-muted hover:text-foreground hover:bg-foreground/10 active:scale-95 transition-all"
             >
               <X className="w-5 h-5" />
             </button>
@@ -886,16 +886,14 @@ function SalesValidationContent({
                       <label className="block text-xs font-medium text-foreground mb-1">
                         Date de vente
                       </label>
-                      <div className="relative">
-                        <Calendar className="w-3.5 h-3.5 text-muted absolute left-3 top-1/2 -translate-y-1/2" />
-                        <input
-                          type="date"
-                          required
-                          value={saleDate}
-                          onChange={(e) => setSaleDate(e.target.value)}
-                          className="w-full pl-8 pr-3 py-2 rounded-xl bg-surface border border-border text-xs sm:text-sm text-foreground focus:outline-none focus:border-accent"
-                        />
-                      </div>
+                      <DatePicker
+                        value={saleDate}
+                        onChange={(d) =>
+                          setSaleDate(d || new Date().toISOString().split('T')[0])
+                        }
+                        ariaLabel="Sélectionner la date de vente"
+                        allowClear={false}
+                      />
                     </div>
 
                     <div className="sm:col-span-4">

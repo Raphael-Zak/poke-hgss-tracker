@@ -49,7 +49,7 @@ export default async function HomePage() {
   const cards = await getCardsWithCollection();
 
   return (
-    <main className="min-h-screen text-foreground">
+    <main className="w-full max-w-none min-h-screen text-foreground overflow-x-clip">
       <CatalogClient initialCards={cards} />
     </main>
   );
