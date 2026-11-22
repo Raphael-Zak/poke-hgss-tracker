@@ -25,9 +25,15 @@ interface CardItemProps {
 
 // Scans français locaux prioritaires (0 requête CDN, disponibles hors-ligne)
 const LOCAL_CARD_IMAGES: Record<string, string> = {
-  'hgssp-hgss07': '/cards/hgssp-hgss07.png',
-  'hgssp-hgss08': '/cards/hgssp-hgss08.png',
-  'hgssp-hgss09': '/cards/hgssp-hgss09.png',
+  'hsp-hgss07': '/cards/hgssp-hgss07.png',
+  'hsp-hgss08': '/cards/hgssp-hgss08.png',
+  'hsp-hgss09': '/cards/hgssp-hgss09.png',
+};
+
+const LOCAL_CARD_IMAGES_BY_NUMBER: Record<string, string> = {
+  hgss07: '/cards/hgssp-hgss07.png',
+  hgss08: '/cards/hgssp-hgss08.png',
+  hgss09: '/cards/hgssp-hgss09.png',
 };
 
 // URL haute résolution de secours si un scan FR/EN n'est pas encore sur TCGdex
@@ -91,7 +97,9 @@ export default function CardItem({
   const { targetRef: tiltRef, handlers: tiltHandlers } = useCardTilt<HTMLDivElement>();
   const purchasePrice = card.collection?.purchase_price ?? null;
   const salesCount = card.price_history?.length ?? 1;
-  const localImageUrl = LOCAL_CARD_IMAGES[card.id.toLowerCase()];
+  const localImageUrl =
+    LOCAL_CARD_IMAGES[card.id.toLowerCase()] ??
+    (card.card_number ? LOCAL_CARD_IMAGES_BY_NUMBER[card.card_number.toLowerCase()] : undefined);
   const primaryImageUrl = localImageUrl ?? card.image_url;
 
   const priceDiff =
