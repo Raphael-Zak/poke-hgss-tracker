@@ -8,6 +8,7 @@ import {
   SaleType,
 } from '@/types/database';
 import DatePicker from './DatePicker';
+import FilterSelect, { type FilterSelectOption } from './FilterSelect';
 import {
   X,
   CheckCircle2,
@@ -199,6 +200,14 @@ function SalesValidationContent({
     },
     [applyPendingSaleToForm]
   );
+
+  useEffect(() => {
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, []);
 
   useEffect(() => {
     let isMounted = true;
@@ -603,12 +612,12 @@ function SalesValidationContent({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="modal-backdrop-enter fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-background/70 backdrop-blur-md overflow-y-auto"
+      className="modal-backdrop-enter fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-background/70 backdrop-blur-md overflow-y-auto overscroll-contain"
     >
       <div
         role="dialog"
         aria-modal="true"
-        className="modal-panel-enter glass-panel relative w-full max-w-6xl rounded-3xl border border-border/60 my-auto max-h-[92vh] flex flex-col overflow-hidden"
+        className="modal-panel-enter glass-panel relative w-full max-w-6xl rounded-3xl border border-border/60 my-auto h-[92vh] lg:h-[92vh] max-h-[1050px] flex flex-col overflow-hidden"
       >
         {/* Barre supérieure de la modale */}
         <div className="flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6 border-b border-border/50 bg-surface/40">
@@ -666,45 +675,49 @@ function SalesValidationContent({
         </div>
 
         {/* Contenu principal scrollable */}
-        <div className="p-5 overflow-y-auto space-y-5 flex-1">
+        <div className="p-5 overflow-y-auto overscroll-contain lg:overflow-hidden space-y-5 flex-1 flex flex-col min-h-0">
           {error && (
-            <div className="p-3.5 rounded-xl bg-negative/15 border border-negative/40 text-xs text-negative flex items-center gap-2">
+            <div className="p-3.5 rounded-xl bg-negative/15 border border-negative/40 text-xs text-negative flex items-center gap-2 shrink-0">
               <AlertCircle className="w-4 h-4 text-negative shrink-0" />
               <span>{error}</span>
             </div>
           )}
 
           {successMsg && (
-            <div className="p-3.5 rounded-xl bg-accent/15 border border-accent/40 text-xs text-accent flex items-center gap-2">
+            <div className="p-3.5 rounded-xl bg-accent/15 border border-accent/40 text-xs text-accent flex items-center gap-2 shrink-0">
               <CheckCircle2 className="w-4 h-4 text-accent shrink-0" />
               <span>{successMsg}</span>
             </div>
           )}
 
           {activeTab === 'PENDING_QUEUE' && (
-            <div className="p-3.5 rounded-xl bg-foreground/5 border border-border flex flex-wrap items-center justify-between gap-3">
+            <div className="p-3.5 rounded-xl bg-foreground/5 border border-border flex flex-wrap items-center justify-between gap-3 shrink-0">
               <div className="text-xs text-foreground">
                 <strong className="text-foreground">Scraper eBay FR (Playwright)</strong> — Exclut
                 automatiquement les cartes gradées (PCA/PSA/BGS), les mauvais états et isole les
                 rééditions 30 ans.
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <select
-                  value={scrapeScope}
-                  onChange={(e) => setScrapeScope(e.target.value)}
-                  disabled={scraping}
-                  className="px-3 py-1.5 rounded-xl bg-surface border border-border text-xs text-foreground focus:outline-none focus:border-accent"
-                >
-                  <option value="SAMPLE_3">Scan rapide (3 premières cartes)</option>
-                  <option value="ALL_51">Scan complet (Les 51 cartes)</option>
-                  <optgroup label="Scanner une carte spécifique">
-                    {cards.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name} ({c.card_number})
-                      </option>
-                    ))}
-                  </optgroup>
-                </select>
+                <div className="min-w-[230px]">
+                  <FilterSelect
+                    value={scrapeScope}
+                    options={[
+                      { value: 'SAMPLE_3', label: 'Scan rapide (3 premières cartes)' },
+                      { value: 'ALL_51', label: 'Scan complet (Les 51 cartes)' },
+                      ...cards.map(
+                        (c): FilterSelectOption<string> => ({
+                          value: c.id,
+                          label: `${c.name} (${c.card_number})`,
+                          group: 'Scanner une carte spécifique',
+                        })
+                      ),
+                    ]}
+                    onChange={setScrapeScope}
+                    disabled={scraping}
+                    ariaLabel="Cible du scraper eBay"
+                    buttonClassName="py-1.5 rounded-xl bg-surface text-xs"
+                  />
+                </div>
 
                 <button
                   type="button"
@@ -755,11 +768,11 @@ function SalesValidationContent({
               </div>
             </div>
           ) : (
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:flex-1 lg:min-h-0">
               {/* Colonne gauche (uniquement visible pour le Sas eBay) : Liste des ventes en attente */}
               {activeTab === 'PENDING_QUEUE' && (
-                <div className="lg:col-span-4 space-y-3">
-                  <div className="flex items-center justify-between">
+                <div className="lg:col-span-4 flex flex-col min-h-0 space-y-3">
+                  <div className="flex items-center justify-between shrink-0">
                     <h3 className="text-xs font-bold uppercase tracking-wider text-muted">
                       Annonces à vérifier ({pendingSales.length})
                     </h3>
@@ -774,7 +787,7 @@ function SalesValidationContent({
                     </button>
                   </div>
 
-                  <div className="space-y-2.5 max-h-[60vh] overflow-y-auto pr-1">
+                  <div className="space-y-2.5 max-h-[60vh] lg:max-h-none lg:flex-1 overflow-y-auto overscroll-contain min-h-0 pr-1">
                     {pendingSales.map((sale) => {
                       const isSelected = sale.id === selectedSaleId;
                       return (
@@ -826,8 +839,9 @@ function SalesValidationContent({
                 onSubmit={handleValidateAndInsert}
                 className={`${
                   activeTab === 'PENDING_QUEUE' ? 'lg:col-span-8' : 'lg:col-span-12'
-                } space-y-5`}
+                } flex flex-col min-h-0`}
               >
+                <div className="space-y-5 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain lg:min-h-0 lg:pr-1">
                 {/* Bloc 1 : Métadonnées de la vente */}
                 <div className="p-4 sm:p-5 rounded-2xl bg-foreground/5 border border-border space-y-4">
                   <div className="flex items-center justify-between border-b border-border pb-3">
@@ -900,34 +914,26 @@ function SalesValidationContent({
                       <label className="block text-xs font-medium text-foreground mb-1">
                         État détecté
                       </label>
-                      <select
+                      <FilterSelect
                         value={conditionLabel}
-                        onChange={(e) => setConditionLabel(e.target.value)}
-                        className="w-full px-3 py-2 rounded-xl bg-surface border border-border text-xs sm:text-sm text-foreground focus:outline-none focus:border-accent"
-                      >
-                        {CONDITIONS_LIST.map((c) => (
-                          <option key={c} value={c}>
-                            {c}
-                          </option>
-                        ))}
-                      </select>
+                        options={CONDITIONS_LIST.map((c) => ({ value: c, label: c }))}
+                        onChange={setConditionLabel}
+                        ariaLabel="État détecté"
+                        buttonClassName="py-2 rounded-xl bg-surface"
+                      />
                     </div>
 
                     <div className="sm:col-span-4">
                       <label className="block text-xs font-medium text-foreground mb-1">
                         Plateforme
                       </label>
-                      <select
+                      <FilterSelect
                         value={platform}
-                        onChange={(e) => setPlatform(e.target.value)}
-                        className="w-full px-3 py-2 rounded-xl bg-surface border border-border text-xs sm:text-sm text-foreground focus:outline-none focus:border-accent"
-                      >
-                        {PLATFORMS_LIST.map((p) => (
-                          <option key={p} value={p}>
-                            {p}
-                          </option>
-                        ))}
-                      </select>
+                        options={PLATFORMS_LIST.map((p) => ({ value: p, label: p }))}
+                        onChange={setPlatform}
+                        ariaLabel="Plateforme"
+                        buttonClassName="py-2 rounded-xl bg-surface"
+                      />
                     </div>
 
                     {activeTab === 'MANUAL_ENTRY' && (
@@ -1145,8 +1151,10 @@ function SalesValidationContent({
                   )}
                 </div>
 
+                </div>
+
                 {/* Boutons d'action */}
-                <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+                <div className="shrink-0 flex flex-wrap items-center justify-between gap-3 pt-4 mt-4 border-t border-border/50">
                   {activeTab === 'PENDING_QUEUE' && selectedPendingSale ? (
                     <button
                       type="button"

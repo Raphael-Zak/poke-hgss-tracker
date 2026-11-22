@@ -119,55 +119,59 @@ export default function CardItem({
         title={`${card.name} (${card.card_number}) — Voir la courbe de cote et les ${salesCount} vente(s)`}
       >
         <div ref={tiltRef} className="card-tilt w-full">
-          <div className="card-holo card-scan-float w-full">
-            <img
-              src={primaryImageUrl}
-              alt={`${card.name} ${card.card_number}`}
-              loading="lazy"
-              onError={(e) => {
-                const img = e.currentTarget;
-                const step = img.dataset.fallbackStep ?? '0';
-                const enUrl = card.image_url.includes('/fr/')
-                  ? card.image_url.replace('/fr/', '/en/')
-                  : null;
-                const pokeTcgUrl = getFallbackImageUrl(card.id);
+          <div className="card-scan-float rounded-[4.5%/3.2%] w-full">
+            <div className="card-holo w-full">
+              <img
+                src={primaryImageUrl}
+                alt={`${card.name} ${card.card_number}`}
+                loading="lazy"
+                onError={(e) => {
+                  const img = e.currentTarget;
+                  const step = img.dataset.fallbackStep ?? '0';
+                  const enUrl = card.image_url.includes('/fr/')
+                    ? card.image_url.replace('/fr/', '/en/')
+                    : null;
+                  const pokeTcgUrl = getFallbackImageUrl(card.id);
 
-                if (step === '0') {
-                  if (localImageUrl && img.getAttribute('src') === localImageUrl) {
-                    img.dataset.fallbackStep = '1';
-                    img.src = card.image_url;
-                    return;
+                  if (step === '0') {
+                    if (localImageUrl && img.getAttribute('src') === localImageUrl) {
+                      img.dataset.fallbackStep = '1';
+                      img.src = card.image_url;
+                      return;
+                    }
+                    if (enUrl && img.src !== enUrl) {
+                      img.dataset.fallbackStep = '2';
+                      img.src = enUrl;
+                      return;
+                    }
+                    img.dataset.fallbackStep = '3';
+                    if (img.src !== pokeTcgUrl) {
+                      img.src = pokeTcgUrl;
+                    }
+                  } else if (step === '1') {
+                    if (enUrl && img.src !== enUrl) {
+                      img.dataset.fallbackStep = '2';
+                      img.src = enUrl;
+                      return;
+                    }
+                    img.dataset.fallbackStep = '3';
+                    if (img.src !== pokeTcgUrl) {
+                      img.src = pokeTcgUrl;
+                    }
+                  } else if (step === '2') {
+                    img.dataset.fallbackStep = '3';
+                    if (img.src !== pokeTcgUrl) {
+                      img.src = pokeTcgUrl;
+                    }
                   }
-                  if (enUrl && img.src !== enUrl) {
-                    img.dataset.fallbackStep = '2';
-                    img.src = enUrl;
-                    return;
-                  }
-                  img.dataset.fallbackStep = '3';
-                  if (img.src !== pokeTcgUrl) {
-                    img.src = pokeTcgUrl;
-                  }
-                } else if (step === '1') {
-                  if (enUrl && img.src !== enUrl) {
-                    img.dataset.fallbackStep = '2';
-                    img.src = enUrl;
-                    return;
-                  }
-                  img.dataset.fallbackStep = '3';
-                  if (img.src !== pokeTcgUrl) {
-                    img.src = pokeTcgUrl;
-                  }
-                } else if (step === '2') {
-                  img.dataset.fallbackStep = '3';
-                  if (img.src !== pokeTcgUrl) {
-                    img.src = pokeTcgUrl;
-                  }
-                }
-              }}
-              className={`block w-full aspect-[2.5/3.5] object-cover rounded-[4.5%/3.2%] transition-opacity duration-300 ${
-                isOwned ? 'opacity-100' : 'opacity-80 group-hover:opacity-100'
-              }`}
-            />
+                }}
+                className={`block w-full aspect-[2.5/3.5] object-cover rounded-[4.5%/3.2%] transition-[opacity,filter] duration-300 ${
+                  isAdmin && !isOwned
+                    ? 'opacity-80 saturate-[0.80] group-hover:opacity-100 group-hover:saturate-100'
+                    : 'opacity-100 saturate-100'
+                }`}
+              />
+            </div>
           </div>
         </div>
       </div>
@@ -256,52 +260,53 @@ export default function CardItem({
               </button>
             )}
 
-            {isAdmin && onEdit ? (
-              <button
-                type="button"
-                onClick={() => onEdit(card)}
-                title={
-                  isOwned
-                    ? 'Possédée — Modifier ma fiche collection'
-                    : 'Manquante — Ajouter à ma collection'
-                }
-                aria-label={
-                  isOwned
-                    ? `Modifier la fiche collection de ${card.name}`
-                    : `Ajouter ${card.name} à ma collection`
-                }
-                className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-lg text-[10px] font-bold border active:scale-95 transition-all shrink-0 ${
-                  isOwned
-                    ? 'bg-accent/15 text-accent border-accent/35 hover:bg-accent hover:text-accent-foreground'
-                    : 'bg-foreground/5 text-muted border-border/70 hover:text-accent hover:border-accent/40'
-                }`}
-              >
-                {isOwned ? (
-                  <>
-                    <CheckCircle2 className="w-3 h-3" />
-                    <Edit3 className="w-2.5 h-2.5" />
-                  </>
-                ) : (
-                  <PlusCircle className="w-3 h-3" />
-                )}
-              </button>
-            ) : isOwned ? (
-              <span
-                title="Carte possédée"
-                aria-label="Carte possédée"
-                className="inline-flex items-center justify-center p-1 rounded-full text-accent shrink-0"
-              >
-                <CheckCircle2 className="w-3.5 h-3.5" />
-              </span>
-            ) : (
-              <span
-                title="Carte manquante"
-                aria-label="Carte manquante"
-                className="inline-flex items-center justify-center p-1 rounded-full text-muted/50 shrink-0"
-              >
-                <CircleDashed className="w-3.5 h-3.5" />
-              </span>
-            )}
+            {isAdmin &&
+              (onEdit ? (
+                <button
+                  type="button"
+                  onClick={() => onEdit(card)}
+                  title={
+                    isOwned
+                      ? 'Possédée — Modifier ma fiche collection'
+                      : 'Manquante — Ajouter à ma collection'
+                  }
+                  aria-label={
+                    isOwned
+                      ? `Modifier la fiche collection de ${card.name}`
+                      : `Ajouter ${card.name} à ma collection`
+                  }
+                  className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-lg text-[10px] font-bold border active:scale-95 transition-all shrink-0 ${
+                    isOwned
+                      ? 'bg-accent/15 text-accent border-accent/35 hover:bg-accent hover:text-accent-foreground'
+                      : 'bg-foreground/5 text-muted border-border/70 hover:text-accent hover:border-accent/40'
+                  }`}
+                >
+                  {isOwned ? (
+                    <>
+                      <CheckCircle2 className="w-3 h-3" />
+                      <Edit3 className="w-2.5 h-2.5" />
+                    </>
+                  ) : (
+                    <PlusCircle className="w-3 h-3" />
+                  )}
+                </button>
+              ) : isOwned ? (
+                <span
+                  title="Carte possédée"
+                  aria-label="Carte possédée"
+                  className="inline-flex items-center justify-center p-1 rounded-full text-accent shrink-0"
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                </span>
+              ) : (
+                <span
+                  title="Carte manquante"
+                  aria-label="Carte manquante"
+                  className="inline-flex items-center justify-center p-1 rounded-full text-muted/50 shrink-0"
+                >
+                  <CircleDashed className="w-3.5 h-3.5" />
+                </span>
+              ))}
           </div>
         </div>
 

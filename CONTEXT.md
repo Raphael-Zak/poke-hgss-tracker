@@ -181,8 +181,11 @@ Toute la logique métier suivante est déjà opérationnelle en production et **
 * **KPIs Administrateur (si connecté) :**
   * « Valeur de ma Collection », « Coût Total Investi » et « PNL Latent » présentés en 4 colonnes équilibrées séparées par des *hairlines*, avec icône cadenas et coloration dynamique (`accent` / `negative`).
   * **Sous-lignes discrètes de répartition `Prime : X,XX € · Légende : Y,YY €`** (en `text-prime` et `text-legend`) présentes à la fois sous **« Valeur de ma Collection »** (cotes des cartes possédées) et sous **« Coût Total Investi »** (somme des `purchase_price` saisis par catégorie).
-* **Mode Visiteur Public :** Mise en page pleine largeur équilibrée autour du Hero, des sous-totaux Prime/Légende et des jauges de progression.
-* **Jauges Master Set :** Bande horizontale légère regroupant les 3 barres de progression fines et lumineuses : **Progression Globale** (`accent`), **Cartes Prime** (`prime`) et **Moitiés Légende** (`legend`).
+* **Mode Visiteur Public (`isAdmin === false`) :** Vitrine marché épurée en **3 colonnes équilibrées** (`grid-cols-1 md:grid-cols-3`, séparateurs `divide-border`) affichant uniquement les valorisations publiques du bloc sans aucune donnée personnelle ni barre de progression :
+  1. **Valeur Totale · Master Set (51 cartes)** (`Trophy` en `text-accent` + cote moyenne `/ carte`).
+  2. **Valeur · Cartes Prime (31 cartes)** (`text-prime` + part en `%` du set et moyenne).
+  3. **Valeur · Moitiés Légende (20 cartes)** (`text-legend` + part en `%` du set et moyenne).
+* **Jauges Master Set (`isAdmin === true` uniquement) :** Bande horizontale légère regroupant les 3 barres de progression fines et lumineuses : **Progression Globale** (`accent`), **Cartes Prime** (`prime`) et **Moitiés Légende** (`legend`).
 
 ### 6.4 Galerie de Cartes « Vitrine » (`CardItem.tsx` & `CatalogClient.tsx`)
 * **Densité par défaut à 6 colonnes, Sélecteur (`5 | 6 | 7 | 8`) & Plafonnement Responsive Dynamique :**
@@ -195,8 +198,9 @@ Toute la logique métier suivante est déjà opérationnelle en production et **
 * **Footer ultra-épuré, Blindage Responsive & Indicateur de tendance de prix :**
   * Légende compacte protégée contre toute coupure (`min-w-0`, `truncate` sur le nom, `shrink-0 whitespace-nowrap` avec espace insécable `\u00A0€` sur la cote, le prix d'achat et le PNL).
   * **Indicateur de tendance de prix :** Flèche discrète à côté de la cote (`TrendingUp` en `text-accent` si hausse, `TrendingDown` en `text-negative` si baisse, masquée si stable ou `< 2` entrées dans `price_history`) comparant la cote actuelle (moyenne des 5 dernières ventes) à la moyenne glissante précédente (moyenne des 5 ventes précédant la dernière entrée), avec infobulle `title` affichant la variation exacte (`+12,50 €` / `-4,20 €`) et mise à jour dynamique après validation ou purge Admin.
-* **Lecture Possédées vs Manquantes :**
-  * Atténuation subtile des cartes manquantes au repos (`opacity-80 saturate-[0.80]`) avec retour fluide à `opacity-100 saturate-100` au survol, tout en **conservant exactement le même tilt 3D (20° max, `scale(1.03)`) et le même reflet argenté uniforme** pilotés par `useCardTilt.ts`.
+* **Lecture Possédées vs Manquantes (séparation Public / Admin) :**
+  * **Mode Public (`isAdmin === false`) :** Toutes les cartes sont affichées à pleine netteté (`opacity-100 saturate-100`) et le filtre « Possession » est masqué dans la sidebar (et ignoré dans le filtrage) pour offrir une vitrine de cotes uniforme sans exposer la collection privée.
+  * **Mode Admin (`isAdmin === true`) :** Atténuation subtile des cartes manquantes au repos (`opacity-80 saturate-[0.80]`) avec retour fluide à `opacity-100 saturate-100` au survol, et affichage du filtre « Possession » (`Toutes` / `Possédées` / `Manquantes`), tout en **conservant exactement le même tilt 3D et le même reflet argenté uniforme** pilotés par `useCardTilt.ts`.
 
 ### 6.5 Harmonisation des Modales, Calendrier Custom (`DatePicker.tsx`) & Scrollbar
 * `CardDetailsModal.tsx`, `SalesValidationModal.tsx`, `EditCollectionModal.tsx` et `AdminLoginModal.tsx` alignées sur le langage visuel organique : bordures adoucies (*hairlines* `border-border/60`), rayons `rounded-3xl`, miniatures flottantes `.card-scan-float`, espacements internes aérés et glassmorphism cohérent en modes clair et sombre.
@@ -212,7 +216,7 @@ Cette section archive les pistes techniques écartées au cours du projet. **Ne 
 
 1. **Aucune librairie d'animation externe (`framer-motion`, `Aceternity UI`, `Magic UI`) :** Écartées au profit d'implémentations natives ultra-légères en CSS pur et `requestAnimationFrame` (`useCardTilt.ts`, `AnimatedCounter.tsx`, animations keyframes spring).
 2. **Abandon des fonds `mesh gradient` (`mesh-drift`), grain SVG et grilles `radial-gradient` :** Les dégradés radiaux répétés créaient un effet de carrelage visible. Ils ont été définitivement remplacés par les 4 calques de masques SVG « poussière d'étoiles » avec parallaxe au scroll.
-3. **Abandon des `<select>`, `<option>` et `<input type="date">` HTML natifs :** Le rendu natif des menus déroulants et des sélecteurs de date restait incohérent selon les navigateurs malgré `color-scheme: light/dark`. Ils ont été remplacés par les composants custom sans dépendance `FilterSelect.tsx` et `DatePicker.tsx`.
+3. **Abandon total des `<select>`, `<option>` et `<input type="date">` HTML natifs :** Le rendu natif des menus déroulants et des sélecteurs de date restait incohérent selon les navigateurs malgré `color-scheme: light/dark`. Aucun `<select>` natif ne subsiste dans le projet : ils ont tous été remplacés (y compris dans `SalesValidationModal.tsx`) par les composants custom sans dépendance `FilterSelect.tsx` (avec support des en-têtes de groupe et découpe `overflow-hidden` confinant la scrollbar) et `DatePicker.tsx`.
 4. **Suppression des variables `--glow-2` et `--glow-3` :** Seule `--glow-1` est conservée dans `globals.css` pour le halo des cartes.
 5. **Suppression du bandeau d'introduction dans `page.tsx` et de la sous-bannière Admin :** Le header sticky et `ThemeToggle.tsx` (initialement dans `page.tsx` avec un doublon de la valeur totale du set) ont été unifiés dans `CatalogClient.tsx`, et le texte d'introduction a été retiré pour promouvoir la carte « Valeur Totale Estimée » en widget Hero.
 6. **Séparation sémantique des couleurs de graphique et de lots :**

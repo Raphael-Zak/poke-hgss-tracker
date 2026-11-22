@@ -105,6 +105,15 @@ export default function DashboardStats({ cards, isAdmin }: DashboardStatsProps) 
     const pnlPercent =
       totalInvested > 0 ? Number(((pnlEuro / totalInvested) * 100).toFixed(1)) : null;
 
+    // Moyennes et parts de marché (Vitrine Public)
+    const avgSetPrice = totalCards > 0 ? totalSetMarketValue / totalCards : 0;
+    const primeAvgPrice = primeTotal > 0 ? primeMarketValue / primeTotal : 0;
+    const primeSharePercent =
+      totalSetMarketValue > 0 ? Math.round((primeMarketValue / totalSetMarketValue) * 100) : 0;
+    const legendeAvgPrice = legendeTotal > 0 ? legendeMarketValue / legendeTotal : 0;
+    const legendeSharePercent =
+      totalSetMarketValue > 0 ? Math.round((legendeMarketValue / totalSetMarketValue) * 100) : 0;
+
     return {
       totalCards,
       ownedCount,
@@ -130,6 +139,11 @@ export default function DashboardStats({ cards, isAdmin }: DashboardStatsProps) 
       pnlEuro,
       pnlPercent,
       pricedOwnedCount: ownedWithPurchasePrice.length,
+      avgSetPrice,
+      primeAvgPrice,
+      primeSharePercent,
+      legendeAvgPrice,
+      legendeSharePercent,
     };
   }, [cards]);
 
@@ -431,133 +445,70 @@ export default function DashboardStats({ cards, isAdmin }: DashboardStatsProps) 
           </div>
         </div>
       ) : (
-        /* ==================== MODE VISITEUR PUBLIC ==================== */
-        <div className="relative grid grid-cols-1 xl:grid-cols-12 items-center">
-          {/* Bloc Hero Gauche (5 col) : Valeur Totale Estimée + Sous-totaux Prime / Légende */}
-          <div className="xl:col-span-5 pb-6 xl:pb-0 xl:pr-8 border-b xl:border-b-0 xl:border-r border-border/60 space-y-4 min-w-0">
-            <div>
-              <span className="text-xs font-bold uppercase tracking-widest text-accent-tertiary block">
-                Valeur Totale Estimée • Master Set ({stats.totalCards} cartes)
+        /* ==================== MODE VISITEUR PUBLIC (Vitrine Marché 3 Colonnes) ==================== */
+        <div className="relative grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-border">
+          {/* Colonne 1 : Valeur Totale · Master Set */}
+          <div className="pb-5 md:pb-0 md:pr-7 flex flex-col justify-between space-y-2.5 min-w-0">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-bold uppercase tracking-widest text-accent-tertiary truncate">
+                Valeur Totale • Master Set ({stats.totalCards} cartes)
               </span>
-              <div className="mt-1.5 flex items-baseline gap-3 flex-wrap">
-                <p className="text-3xl sm:text-5xl font-extrabold font-mono tracking-tight text-foreground whitespace-nowrap">
-                  <AnimatedCounter value={stats.totalSetMarketValue} decimals={2} suffix=" €" />
-                </p>
-              </div>
+              <Trophy className="w-4 h-4 text-accent shrink-0" />
             </div>
-
-            {/* Sous-totaux colorés Prime (31) & Légende (20) */}
-            <div className="flex flex-wrap items-center gap-2.5">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-prime/15 text-prime border border-prime/30 whitespace-nowrap">
-                <Sparkles className="w-3.5 h-3.5 shrink-0" />
-                <span>Prime ({stats.primeTotal}) :</span>
-                <strong className="font-mono font-extrabold">
-                  <AnimatedCounter value={stats.primeMarketValue} decimals={2} suffix=" €" />
-                </strong>
-              </span>
-
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-legend/15 text-legend border border-legend/30 whitespace-nowrap">
-                <BookOpen className="w-3.5 h-3.5 shrink-0" />
-                <span>Légende ({stats.legendeTotal}) :</span>
-                <strong className="font-mono font-extrabold">
-                  <AnimatedCounter value={stats.legendeMarketValue} decimals={2} suffix=" €" />
-                </strong>
-              </span>
-            </div>
-
-            <div className="pt-3 border-t border-border/50 flex items-center justify-between gap-2 text-xs sm:text-sm text-muted">
-              <span className="truncate">Reste à acquérir ({stats.missingCount} cartes)</span>
-              <span className="font-semibold font-mono text-foreground shrink-0 whitespace-nowrap">
-                <AnimatedCounter value={stats.remainingBudget} decimals={2} suffix=" €" />
-              </span>
-            </div>
+            <p className="text-3xl sm:text-4xl font-extrabold font-mono tracking-tight text-foreground whitespace-nowrap">
+              <AnimatedCounter value={stats.totalSetMarketValue} decimals={2} suffix=" €" />
+            </p>
+            <p className="text-xs text-muted font-mono whitespace-nowrap">
+              Moyenne :{' '}
+              <strong className="text-foreground/90 font-semibold">
+                <AnimatedCounter value={stats.avgSetPrice} decimals={2} suffix=" €" />
+              </strong>{' '}
+              / carte
+            </p>
           </div>
 
-          {/* Bloc Jauges Droite (7 col) : Les 3 barres de progression Master Set */}
-          <div className="xl:col-span-7 pt-6 xl:pt-0 xl:pl-8 grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-border/60">
-            {/* Jauge Globale */}
-            <div className="space-y-2.5 pb-4 md:pb-0 md:pr-6">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-bold uppercase tracking-wider text-foreground flex items-center gap-1.5">
-                  <Trophy className="w-4 h-4 text-accent shrink-0" />
-                  Globale
-                </span>
-                <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-accent/15 text-accent border border-accent/25">
-                  <AnimatedCounter value={stats.globalPercent} suffix="%" />
-                </span>
-              </div>
-              <div className="flex items-baseline justify-between gap-2">
-                <span className="text-lg font-extrabold font-mono text-foreground whitespace-nowrap">
-                  <AnimatedCounter value={stats.ownedCount} />{' '}
-                  <span className="text-xs text-muted font-normal">/ {stats.totalCards}</span>
-                </span>
-                <span className="text-[11px] text-muted truncate">
-                  {stats.missingCount === 0 ? 'Complété' : `${stats.missingCount} manquantes`}
-                </span>
-              </div>
-              <div className="h-2 w-full rounded-full bg-foreground/10 overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-gradient-to-r from-accent to-accent-secondary transition-all duration-700 ease-out"
-                  style={{ width: `${stats.globalPercent}%` }}
-                />
-              </div>
+          {/* Colonne 2 : Valeur · Cartes Prime */}
+          <div className="py-5 md:py-0 md:px-7 flex flex-col justify-between space-y-2.5 min-w-0">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-bold uppercase tracking-widest text-prime truncate">
+                Valeur • Cartes Prime ({stats.primeTotal} cartes)
+              </span>
+              <Sparkles className="w-4 h-4 text-prime shrink-0" />
             </div>
+            <p className="text-3xl sm:text-4xl font-extrabold font-mono tracking-tight text-prime whitespace-nowrap">
+              <AnimatedCounter value={stats.primeMarketValue} decimals={2} suffix=" €" />
+            </p>
+            <p className="text-xs text-muted font-mono whitespace-nowrap">
+              <strong className="text-prime font-semibold">
+                <AnimatedCounter value={stats.primeSharePercent} suffix="%" />
+              </strong>{' '}
+              du set · Moy.{' '}
+              <strong className="text-foreground/90 font-semibold">
+                <AnimatedCounter value={stats.primeAvgPrice} decimals={2} suffix=" €" />
+              </strong>
+            </p>
+          </div>
 
-            {/* Jauge Cartes Prime */}
-            <div className="space-y-2.5 py-4 md:py-0 md:px-6">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-bold uppercase tracking-wider text-prime flex items-center gap-1.5">
-                  <Sparkles className="w-4 h-4 text-prime shrink-0" />
-                  Cartes Prime
-                </span>
-                <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-prime/15 text-prime border border-prime/30">
-                  <AnimatedCounter value={stats.primePercent} suffix="%" />
-                </span>
-              </div>
-              <div className="flex items-baseline justify-between gap-2">
-                <span className="text-lg font-extrabold font-mono text-foreground whitespace-nowrap">
-                  <AnimatedCounter value={stats.primeOwned} />{' '}
-                  <span className="text-xs text-muted font-normal">/ {stats.primeTotal}</span>
-                </span>
-                <span className="text-[11px] text-muted truncate">
-                  {stats.primeTotal - stats.primeOwned} manquantes
-                </span>
-              </div>
-              <div className="h-2 w-full rounded-full bg-foreground/10 overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-gradient-to-r from-prime to-prime/70 transition-all duration-700 ease-out"
-                  style={{ width: `${stats.primePercent}%` }}
-                />
-              </div>
+          {/* Colonne 3 : Valeur · Moitiés Légende */}
+          <div className="pt-5 md:pt-0 md:pl-7 flex flex-col justify-between space-y-2.5 min-w-0">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-bold uppercase tracking-widest text-legend truncate">
+                Valeur • Moitiés Légende ({stats.legendeTotal} cartes)
+              </span>
+              <BookOpen className="w-4 h-4 text-legend shrink-0" />
             </div>
-
-            {/* Jauge Moitiés Légende */}
-            <div className="space-y-2.5 pt-4 md:pt-0 md:pl-6">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-bold uppercase tracking-wider text-legend flex items-center gap-1.5">
-                  <BookOpen className="w-4 h-4 text-legend shrink-0" />
-                  Moitiés Légende
-                </span>
-                <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-legend/15 text-legend border border-legend/30">
-                  <AnimatedCounter value={stats.legendePercent} suffix="%" />
-                </span>
-              </div>
-              <div className="flex items-baseline justify-between gap-2">
-                <span className="text-lg font-extrabold font-mono text-foreground whitespace-nowrap">
-                  <AnimatedCounter value={stats.legendeOwned} />{' '}
-                  <span className="text-xs text-muted font-normal">/ {stats.legendeTotal}</span>
-                </span>
-                <span className="text-[11px] text-muted truncate">
-                  {stats.legendeTotal - stats.legendeOwned} manquantes
-                </span>
-              </div>
-              <div className="h-2 w-full rounded-full bg-foreground/10 overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-gradient-to-r from-legend to-legend/70 transition-all duration-700 ease-out"
-                  style={{ width: `${stats.legendePercent}%` }}
-                />
-              </div>
-            </div>
+            <p className="text-3xl sm:text-4xl font-extrabold font-mono tracking-tight text-legend whitespace-nowrap">
+              <AnimatedCounter value={stats.legendeMarketValue} decimals={2} suffix=" €" />
+            </p>
+            <p className="text-xs text-muted font-mono whitespace-nowrap">
+              <strong className="text-legend font-semibold">
+                <AnimatedCounter value={stats.legendeSharePercent} suffix="%" />
+              </strong>{' '}
+              du set · Moy.{' '}
+              <strong className="text-foreground/90 font-semibold">
+                <AnimatedCounter value={stats.legendeAvgPrice} decimals={2} suffix=" €" />
+              </strong>
+            </p>
           </div>
         </div>
       )}

@@ -368,16 +368,16 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
     let count = 0;
     if (searchQuery.trim() !== '') count += 1;
     if (categoryFilter !== 'ALL') count += 1;
-    if (ownershipFilter !== 'ALL') count += 1;
+    if (isAdmin && ownershipFilter !== 'ALL') count += 1;
     if (selectedSet !== 'ALL') count += 1;
     if (sortBy !== 'SORT_ORDER') count += 1;
     return count;
-  }, [searchQuery, categoryFilter, ownershipFilter, selectedSet, sortBy]);
+  }, [isAdmin, searchQuery, categoryFilter, ownershipFilter, selectedSet, sortBy]);
 
   const hasFilterCriteria =
     searchQuery.trim() !== '' ||
     categoryFilter !== 'ALL' ||
-    ownershipFilter !== 'ALL' ||
+    (isAdmin && ownershipFilter !== 'ALL') ||
     selectedSet !== 'ALL';
 
   const resetAllFilters = () => {
@@ -404,9 +404,11 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
         if (categoryFilter === 'LEGENDE_HAUT' && card.legend_half !== 'HAUT') return false;
         if (categoryFilter === 'LEGENDE_BAS' && card.legend_half !== 'BAS') return false;
 
-        const isOwned = card.collection?.is_owned ?? false;
-        if (ownershipFilter === 'OWNED' && !isOwned) return false;
-        if (ownershipFilter === 'MISSING' && isOwned) return false;
+        if (isAdmin) {
+          const isOwned = card.collection?.is_owned ?? false;
+          if (ownershipFilter === 'OWNED' && !isOwned) return false;
+          if (ownershipFilter === 'MISSING' && isOwned) return false;
+        }
 
         if (selectedSet !== 'ALL' && card.set_name !== selectedSet) return false;
 
@@ -432,7 +434,7 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
         }
         return 0;
       });
-  }, [cards, searchQuery, categoryFilter, ownershipFilter, selectedSet, sortBy]);
+  }, [isAdmin, cards, searchQuery, categoryFilter, ownershipFilter, selectedSet, sortBy]);
 
   const setOptions = useMemo(
     () => [
@@ -624,50 +626,52 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
         </div>
       </div>
 
-      {/* Filtre de Possession en 3 colonnes alignées sur une seule ligne : fond transparent au repos + bordure permanente */}
-      <div className="space-y-1.5 pt-2.5 border-t border-border/60">
-        <span className="block text-[10px] font-bold uppercase tracking-wider text-muted">
-          Possession
-        </span>
-        <div className="space-y-1.5">
-          <button
-            type="button"
-            onClick={() => setOwnershipFilter('ALL')}
-            className={`w-full px-2 py-1.5 rounded-xl text-[11px] font-semibold border border-foreground/50 whitespace-nowrap active:scale-[0.97] transition-all text-center ${
-              ownershipFilter === 'ALL'
-                ? 'bg-foreground text-background shadow-sm'
-                : 'bg-transparent text-foreground hover:bg-foreground/10'
-            }`}
-          >
-            Toutes ({counts.total})
-          </button>
+      {/* Filtre de Possession (Admin uniquement) */}
+      {isAdmin && (
+        <div className="space-y-1.5 pt-2.5 border-t border-border/60">
+          <span className="block text-[10px] font-bold uppercase tracking-wider text-muted">
+            Possession
+          </span>
+          <div className="space-y-1.5">
+            <button
+              type="button"
+              onClick={() => setOwnershipFilter('ALL')}
+              className={`w-full px-2 py-1.5 rounded-xl text-[11px] font-semibold border border-foreground/50 whitespace-nowrap active:scale-[0.97] transition-all text-center ${
+                ownershipFilter === 'ALL'
+                  ? 'bg-foreground text-background shadow-sm'
+                  : 'bg-transparent text-foreground hover:bg-foreground/10'
+              }`}
+            >
+              Toutes ({counts.total})
+            </button>
 
-          <div className="grid grid-cols-2 gap-1.5">
-            <button
-              type="button"
-              onClick={() => setOwnershipFilter('OWNED')}
-              className={`px-2 py-1.5 rounded-xl text-[11px] font-semibold border border-accent whitespace-nowrap active:scale-[0.97] transition-all text-center ${
-                ownershipFilter === 'OWNED'
-                  ? 'bg-accent text-accent-foreground shadow-sm'
-                  : 'bg-transparent text-accent hover:bg-accent/15'
-              }`}
-            >
-              Possédées ({counts.owned})
-            </button>
-            <button
-              type="button"
-              onClick={() => setOwnershipFilter('MISSING')}
-              className={`px-2 py-1.5 rounded-xl text-[11px] font-semibold border border-negative whitespace-nowrap active:scale-[0.97] transition-all text-center ${
-                ownershipFilter === 'MISSING'
-                  ? 'bg-negative text-accent-foreground shadow-sm'
-                  : 'bg-transparent text-negative hover:bg-negative/15'
-              }`}
-            >
-              Manquantes ({counts.missing})
-            </button>
+            <div className="grid grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                onClick={() => setOwnershipFilter('OWNED')}
+                className={`px-2 py-1.5 rounded-xl text-[11px] font-semibold border border-accent whitespace-nowrap active:scale-[0.97] transition-all text-center ${
+                  ownershipFilter === 'OWNED'
+                    ? 'bg-accent text-accent-foreground shadow-sm'
+                    : 'bg-transparent text-accent hover:bg-accent/15'
+                }`}
+              >
+                Possédées ({counts.owned})
+              </button>
+              <button
+                type="button"
+                onClick={() => setOwnershipFilter('MISSING')}
+                className={`px-2 py-1.5 rounded-xl text-[11px] font-semibold border border-negative whitespace-nowrap active:scale-[0.97] transition-all text-center ${
+                  ownershipFilter === 'MISSING'
+                    ? 'bg-negative text-accent-foreground shadow-sm'
+                    : 'bg-transparent text-negative hover:bg-negative/15'
+                }`}
+              >
+                Manquantes ({counts.missing})
+              </button>
+            </div>
           </div>
         </div>
-      </div>
+      )}
 
       {/* Réinitialisation des filtres (affiché uniquement si au moins un filtre est actif) */}
       {activeFiltersCount > 0 && (

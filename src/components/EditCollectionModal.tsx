@@ -79,11 +79,16 @@ function EditCollectionForm({
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
   }, [onClose]);
 
   const handleSave = async (e: React.FormEvent) => {
@@ -133,7 +138,7 @@ function EditCollectionForm({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="modal-backdrop-enter fixed inset-0 z-50 flex items-center justify-center p-4 bg-background/70 backdrop-blur-md overflow-y-auto"
+      className="modal-backdrop-enter fixed inset-0 z-50 flex items-center justify-center p-4 bg-background/70 backdrop-blur-md overflow-y-auto overscroll-contain"
     >
       <div
         role="dialog"
@@ -209,9 +214,17 @@ function EditCollectionForm({
             </span>
           </div>
 
-          {/* Détails d'acquisition (affichés uniquement si la carte est possédée) */}
-          {isOwned && (
-            <div className="space-y-4 pt-1 animate-in fade-in duration-200">
+          {/* Détails d'acquisition (accordéon CSS fluide) */}
+          <div
+            aria-hidden={!isOwned}
+            className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out ${
+              isOwned
+                ? 'grid-rows-[1fr] opacity-100'
+                : 'grid-rows-[0fr] opacity-0 pointer-events-none'
+            }`}
+          >
+            <div className="overflow-hidden">
+              <fieldset disabled={!isOwned} className="min-w-0 border-0 p-0 m-0 space-y-4 pt-1">
               {/* Prix d'achat & Date d'achat */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
@@ -307,8 +320,9 @@ function EditCollectionForm({
                   ))}
                 </div>
               </div>
+              </fieldset>
             </div>
-          )}
+          </div>
 
           {/* Boutons d'action */}
           <div className="flex items-center justify-between pt-4 border-t border-border/50">
