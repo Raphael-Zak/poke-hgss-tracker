@@ -1,8 +1,43 @@
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import { chromium } from 'playwright';
 import { Card } from '@/types/database';
 import { getServiceSupabase } from '@/lib/supabase';
+
+export type ScrapeHealthStatus = 'OK' | 'CAPTCHA' | 'ERREUR';
+
+export interface ScrapeHealthSnapshot {
+  completedAt: string;
+  status: ScrapeHealthStatus;
+  cardsScanned: number;
+  rawListingsFound: number;
+  filteredOutCount: number;
+  alreadyExistingCount: number;
+  insertedCount: number;
+  captchaDetected: boolean;
+  errorCount: number;
+}
+
+const HEALTH_CACHE_PATH = path.join(os.tmpdir(), 'poke-hgss-last-scrape.json');
+
+export function readLastScrapeHealth(): ScrapeHealthSnapshot | null {
+  try {
+    if (!fs.existsSync(HEALTH_CACHE_PATH)) return null;
+    const raw = fs.readFileSync(HEALTH_CACHE_PATH, 'utf-8');
+    return JSON.parse(raw) as ScrapeHealthSnapshot;
+  } catch {
+    return null;
+  }
+}
+
+export function writeLastScrapeHealth(snapshot: ScrapeHealthSnapshot): void {
+  try {
+    fs.writeFileSync(HEALTH_CACHE_PATH, JSON.stringify(snapshot), 'utf-8');
+  } catch {
+    // Ignore filesystem errors in read-only serverless environments
+  }
+}
 
 function findLocalWindowsBrowserExecutable(): string | undefined {
   if (process.platform !== 'win32') return undefined;
@@ -31,6 +66,9 @@ export interface RawEbayScrapedItem {
 }
 
 export interface ScrapeResultSummary {
+  status: ScrapeHealthStatus;
+  captchaDetected: boolean;
+  completedAt: string;
   cardsScanned: number;
   rawListingsFound: number;
   filteredOutCount: number;
@@ -409,6 +447,9 @@ export async function runEbayScraperForCards(
   );
 
   const summary: ScrapeResultSummary = {
+    status: 'OK',
+    captchaDetected: false,
+    completedAt: new Date().toISOString(),
     cardsScanned: 0,
     rawListingsFound: 0,
     filteredOutCount: 0,
@@ -462,6 +503,34 @@ export async function runEbayScraperForCards(
         await page.waitForSelector('ul.srp-results, .s-item, .srp-river-results', {
           timeout: 8000,
         }).catch(() => null);
+
+        // Détection explicite d'un blocage / CAPTCHA anti-bot eBay
+        const isCaptchaPage = await page.evaluate(() => {
+          const href = window.location.href.toLowerCase();
+          if (href.includes('/splashui/captcha') || href.includes('/captcha')) {
+            return true;
+          }
+          if (
+            document.querySelector(
+              '#captcha-form, iframe[src*="captcha"], .g-recaptcha, #px-captcha'
+            )
+          ) {
+            return true;
+          }
+          const snippet = `${document.title} ${document.body?.innerText?.slice(0, 1200) || ''}`;
+          return /pardon our interruption|verify you are human|v[eé]rifier que vous [eê]tes humain|security measure/i.test(
+            snippet
+          );
+        });
+
+        if (isCaptchaPage) {
+          summary.captchaDetected = true;
+          summary.status = 'CAPTCHA';
+          summary.errors.push(
+            `[CAPTCHA] Blocage anti-bot eBay détecté sur ${card.id} (${card.name}).`
+          );
+          break;
+        }
 
         // Extraction DOM des annonces situées avant toute section " Résultats correspondant à moins de mots "
         const rawItems: RawEbayScrapedItem[] = await page.evaluate((limit: number) => {
@@ -606,6 +675,31 @@ export async function runEbayScraperForCards(
       matched_card_ids: r.matched_card_ids,
     }));
   }
+
+  summary.completedAt = new Date().toISOString();
+  if (summary.captchaDetected) {
+    summary.status = 'CAPTCHA';
+  } else if (
+    summary.errors.length > 0 &&
+    summary.rawListingsFound === 0 &&
+    summary.errors.length >= summary.cardsScanned
+  ) {
+    summary.status = 'ERREUR';
+  } else {
+    summary.status = 'OK';
+  }
+
+  writeLastScrapeHealth({
+    completedAt: summary.completedAt,
+    status: summary.status,
+    cardsScanned: summary.cardsScanned,
+    rawListingsFound: summary.rawListingsFound,
+    filteredOutCount: summary.filteredOutCount,
+    alreadyExistingCount: summary.alreadyExistingCount,
+    insertedCount: summary.insertedCount,
+    captchaDetected: summary.captchaDetected,
+    errorCount: summary.errors.length,
+  });
 
   return summary;
 }

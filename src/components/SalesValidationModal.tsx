@@ -38,6 +38,31 @@ interface SalesValidationModalProps {
 }
 
 type ActiveTab = 'PENDING_QUEUE' | 'MANUAL_ENTRY';
+type ScrapeHealthStatus = 'OK' | 'CAPTCHA' | 'ERREUR';
+
+interface ScrapeHealthSnapshot {
+  completedAt: string;
+  status: ScrapeHealthStatus;
+  cardsScanned: number;
+  rawListingsFound: number;
+  filteredOutCount: number;
+  alreadyExistingCount: number;
+  insertedCount: number;
+  captchaDetected?: boolean;
+  errorCount?: number;
+}
+
+const LAST_SCRAPE_HEALTH_STORAGE_KEY = 'poke-hgss-last-scrape-health';
+
+function formatScrapeDate(iso: string): string {
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return '—';
+  const day = String(d.getDate()).padStart(2, '0');
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const hours = String(d.getHours()).padStart(2, '0');
+  const mins = String(d.getMinutes()).padStart(2, '0');
+  return `${day}/${month} à ${hours}:${mins}`;
+}
 
 const CONDITIONS_LIST = [
   'Bon état',
@@ -123,6 +148,15 @@ function SalesValidationContent({
   const [submitting, setSubmitting] = useState(false);
   const [scraping, setScraping] = useState(false);
   const [scrapeScope, setScrapeScope] = useState<string>('SAMPLE_3');
+  const [lastScrapeHealth, setLastScrapeHealth] = useState<ScrapeHealthSnapshot | null>(() => {
+    if (typeof window === 'undefined') return null;
+    try {
+      const saved = window.localStorage.getItem(LAST_SCRAPE_HEALTH_STORAGE_KEY);
+      return saved ? (JSON.parse(saved) as ScrapeHealthSnapshot) : null;
+    } catch {
+      return null;
+    }
+  });
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
@@ -204,6 +238,36 @@ function SalesValidationContent({
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
+
+    // Synchroniser avec le dernier bilan de santé du scraper côté API locale si plus récent
+    let localTime = 0;
+    try {
+      const saved = window.localStorage.getItem(LAST_SCRAPE_HEALTH_STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved) as ScrapeHealthSnapshot;
+        localTime = new Date(parsed.completedAt).getTime() || 0;
+      }
+    } catch {
+      // Ignore storage errors
+    }
+
+    fetch('/api/scrape')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { lastRun?: ScrapeHealthSnapshot | null } | null) => {
+        const apiRun = data?.lastRun;
+        if (!apiRun) return;
+        const apiTime = new Date(apiRun.completedAt).getTime();
+        if (apiTime >= localTime) {
+          setLastScrapeHealth(apiRun);
+          try {
+            window.localStorage.setItem(LAST_SCRAPE_HEALTH_STORAGE_KEY, JSON.stringify(apiRun));
+          } catch {
+            // Ignore storage errors
+          }
+        }
+      })
+      .catch(() => null);
+
     return () => {
       document.body.style.overflow = previousOverflow;
     };
@@ -485,9 +549,33 @@ function SalesValidationContent({
       }
 
       const s = data.summary;
-      setSuccessMsg(
-        `Scan eBay terminé (${s.cardsScanned} carte(s)) : ${s.insertedCount} nouvelle(s) vente(s) ajoutée(s) au sas (${s.rawListingsFound} analysées, ${s.filteredOutCount} exclues, ${s.alreadyExistingCount} déjà connues).`
-      );
+      const snapshot: ScrapeHealthSnapshot = {
+        completedAt: s.completedAt || new Date().toISOString(),
+        status: s.status || 'OK',
+        cardsScanned: s.cardsScanned ?? 0,
+        rawListingsFound: s.rawListingsFound ?? 0,
+        filteredOutCount: s.filteredOutCount ?? 0,
+        alreadyExistingCount: s.alreadyExistingCount ?? 0,
+        insertedCount: s.insertedCount ?? 0,
+        captchaDetected: Boolean(s.captchaDetected),
+        errorCount: Array.isArray(s.errors) ? s.errors.length : 0,
+      };
+      setLastScrapeHealth(snapshot);
+      try {
+        window.localStorage.setItem(LAST_SCRAPE_HEALTH_STORAGE_KEY, JSON.stringify(snapshot));
+      } catch {
+        // Ignore storage errors
+      }
+
+      if (snapshot.status === 'CAPTCHA') {
+        setError(
+          `Blocage anti-bot / CAPTCHA eBay détecté après ${snapshot.cardsScanned} carte(s) (${snapshot.rawListingsFound} annonces lues avant blocage).`
+        );
+      } else {
+        setSuccessMsg(
+          `Scan eBay terminé (${snapshot.cardsScanned} carte(s)) : ${snapshot.insertedCount} nouvelle(s) vente(s) ajoutée(s) au sas (${snapshot.rawListingsFound} analysées, ${snapshot.filteredOutCount} exclues, ${snapshot.alreadyExistingCount} déjà connues).`
+        );
+      }
       await fetchPendingSales(true);
       await onSalesUpdated();
     } catch (err: unknown) {
@@ -692,10 +780,35 @@ function SalesValidationContent({
 
           {activeTab === 'PENDING_QUEUE' && (
             <div className="p-3.5 rounded-xl bg-foreground/5 border border-border flex flex-wrap items-center justify-between gap-3 shrink-0">
-              <div className="text-xs text-foreground">
-                <strong className="text-foreground">Scraper eBay FR (Playwright)</strong> — Exclut
-                automatiquement les cartes gradées (PCA/PSA/BGS), les mauvais états et isole les
-                rééditions 30 ans.
+              <div className="text-xs text-foreground space-y-1">
+                <div>
+                  <strong className="text-foreground">Scraper eBay FR (Playwright)</strong> — Exclut
+                  automatiquement les cartes gradées (PCA/PSA/BGS), les mauvais états et isole les
+                  rééditions 30 ans.
+                </div>
+                {lastScrapeHealth && (
+                  <p className="text-[11px] text-muted font-mono flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                    <span>
+                      Dernier scan : {formatScrapeDate(lastScrapeHealth.completedAt)} ·{' '}
+                      {lastScrapeHealth.cardsScanned} carte
+                      {lastScrapeHealth.cardsScanned > 1 ? 's' : ''} ·{' '}
+                      {lastScrapeHealth.rawListingsFound} annonce
+                      {lastScrapeHealth.rawListingsFound > 1 ? 's' : ''} analysée
+                      {lastScrapeHealth.rawListingsFound > 1 ? 's' : ''} ·
+                    </span>
+                    <span
+                      className={`font-bold ${
+                        lastScrapeHealth.status === 'OK'
+                          ? 'text-accent'
+                          : lastScrapeHealth.status === 'CAPTCHA'
+                            ? 'text-lot'
+                            : 'text-negative'
+                      }`}
+                    >
+                      Statut {lastScrapeHealth.status}
+                    </span>
+                  </p>
+                )}
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <div className="min-w-[230px]">

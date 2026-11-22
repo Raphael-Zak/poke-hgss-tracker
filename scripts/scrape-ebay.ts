@@ -54,6 +54,7 @@ async function main() {
 
   console.log('\n==========================================================');
   console.log('✅ Résumé de la session de scraping eBay FR :');
+  console.log(`   • Statut santé                : ${summary.status}`);
   console.log(`   • Cartes scannées             : ${summary.cardsScanned}`);
   console.log(`   • Annonces brutes analysées   : ${summary.rawListingsFound}`);
   console.log(`   • Annonces filtrées (exclues) : ${summary.filteredOutCount}`);

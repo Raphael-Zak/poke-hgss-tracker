@@ -1,7 +1,24 @@
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
 import { NextRequest, NextResponse } from 'next/server';
 import { getServiceSupabase, supabase as publicSupabase } from '@/lib/supabase';
 import { HGSS_CARDS_SEED } from '@/data/hgss-cards';
 import { Card } from '@/types/database';
+
+const HEALTH_CACHE_PATH = path.join(os.tmpdir(), 'poke-hgss-last-scrape.json');
+
+export async function GET() {
+  try {
+    if (!fs.existsSync(HEALTH_CACHE_PATH)) {
+      return NextResponse.json({ lastRun: null });
+    }
+    const raw = fs.readFileSync(HEALTH_CACHE_PATH, 'utf-8');
+    return NextResponse.json({ lastRun: JSON.parse(raw) });
+  } catch {
+    return NextResponse.json({ lastRun: null });
+  }
+}
 
 export async function POST(req: NextRequest) {
   try {
