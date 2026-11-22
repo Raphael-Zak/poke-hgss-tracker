@@ -54,6 +54,7 @@ La sécurité est assurée par des polices **Row Level Security (RLS)** : lectur
 * **`collection_items` :** Table liée en `1:1` à `cards`. Stocke l'état de la collection personnelle (`is_owned`), le prix d'achat (`purchase_price`), la date d'acquisition, l'état de la carte (`Mint`, `Near Mint`, etc.) et les notes de provenance.
 * **`price_history` :** Stocke chaque vente unitaire réussie ou pondérée (`SINGLE`, `LOT_WEIGHTED`, `MANUAL_INIT`).
 * **`pending_scraped_sales` :** Sas de validation stockant les annonces brutes remontées par le scraper eBay (statut `PENDING`, `ebay_item_id`, `matched_card_ids`, `is_lot_suspected`) avant validation ou rejet par l'administrateur.
+* **`scraper_health` (`supabase/migrations/003_scraper_health.sql`) :** Table singleton (`id = 'ebay'`) stockant le bilan de santé du dernier scan eBay (`status` `OK`/`CAPTCHA`/`ERREUR`, `captcha_detected`, compteurs d'annonces analysées/filtrées/insérées, `errors`, `completed_at`), partagée entre GitHub Actions et Vercel (RLS activé : lecture aux utilisateurs authentifiés, écriture via `service_role` et exposée par `GET /api/scrape`).
 * **Trigger SQL (`recalculate_card_market_price()`) :** Accroché à `price_history`. À chaque insertion ou suppression d'une vente, il recalcule **instantanément** la moyenne glissante des **5 dernières ventes** (Top 5 actif) et met à jour `current_market_price` dans `cards`.
 
 ### Routes API & Commandes CLI

@@ -239,31 +239,17 @@ function SalesValidationContent({
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
-    // Synchroniser avec le dernier bilan de santé du scraper côté API locale si plus récent
-    let localTime = 0;
-    try {
-      const saved = window.localStorage.getItem(LAST_SCRAPE_HEALTH_STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved) as ScrapeHealthSnapshot;
-        localTime = new Date(parsed.completedAt).getTime() || 0;
-      }
-    } catch {
-      // Ignore storage errors
-    }
-
+    // Priorité à la source de vérité Supabase (GET /api/scrape) par rapport au cache localStorage
     fetch('/api/scrape')
       .then((res) => (res.ok ? res.json() : null))
       .then((data: { lastRun?: ScrapeHealthSnapshot | null } | null) => {
         const apiRun = data?.lastRun;
         if (!apiRun) return;
-        const apiTime = new Date(apiRun.completedAt).getTime();
-        if (apiTime >= localTime) {
-          setLastScrapeHealth(apiRun);
-          try {
-            window.localStorage.setItem(LAST_SCRAPE_HEALTH_STORAGE_KEY, JSON.stringify(apiRun));
-          } catch {
-            // Ignore storage errors
-          }
+        setLastScrapeHealth(apiRun);
+        try {
+          window.localStorage.setItem(LAST_SCRAPE_HEALTH_STORAGE_KEY, JSON.stringify(apiRun));
+        } catch {
+          // Ignore storage errors
         }
       })
       .catch(() => null);

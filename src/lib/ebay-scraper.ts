@@ -1,7 +1,7 @@
 import fs from 'fs';
-import os from 'os';
 import path from 'path';
 import { chromium } from 'playwright';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { Card } from '@/types/database';
 import { getServiceSupabase } from '@/lib/supabase';
 
@@ -17,25 +17,81 @@ export interface ScrapeHealthSnapshot {
   insertedCount: number;
   captchaDetected: boolean;
   errorCount: number;
+  errors?: string[];
 }
 
-const HEALTH_CACHE_PATH = path.join(os.tmpdir(), 'poke-hgss-last-scrape.json');
+interface ScraperHealthRow {
+  id: string;
+  status: string;
+  captcha_detected: boolean;
+  cards_scanned: number;
+  raw_listings_found: number;
+  filtered_out_count: number;
+  already_existing_count: number;
+  inserted_count: number;
+  errors: string[] | null;
+  completed_at: string;
+}
 
-export function readLastScrapeHealth(): ScrapeHealthSnapshot | null {
+export async function readLastScrapeHealth(
+  client?: SupabaseClient
+): Promise<ScrapeHealthSnapshot | null> {
   try {
-    if (!fs.existsSync(HEALTH_CACHE_PATH)) return null;
-    const raw = fs.readFileSync(HEALTH_CACHE_PATH, 'utf-8');
-    return JSON.parse(raw) as ScrapeHealthSnapshot;
+    const supabase = client ?? getServiceSupabase();
+    const { data, error } = await supabase
+      .from('scraper_health')
+      .select('*')
+      .eq('id', 'ebay')
+      .maybeSingle();
+
+    if (error || !data) return null;
+    const row = data as ScraperHealthRow;
+    const errors = Array.isArray(row.errors) ? row.errors : [];
+
+    return {
+      completedAt: row.completed_at,
+      status: (row.status as ScrapeHealthStatus) || 'OK',
+      cardsScanned: row.cards_scanned ?? 0,
+      rawListingsFound: row.raw_listings_found ?? 0,
+      filteredOutCount: row.filtered_out_count ?? 0,
+      alreadyExistingCount: row.already_existing_count ?? 0,
+      insertedCount: row.inserted_count ?? 0,
+      captchaDetected: Boolean(row.captcha_detected),
+      errorCount: errors.length,
+      errors,
+    };
   } catch {
     return null;
   }
 }
 
-export function writeLastScrapeHealth(snapshot: ScrapeHealthSnapshot): void {
+export async function writeLastScrapeHealth(
+  snapshot: ScrapeHealthSnapshot,
+  client?: SupabaseClient
+): Promise<void> {
   try {
-    fs.writeFileSync(HEALTH_CACHE_PATH, JSON.stringify(snapshot), 'utf-8');
-  } catch {
-    // Ignore filesystem errors in read-only serverless environments
+    const supabase = client ?? getServiceSupabase();
+    const { error } = await supabase.from('scraper_health').upsert(
+      {
+        id: 'ebay',
+        status: snapshot.status,
+        captcha_detected: snapshot.captchaDetected,
+        cards_scanned: snapshot.cardsScanned,
+        raw_listings_found: snapshot.rawListingsFound,
+        filtered_out_count: snapshot.filteredOutCount,
+        already_existing_count: snapshot.alreadyExistingCount,
+        inserted_count: snapshot.insertedCount,
+        errors: snapshot.errors ?? [],
+        completed_at: snapshot.completedAt,
+      },
+      { onConflict: 'id' }
+    );
+
+    if (error) {
+      console.warn('⚠️ Impossible d’enregistrer scraper_health dans Supabase :', error.message);
+    }
+  } catch (err) {
+    console.warn('⚠️ Erreur écriture scraper_health :', err);
   }
 }
 
@@ -689,17 +745,21 @@ export async function runEbayScraperForCards(
     summary.status = 'OK';
   }
 
-  writeLastScrapeHealth({
-    completedAt: summary.completedAt,
-    status: summary.status,
-    cardsScanned: summary.cardsScanned,
-    rawListingsFound: summary.rawListingsFound,
-    filteredOutCount: summary.filteredOutCount,
-    alreadyExistingCount: summary.alreadyExistingCount,
-    insertedCount: summary.insertedCount,
-    captchaDetected: summary.captchaDetected,
-    errorCount: summary.errors.length,
-  });
+  await writeLastScrapeHealth(
+    {
+      completedAt: summary.completedAt,
+      status: summary.status,
+      cardsScanned: summary.cardsScanned,
+      rawListingsFound: summary.rawListingsFound,
+      filteredOutCount: summary.filteredOutCount,
+      alreadyExistingCount: summary.alreadyExistingCount,
+      insertedCount: summary.insertedCount,
+      captchaDetected: summary.captchaDetected,
+      errorCount: summary.errors.length,
+      errors: summary.errors,
+    },
+    supabase
+  );
 
   return summary;
 }
