@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { CardWithCollection, PriceHistoryItem } from '@/types/database';
+import { getLocalCardImageUrl, handleCardImageError } from '@/lib/card-images';
 import {
   ResponsiveContainer,
   AreaChart,
@@ -38,18 +39,6 @@ interface CardDetailsModalProps {
   onEditCollection?: (card: CardWithCollection) => void;
   onAddManualSaleForCard?: (card: CardWithCollection) => void;
   onHistoryChanged?: (cardId: string) => Promise<void>;
-}
-
-function getFallbackImageUrl(cardId: string): string {
-  if (cardId === 'cel30c-94') return 'https://images.pokemontcg.io/hgss4/94_hires.png';
-  if (cardId === 'cel30c-99') return 'https://images.pokemontcg.io/hgss4/99_hires.png';
-  if (cardId === 'cel30c-100') return 'https://images.pokemontcg.io/hgss4/100_hires.png';
-  const [setPart, numPart] = cardId.split('-');
-  const formattedNum =
-    numPart.toUpperCase().startsWith('HGSS') || numPart.toUpperCase().startsWith('SWSH')
-      ? numPart.toUpperCase()
-      : numPart;
-  return `https://images.pokemontcg.io/${setPart}/${formattedNum}_hires.png`;
 }
 
 interface ChartPoint {
@@ -218,15 +207,10 @@ export default function CardDetailsModal({
         <div className="flex items-start justify-between gap-4 p-5 sm:p-7 border-b border-border/50 bg-surface/40">
           <div className="flex items-center gap-5">
             <img
-              src={card.image_url}
+              src={getLocalCardImageUrl(card.id, card.card_number) ?? card.image_url}
               alt={card.name}
               loading="lazy"
-              onError={(e) => {
-                const fallback = getFallbackImageUrl(card.id);
-                if (e.currentTarget.src !== fallback) {
-                  e.currentTarget.src = fallback;
-                }
-              }}
+              onError={(e) => handleCardImageError(e.currentTarget, card)}
               className="card-scan-float w-16 h-24 sm:w-20 sm:h-28 object-contain rounded-xl shrink-0"
             />
             <div className="space-y-1.5">

@@ -3,6 +3,7 @@
 import { useMemo } from 'react';
 import { CardWithCollection, PriceHistoryItem } from '@/types/database';
 import { useCardTilt } from '@/hooks/useCardTilt';
+import { getLocalCardImageUrl, handleCardImageError } from '@/lib/card-images';
 import {
   CheckCircle2,
   CircleDashed,
@@ -21,32 +22,6 @@ interface CardItemProps {
   isAdmin?: boolean;
   onEdit?: (card: CardWithCollection) => void;
   onViewDetails?: (card: CardWithCollection) => void;
-}
-
-// Scans français locaux prioritaires (0 requête CDN, disponibles hors-ligne)
-const LOCAL_CARD_IMAGES: Record<string, string> = {
-  'hsp-hgss07': '/cards/hgssp-hgss07.png',
-  'hsp-hgss08': '/cards/hgssp-hgss08.png',
-  'hsp-hgss09': '/cards/hgssp-hgss09.png',
-};
-
-const LOCAL_CARD_IMAGES_BY_NUMBER: Record<string, string> = {
-  hgss07: '/cards/hgssp-hgss07.png',
-  hgss08: '/cards/hgssp-hgss08.png',
-  hgss09: '/cards/hgssp-hgss09.png',
-};
-
-// URL haute résolution de secours si un scan FR/EN n'est pas encore sur TCGdex
-function getFallbackImageUrl(cardId: string): string {
-  if (cardId === 'cel30c-94') return 'https://images.pokemontcg.io/hgss4/94_hires.png';
-  if (cardId === 'cel30c-99') return 'https://images.pokemontcg.io/hgss4/99_hires.png';
-  if (cardId === 'cel30c-100') return 'https://images.pokemontcg.io/hgss4/100_hires.png';
-  const [setPart, numPart] = cardId.split('-');
-  const formattedNum =
-    numPart.toUpperCase().startsWith('HGSS') || numPart.toUpperCase().startsWith('SWSH')
-      ? numPart.toUpperCase()
-      : numPart;
-  return `https://images.pokemontcg.io/${setPart}/${formattedNum}_hires.png`;
 }
 
 /**
@@ -97,9 +72,7 @@ export default function CardItem({
   const { targetRef: tiltRef, handlers: tiltHandlers } = useCardTilt<HTMLDivElement>();
   const purchasePrice = card.collection?.purchase_price ?? null;
   const salesCount = card.price_history?.length ?? 1;
-  const localImageUrl =
-    LOCAL_CARD_IMAGES[card.id.toLowerCase()] ??
-    (card.card_number ? LOCAL_CARD_IMAGES_BY_NUMBER[card.card_number.toLowerCase()] : undefined);
+  const localImageUrl = getLocalCardImageUrl(card.id, card.card_number);
   const primaryImageUrl = localImageUrl ?? card.image_url;
 
   const priceDiff =
@@ -125,46 +98,7 @@ export default function CardItem({
                 src={primaryImageUrl}
                 alt={`${card.name} ${card.card_number}`}
                 loading="lazy"
-                onError={(e) => {
-                  const img = e.currentTarget;
-                  const step = img.dataset.fallbackStep ?? '0';
-                  const enUrl = card.image_url.includes('/fr/')
-                    ? card.image_url.replace('/fr/', '/en/')
-                    : null;
-                  const pokeTcgUrl = getFallbackImageUrl(card.id);
-
-                  if (step === '0') {
-                    if (localImageUrl && img.getAttribute('src') === localImageUrl) {
-                      img.dataset.fallbackStep = '1';
-                      img.src = card.image_url;
-                      return;
-                    }
-                    if (enUrl && img.src !== enUrl) {
-                      img.dataset.fallbackStep = '2';
-                      img.src = enUrl;
-                      return;
-                    }
-                    img.dataset.fallbackStep = '3';
-                    if (img.src !== pokeTcgUrl) {
-                      img.src = pokeTcgUrl;
-                    }
-                  } else if (step === '1') {
-                    if (enUrl && img.src !== enUrl) {
-                      img.dataset.fallbackStep = '2';
-                      img.src = enUrl;
-                      return;
-                    }
-                    img.dataset.fallbackStep = '3';
-                    if (img.src !== pokeTcgUrl) {
-                      img.src = pokeTcgUrl;
-                    }
-                  } else if (step === '2') {
-                    img.dataset.fallbackStep = '3';
-                    if (img.src !== pokeTcgUrl) {
-                      img.src = pokeTcgUrl;
-                    }
-                  }
-                }}
+                onError={(e) => handleCardImageError(e.currentTarget, card)}
                 className={`block w-full aspect-[2.5/3.5] object-cover rounded-[4.5%/3.2%] transition-[opacity,filter] duration-300 ${
                   isAdmin && !isOwned
                     ? 'opacity-80 saturate-[0.80] group-hover:opacity-100 group-hover:saturate-100'

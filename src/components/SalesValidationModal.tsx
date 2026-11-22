@@ -23,7 +23,6 @@ import {
   Search,
   Euro,
   AlertCircle,
-  FlaskConical,
   Inbox,
   PlusCircle,
   RefreshCw,
@@ -429,74 +428,6 @@ function SalesValidationContent({
     );
   };
 
-  // Génération de ventes de démonstration dans pending_scraped_sales pour tester le sas avant l'Étape 8
-  const handleSeedDemoPendingSales = async () => {
-    setSubmitting(true);
-    setError(null);
-    setSuccessMsg(null);
-
-    const nowDate = new Date().toISOString().split('T')[0];
-    const demoRows = [
-      {
-        ebay_item_id: `demo-single-${Date.now()}-1`,
-        title: 'Carte Pokémon Ectoplasma Prime 94/102 Triomphe FR Très Bon État',
-        total_price: 68.5,
-        sale_date: nowDate,
-        condition_label: 'Très bon état',
-        item_url: 'https://www.ebay.fr/itm/demo-ectoplasma-prime',
-        image_url:
-          cardsMap.get('hgss4-94')?.image_url ||
-          'https://images.pokemontcg.io/hgss4/94_hires.png',
-        is_lot_suspected: false,
-        matched_card_ids: ['hgss4-94'],
-        status: 'PENDING',
-      },
-      {
-        ebay_item_id: `demo-lot-duo-${Date.now()}-2`,
-        title: 'Duo complet Lugia LÉGENDE Haut + Bas 113/123 & 114/123 HGSS FR Excellent',
-        total_price: 165.0,
-        sale_date: nowDate,
-        condition_label: 'Excellent',
-        item_url: 'https://www.ebay.fr/itm/demo-lugia-legende-duo',
-        image_url:
-          cardsMap.get('hgss1-113')?.image_url ||
-          'https://images.pokemontcg.io/hgss1/113_hires.png',
-        is_lot_suspected: true,
-        matched_card_ids: ['hgss1-113', 'hgss1-114'],
-        status: 'PENDING',
-      },
-      {
-        ebay_item_id: `demo-lot-prime-${Date.now()}-3`,
-        title: 'Lot 3 Cartes Prime FR : Aligatueur 108, Pharamp 105 & Typhlosion 110 HGSS',
-        total_price: 54.0,
-        sale_date: nowDate,
-        condition_label: 'Bon état',
-        item_url: 'https://www.ebay.fr/itm/demo-lot-3-prime',
-        image_url:
-          cardsMap.get('hgss1-108')?.image_url ||
-          'https://images.pokemontcg.io/hgss1/108_hires.png',
-        is_lot_suspected: true,
-        matched_card_ids: ['hgss1-108', 'hgss1-105', 'hgss1-110'],
-        status: 'PENDING',
-      },
-    ];
-
-    const { error: insertErr } = await supabase
-      .from('pending_scraped_sales')
-      .insert(demoRows);
-
-    setSubmitting(false);
-
-    if (insertErr) {
-      setError(`Erreur création ventes de test : ${insertErr.message}`);
-      return;
-    }
-
-    setSuccessMsg('3 ventes de test (1 unitaire + 2 lots) ajoutées dans le sas !');
-    await fetchPendingSales(true);
-    await onSalesUpdated();
-  };
-
   // Déclenchement en direct du scraper Playwright eBay FR via /api/scrape
   const handleRunLiveScrape = async () => {
     setScraping(true);
@@ -841,21 +772,12 @@ function SalesValidationContent({
                   Aucune vente en attente dans le sas (`pending_scraped_sales`)
                 </h3>
                 <p className="text-xs text-muted">
-                  Le scraper automatisé eBay FR sera connecté à l&apos;Étape 8. En attendant, tu peux
-                  générer des ventes de démonstration (unitaires et lots) pour tester le moteur de
-                  pondération, ou utiliser l&apos;onglet Ajout Manuel.
+                  Le scraper automatisé analyse eBay FR chaque nuit à 03h00 UTC (ou à la demande
+                  via le bouton ci-dessus). Tu peux également enregistrer une transaction via
+                  l&apos;onglet Ajout Manuel.
                 </p>
               </div>
               <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={handleSeedDemoPendingSales}
-                  disabled={submitting}
-                  className="px-4 py-2 rounded-xl text-xs font-bold bg-accent/15 hover:bg-accent active:scale-[0.97] text-accent hover:text-accent-foreground border border-accent/30 transition-all inline-flex items-center gap-1.5 disabled:opacity-50"
-                >
-                  <FlaskConical className="w-4 h-4" />
-                  Simuler 3 ventes eBay dans le sas (Test)
-                </button>
                 <button
                   type="button"
                   onClick={handleSwitchToManual}
@@ -875,15 +797,6 @@ function SalesValidationContent({
                     <h3 className="text-xs font-bold uppercase tracking-wider text-muted">
                       Annonces à vérifier ({pendingSales.length})
                     </h3>
-                    <button
-                      type="button"
-                      onClick={handleSeedDemoPendingSales}
-                      disabled={submitting}
-                      className="text-[11px] text-accent hover:underline active:scale-[0.97] transition-transform flex items-center gap-1"
-                    >
-                      <FlaskConical className="w-3 h-3" />
-                      + Simuler test
-                    </button>
                   </div>
 
                   <div className="space-y-2.5 max-h-[60vh] lg:max-h-none lg:flex-1 overflow-y-auto overscroll-contain min-h-0 pr-1">

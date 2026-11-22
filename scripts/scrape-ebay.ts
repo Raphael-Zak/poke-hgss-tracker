@@ -78,6 +78,10 @@ async function main() {
       console.warn(`   - ${err}`);
     }
   }
+
+  if (summary.captchaDetected || summary.status === 'ERREUR') {
+    process.exitCode = 1;
+  }
 }
 
 main().catch((err) => {
