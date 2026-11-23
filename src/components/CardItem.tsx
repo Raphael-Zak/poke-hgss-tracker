@@ -98,6 +98,7 @@ export default function CardItem({
                 src={primaryImageUrl}
                 alt={`${card.name} ${card.card_number}`}
                 loading="lazy"
+                draggable={false}
                 onError={(e) => handleCardImageError(e.currentTarget, card)}
                 className={`block w-full aspect-[2.5/3.5] object-cover rounded-[4.5%/3.2%] transition-[opacity,filter] duration-300 ${
                   isAdmin && !isOwned

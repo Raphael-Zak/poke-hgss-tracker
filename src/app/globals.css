@@ -283,10 +283,6 @@ html::after {
   transition: box-shadow 320ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.group:hover .card-scan-float {
-  box-shadow: 0 12px 22px -6px rgba(0, 0, 0, 0.16);
-}
-
 .dark .card-scan-float {
   box-shadow:
     0 8px 18px -6px rgba(0, 0, 0, 0.55),
@@ -294,21 +290,39 @@ html::after {
     0 0 0 1px rgba(134, 239, 172, 0);
 }
 
-.dark .group:hover .card-scan-float {
+@media (hover: hover) {
+  .group:hover .card-scan-float {
+    box-shadow: 0 12px 22px -6px rgba(0, 0, 0, 0.16);
+  }
+
+  .dark .group:hover .card-scan-float {
+    box-shadow:
+      0 18px 34px -6px rgba(0, 0, 0, 0.9),
+      0 0 26px -2px rgba(74, 222, 128, 0.3),
+      0 0 0 1px rgba(134, 239, 172, 0.18);
+  }
+}
+
+.card-tilt[data-touch-active="true"] .card-scan-float {
+  box-shadow: 0 12px 22px -6px rgba(0, 0, 0, 0.16);
+}
+
+.dark .card-tilt[data-touch-active="true"] .card-scan-float {
   box-shadow:
     0 18px 34px -6px rgba(0, 0, 0, 0.9),
     0 0 26px -2px rgba(74, 222, 128, 0.3),
     0 0 0 1px rgba(134, 239, 172, 0.18);
 }
 
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+@media (prefers-reduced-motion: no-preference) {
   .card-tilt {
     transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg))
       scale(calc(1 + var(--hover, 0) * 0.04));
     transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
 
-  .card-tilt[data-active="true"] {
+  .card-tilt[data-active="true"],
+  .card-tilt[data-touch-active="true"] {
     transition: transform 0.08s linear;
     will-change: transform;
   }
@@ -325,7 +339,7 @@ html::after {
     transition: opacity 0.3s ease;
   }
 
-  /* Balayage argenté : bande lumineuse diagonale qui glisse avec le curseur */
+  /* Balayage argenté : bande lumineuse diagonale qui glisse avec le curseur ou le doigt */
   .card-holo::before {
     background: linear-gradient(
       110deg,
@@ -340,7 +354,7 @@ html::after {
     opacity: calc(var(--hover, 0) * 0.9);
   }
 
-  /* Reflet spéculaire doux centré sur le curseur (effet verre) */
+  /* Reflet spéculaire doux centré sur le curseur ou le doigt (effet verre) */
   .card-holo::after {
     background: radial-gradient(
       circle at var(--mx, 50%) var(--my, 50%),
@@ -350,6 +364,16 @@ html::after {
     );
     mix-blend-mode: soft-light;
     opacity: calc(var(--hover, 0) * 1);
+  }
+
+  .card-tilt[data-touch-active="true"] .card-holo::before,
+  .card-holo[data-touch-active="true"]::before {
+    opacity: 0.9;
+  }
+
+  .card-tilt[data-touch-active="true"] .card-holo::after,
+  .card-holo[data-touch-active="true"]::after {
+    opacity: 1;
   }
 }
 

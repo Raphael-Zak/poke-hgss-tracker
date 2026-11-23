@@ -819,29 +819,13 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
 
           {/* Zone Galerie Vitrine (observée par ResizeObserver debouncé à 120ms pour garantir >= 180px par carte) */}
           <div ref={galleryRef} className="flex-1 min-w-0 space-y-4">
-            {/* Barre d'outils en haut de la galerie : Filtres (mobile) à gauche + Sélecteur de densité Desktop à droite */}
-            <div className="flex items-center justify-between gap-3">
-              {/* Mobile / Tablette : ouverture du drawer */}
-              <button
-                type="button"
-                onClick={() => setIsMobileDrawerOpen(true)}
-                className="lg:hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-surface/80 backdrop-blur-md text-foreground border border-border/70 hover:border-accent active:scale-95 transition-all"
-              >
-                <SlidersHorizontal className="w-3.5 h-3.5 text-accent" />
-                Filtres
-                {activeFiltersCount > 0 && (
-                  <span className="px-1.5 py-0.2 rounded-full text-[10px] font-black bg-accent text-accent-foreground">
-                    {activeFiltersCount}
-                  </span>
-                )}
-              </button>
-
-              {/* Sélecteur compact de densité Desktop (5 | 6 | 7 | 8) : masqué si la largeur actuelle ne permet pas au moins 5 colonnes */}
-              {maxAllowedCols >= 5 && (
+            {/* Barre d'outils en haut de la galerie : Sélecteur compact de densité Desktop (5 | 6 | 7 | 8) */}
+            {maxAllowedCols >= 5 && (
+              <div className="hidden lg:flex items-center justify-end gap-3">
                 <div
                   role="group"
                   aria-label="Nombre de cartes par ligne"
-                  className="hidden lg:inline-flex items-center gap-1 p-1 rounded-2xl bg-surface/50 backdrop-blur-md border border-border/60 ml-auto"
+                  className="inline-flex items-center gap-1 p-1 rounded-2xl bg-surface/50 backdrop-blur-md border border-border/60 ml-auto"
                 >
                   <span className="px-2 text-[11px] font-semibold text-muted flex items-center gap-1.5 select-none">
                     <LayoutGrid className="w-3.5 h-3.5 text-accent" />
@@ -875,8 +859,8 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
                     );
                   })}
                 </div>
-              )}
-            </div>
+              </div>
+            )}
 
             {/* Grille fluide haute densité plafonnée dynamiquement pour qu'une carte ne descende jamais sous ~180px */}
             {filteredCards.length === 0 ? (
@@ -910,7 +894,7 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
           </div>
         </div>
 
-        {/* Bouton discret « Retour en haut » centré en bas de l'écran */}
+        {/* Bouton discret « Retour en haut » : coin inférieur droit sur mobile, centré en bas sur desktop */}
         <button
           type="button"
           onClick={handleScrollToTop}
@@ -918,7 +902,7 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
           title="Remonter en haut de la page"
           tabIndex={showScrollTop ? 0 : -1}
           aria-hidden={!showScrollTop}
-          className={`fixed bottom-6 left-1/2 -translate-x-1/2 z-30 glass-panel p-3 rounded-full border border-border text-foreground hover:text-accent hover:border-accent/60 active:scale-95 transition-all duration-300 ${
+          className={`fixed bottom-5 right-4 md:bottom-6 md:right-auto md:left-1/2 md:-translate-x-1/2 z-30 glass-panel p-3 rounded-full border border-border text-foreground hover:text-accent hover:border-accent/60 active:scale-95 transition-all duration-300 ${
             showScrollTop
               ? 'opacity-100 translate-y-0'
               : 'opacity-0 translate-y-3 pointer-events-none'
@@ -927,17 +911,17 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
           <ArrowUp className="w-4 h-4" />
         </button>
 
-        {/* Bouton flottant Mobile / Tablette pour ouvrir le tiroir de filtres */}
+        {/* Languette verticale unique Mobile / Tablette fixée au bord gauche (icône seule + pastille numérique) */}
         <button
           type="button"
           onClick={() => setIsMobileDrawerOpen(true)}
           aria-label="Ouvrir le tiroir des filtres"
-          className="lg:hidden fixed bottom-5 right-5 z-40 glass-panel px-4 py-3 rounded-full border border-accent/40 text-foreground font-bold text-xs flex items-center gap-2 shadow-2xl active:scale-95 transition-transform"
+          title="Filtres et tri"
+          className="lg:hidden fixed left-0 top-1/2 -translate-y-1/2 z-30 glass-panel flex flex-col items-center gap-1.5 pl-2 pr-2.5 py-3 rounded-r-2xl border border-l-0 border-border/70 text-foreground hover:border-accent hover:text-accent shadow-lg active:scale-95 transition-all"
         >
-          <SlidersHorizontal className="w-4 h-4 text-accent" />
-          <span>Filtres</span>
+          <SlidersHorizontal className="w-4 h-4 text-accent shrink-0" />
           {activeFiltersCount > 0 && (
-            <span className="px-1.5 py-0.5 rounded-full text-[10px] font-black bg-accent text-accent-foreground">
+            <span className="min-w-4 h-4 px-1 rounded-full text-[9px] font-black bg-accent text-accent-foreground flex items-center justify-center leading-none">
               {activeFiltersCount}
             </span>
           )}

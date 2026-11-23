@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { CardWithCollection, PriceHistoryItem } from '@/types/database';
 import { getLocalCardImageUrl, handleCardImageError } from '@/lib/card-images';
+import { useCardTilt } from '@/hooks/useCardTilt';
 import {
   ResponsiveContainer,
   AreaChart,
@@ -65,6 +66,9 @@ export default function CardDetailsModal({
 }: CardDetailsModalProps) {
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const { targetRef: tiltRef, handlers: tiltHandlers } = useCardTilt<HTMLDivElement>({
+    touchMode: 'full',
+  });
 
   useEffect(() => {
     if (!card) return;
@@ -205,14 +209,27 @@ export default function CardDetailsModal({
       >
         {/* En-tête de la modale */}
         <div className="flex items-start justify-between gap-4 p-5 sm:p-7 border-b border-border/50 bg-surface/40">
-          <div className="flex items-center gap-5">
-            <img
-              src={getLocalCardImageUrl(card.id, card.card_number) ?? card.image_url}
-              alt={card.name}
-              loading="lazy"
-              onError={(e) => handleCardImageError(e.currentTarget, card)}
-              className="card-scan-float w-16 h-24 sm:w-20 sm:h-28 object-contain rounded-xl shrink-0"
-            />
+          <div className="flex items-center gap-4 sm:gap-5">
+            <div
+              {...tiltHandlers}
+              className="relative shrink-0 touch-none select-none cursor-grab active:cursor-grabbing"
+              title="Inclinez la carte au survol ou au doigt"
+            >
+              <div ref={tiltRef} className="card-tilt w-20 sm:w-24">
+                <div className="card-scan-float rounded-[4.5%/3.2%] w-full">
+                  <div className="card-holo w-full">
+                    <img
+                      src={getLocalCardImageUrl(card.id, card.card_number) ?? card.image_url}
+                      alt={card.name}
+                      loading="lazy"
+                      draggable={false}
+                      onError={(e) => handleCardImageError(e.currentTarget, card)}
+                      className="block w-full aspect-[2.5/3.5] object-cover rounded-[4.5%/3.2%]"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
             <div className="space-y-1.5">
               <div className="flex flex-wrap items-center gap-1.5">
                 {card.category === 'PRIME' ? (
