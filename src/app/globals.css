@@ -366,22 +366,31 @@ html::after {
   }
 }
 
-/* Tilt 3D + reflet holo au tactile isolés uniquement sur les cartes opt-in (ex. modale détail)
-   afin d'éviter tout calque 3D inutile sur la grille pendant le scroll mobile */
+.card-no-callout {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Tilt 3D + reflet holo au tactile : activés uniquement quand data-touch-active="true"
+   (ou sur la carte opt-in de la modale) afin de n'allouer aucun calque 3D pendant le scroll mobile */
 @media (prefers-reduced-motion: no-preference) {
-  .card-tilt[data-touch-tilt="true"] {
+  .card-tilt[data-touch-tilt="true"],
+  .card-tilt[data-touch-active="true"] {
     transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg))
       scale(calc(1 + var(--hover, 0) * 0.04));
     transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
 
-  .card-tilt[data-touch-tilt="true"][data-touch-active="true"] {
+  .card-tilt[data-touch-active="true"] {
     transition: transform 0.08s linear;
     will-change: transform;
   }
 
   .card-tilt[data-touch-tilt="true"] .card-holo::before,
-  .card-tilt[data-touch-tilt="true"] .card-holo::after {
+  .card-tilt[data-touch-tilt="true"] .card-holo::after,
+  .card-tilt[data-touch-active="true"] .card-holo::before,
+  .card-tilt[data-touch-active="true"] .card-holo::after {
     content: "";
     position: absolute;
     inset: 0;
@@ -392,7 +401,8 @@ html::after {
     transition: opacity 0.3s ease;
   }
 
-  .card-tilt[data-touch-tilt="true"] .card-holo::before {
+  .card-tilt[data-touch-tilt="true"] .card-holo::before,
+  .card-tilt[data-touch-active="true"] .card-holo::before {
     background: linear-gradient(
       110deg,
       transparent 35%,
@@ -406,7 +416,8 @@ html::after {
     opacity: calc(var(--hover, 0) * 0.9);
   }
 
-  .card-tilt[data-touch-tilt="true"] .card-holo::after {
+  .card-tilt[data-touch-tilt="true"] .card-holo::after,
+  .card-tilt[data-touch-active="true"] .card-holo::after {
     background: radial-gradient(
       circle at var(--mx, 50%) var(--my, 50%),
       rgba(255, 255, 255, 0.45),

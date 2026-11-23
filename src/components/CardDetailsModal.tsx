@@ -67,7 +67,7 @@ export default function CardDetailsModal({
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const { targetRef: tiltRef, handlers: tiltHandlers } = useCardTilt<HTMLDivElement>({
-    touchMode: 'full',
+    touchMode: 'immediate',
   });
 
   useEffect(() => {
@@ -78,6 +78,21 @@ export default function CardDetailsModal({
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [card, onClose]);
+
+  useEffect(() => {
+    if (!card) return;
+    const prevBodyOverflow = document.body.style.overflow;
+    const prevBodyOverscroll = document.body.style.overscrollBehavior;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    document.body.style.overflow = 'hidden';
+    document.body.style.overscrollBehavior = 'none';
+    document.documentElement.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevBodyOverflow;
+      document.body.style.overscrollBehavior = prevBodyOverscroll;
+      document.documentElement.style.overflow = prevHtmlOverflow;
+    };
+  }, [card]);
 
   const sortedHistory = useMemo(() => {
     if (!card?.price_history) return [];
@@ -200,7 +215,7 @@ export default function CardDetailsModal({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="modal-backdrop-enter fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-background/70 backdrop-blur-md overflow-y-auto"
+      className="modal-backdrop-enter fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-background/70 backdrop-blur-md overflow-y-auto overscroll-contain"
     >
       <div
         role="dialog"
@@ -212,7 +227,7 @@ export default function CardDetailsModal({
           <div className="flex items-center gap-3.5 sm:gap-5 min-w-0">
             <div
               {...tiltHandlers}
-              className="relative shrink-0 touch-none select-none cursor-grab active:cursor-grabbing"
+              className="card-no-callout relative shrink-0 touch-none select-none cursor-grab active:cursor-grabbing"
               title="Inclinez la carte au survol ou au doigt"
             >
               <div ref={tiltRef} data-touch-tilt="true" className="card-tilt w-16 sm:w-24">
@@ -335,7 +350,7 @@ export default function CardDetailsModal({
         </div>
 
         {/* Corps scrollable */}
-        <div className="p-3.5 sm:p-7 overflow-y-auto overflow-x-hidden space-y-5 sm:space-y-6">
+        <div className="p-3.5 sm:p-7 overflow-y-auto overflow-x-hidden overscroll-contain space-y-5 sm:space-y-6">
           {error && (
             <div className="p-3.5 rounded-2xl bg-negative/15 border border-negative/35 text-xs text-negative">
               {error}

@@ -69,7 +69,11 @@ export default function CardItem({
   onViewDetails,
 }: CardItemProps) {
   const isOwned = card.collection?.is_owned ?? false;
-  const { targetRef: tiltRef, handlers: tiltHandlers } = useCardTilt<HTMLDivElement>();
+  const {
+    containerRef: tiltContainerRef,
+    targetRef: tiltRef,
+    handlers: tiltHandlers,
+  } = useCardTilt<HTMLDivElement>({ touchMode: 'hold' });
   const purchasePrice = card.collection?.purchase_price ?? null;
   const salesCount = card.price_history?.length ?? 1;
   const localImageUrl = getLocalCardImageUrl(card.id, card.card_number);
@@ -86,9 +90,10 @@ export default function CardItem({
     <article className="group relative flex flex-col min-w-0">
       {/* Scan flottant librement au-dessus du fond "poussière d'étoiles" */}
       <div
+        ref={tiltContainerRef}
         onClick={() => onViewDetails?.(card)}
         {...tiltHandlers}
-        className="relative flex items-center justify-center p-1.5 cursor-pointer select-none"
+        className="card-no-callout relative flex items-center justify-center p-1.5 cursor-pointer select-none"
         title={`${card.name} (${card.card_number}) — Voir la courbe de cote et les ${salesCount} vente(s)`}
       >
         <div ref={tiltRef} className="card-tilt w-full">

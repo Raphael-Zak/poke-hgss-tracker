@@ -5,20 +5,24 @@ import {
   useEffect,
   useMemo,
   useRef,
+  type MouseEvent,
   type PointerEvent,
 } from 'react';
 
 const MAX_TILT_DEG = 16;
+const HOLD_DELAY_MS = 200;
+const MOVE_CANCEL_THRESHOLD_SQ = 8 * 8;
 
 export interface UseCardTiltOptions {
   /**
-   * - 'none' (défaut, grille catalogue) : souris uniquement (aucun listener tactile
-   *   pour garantir un scroll natif 100 % fluide sur mobile).
-   * - 'full' (modale de détail) : contrôle tactile complet via Pointer Events
+   * - 'none' : souris uniquement (aucun listener tactile).
+   * - 'hold' (grille catalogue) : appui maintenu ~200 ms avant d'activer le tilt tactile ;
+   *   un mouvement > 8 px avant les 200 ms annule le timer pour laisser le scroll natif 100 % fluide.
+   * - 'immediate' (modale de détail) : contrôle tactile immédiat via Pointer Events
    *   avec capture de pointeur et mise en cache de `getBoundingClientRect()` au `onPointerDown`
    *   (à associer à `touch-action: none` sur le conteneur).
    */
-  touchMode?: 'none' | 'full';
+  touchMode?: 'none' | 'hold' | 'immediate';
 }
 
 /**
@@ -26,18 +30,28 @@ export interface UseCardTiltOptions {
  * (--rx, --ry, --mx, --my, --hover) sur l'élément cible via requestAnimationFrame,
  * sans aucun re-render React. Le rendu est défini dans globals.css (.card-tilt / .card-holo).
  *
- * - `targetRef` : élément qui tourne (reçoit les variables et `data-active` / `data-touch-active`).
- * - `handlers`  : à poser sur un conteneur parent qui, lui, ne bouge pas (zone de capture stable).
+ * - `containerRef` : conteneur parent fixe (requis pour `touchMode: 'hold'` afin d'attacher un listener `touchmove` non-passif).
+ * - `targetRef`    : élément qui tourne (reçoit les variables et `data-active` / `data-touch-active`).
+ * - `handlers`     : à poser sur le conteneur parent fixe.
  */
-export function useCardTilt<T extends HTMLElement = HTMLDivElement>(
-  options: UseCardTiltOptions = {}
-) {
+export function useCardTilt<
+  TTarget extends HTMLElement = HTMLDivElement,
+  TContainer extends HTMLElement = HTMLDivElement,
+>(options: UseCardTiltOptions = {}) {
   const { touchMode = 'none' } = options;
-  const targetRef = useRef<T>(null);
+  const containerRef = useRef<TContainer>(null);
+  const targetRef = useRef<TTarget>(null);
   const frame = useRef<number | null>(null);
   const activePointerId = useRef<number | null>(null);
   const cachedRectRef = useRef<DOMRect | null>(null);
   const pendingCoordsRef = useRef<{ x: number; y: number; isTouch: boolean } | null>(null);
+
+  // Refs dédiées au mode 'hold'
+  const holdTimerRef = useRef<number | null>(null);
+  const touchStartPosRef = useRef<{ x: number; y: number } | null>(null);
+  const isHoldActiveRef = useRef(false);
+  const suppressNextClickRef = useRef(false);
+  const suppressResetTimerRef = useRef<number | null>(null);
 
   const cancelFrame = useCallback(() => {
     if (frame.current !== null) {
@@ -47,7 +61,27 @@ export function useCardTilt<T extends HTMLElement = HTMLDivElement>(
     pendingCoordsRef.current = null;
   }, []);
 
-  useEffect(() => cancelFrame, [cancelFrame]);
+  const clearHoldTimer = useCallback(() => {
+    if (holdTimerRef.current !== null) {
+      window.clearTimeout(holdTimerRef.current);
+      holdTimerRef.current = null;
+    }
+  }, []);
+
+  const clearSuppressTimer = useCallback(() => {
+    if (suppressResetTimerRef.current !== null) {
+      window.clearTimeout(suppressResetTimerRef.current);
+      suppressResetTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      cancelFrame();
+      clearHoldTimer();
+      clearSuppressTimer();
+    };
+  }, [cancelFrame, clearHoldTimer, clearSuppressTimer]);
 
   const flushTilt = useCallback(() => {
     frame.current = null;
@@ -95,7 +129,87 @@ export function useCardTilt<T extends HTMLElement = HTMLDivElement>(
     delete el.dataset.touchActive;
   }, [cancelFrame]);
 
-  // Mode 'full' : Pointer Events complets (souris + tactile avec cache rect et capture)
+  // Mode 'hold' : listeners natifs sur containerRef (`touchmove` en { passive: false })
+  useEffect(() => {
+    if (touchMode !== 'hold') return;
+    const container = containerRef.current;
+    if (!container) return;
+
+    const handleTouchStart = (e: TouchEvent) => {
+      if (e.touches.length !== 1) {
+        clearHoldTimer();
+        touchStartPosRef.current = null;
+        return;
+      }
+      const touch = e.touches[0];
+      touchStartPosRef.current = { x: touch.clientX, y: touch.clientY };
+      clearHoldTimer();
+
+      holdTimerRef.current = window.setTimeout(() => {
+        holdTimerRef.current = null;
+        const startPos = touchStartPosRef.current;
+        if (!startPos) return;
+
+        isHoldActiveRef.current = true;
+        suppressNextClickRef.current = true;
+        const rect = container.getBoundingClientRect();
+        cachedRectRef.current = rect;
+        scheduleTilt(rect, startPos.x, startPos.y, true);
+      }, HOLD_DELAY_MS);
+    };
+
+    const handleTouchMove = (e: TouchEvent) => {
+      const touch = e.touches[0];
+      if (!touch) return;
+
+      if (isHoldActiveRef.current) {
+        if (e.cancelable) e.preventDefault();
+        const rect = cachedRectRef.current ?? container.getBoundingClientRect();
+        scheduleTilt(rect, touch.clientX, touch.clientY, true);
+        return;
+      }
+
+      if (holdTimerRef.current !== null && touchStartPosRef.current) {
+        const dx = touch.clientX - touchStartPosRef.current.x;
+        const dy = touch.clientY - touchStartPosRef.current.y;
+        if (dx * dx + dy * dy > MOVE_CANCEL_THRESHOLD_SQ) {
+          clearHoldTimer();
+          touchStartPosRef.current = null;
+        }
+      }
+    };
+
+    const handleTouchEnd = () => {
+      clearHoldTimer();
+      touchStartPosRef.current = null;
+      cachedRectRef.current = null;
+
+      if (isHoldActiveRef.current) {
+        isHoldActiveRef.current = false;
+        resetTilt();
+        clearSuppressTimer();
+        suppressResetTimerRef.current = window.setTimeout(() => {
+          suppressNextClickRef.current = false;
+          suppressResetTimerRef.current = null;
+        }, 400);
+      }
+    };
+
+    container.addEventListener('touchstart', handleTouchStart, { passive: true });
+    container.addEventListener('touchmove', handleTouchMove, { passive: false });
+    container.addEventListener('touchend', handleTouchEnd, { passive: true });
+    container.addEventListener('touchcancel', handleTouchEnd, { passive: true });
+
+    return () => {
+      clearHoldTimer();
+      container.removeEventListener('touchstart', handleTouchStart);
+      container.removeEventListener('touchmove', handleTouchMove);
+      container.removeEventListener('touchend', handleTouchEnd);
+      container.removeEventListener('touchcancel', handleTouchEnd);
+    };
+  }, [touchMode, clearHoldTimer, clearSuppressTimer, scheduleTilt, resetTilt]);
+
+  // Mode 'immediate' : Pointer Events complets (souris + tactile avec cache rect et capture)
   const onPointerDown = useCallback(
     (e: PointerEvent<HTMLElement>) => {
       if (e.pointerType === 'mouse') return;
@@ -118,7 +232,7 @@ export function useCardTilt<T extends HTMLElement = HTMLDivElement>(
         scheduleTilt(e.currentTarget.getBoundingClientRect(), e.clientX, e.clientY, false);
         return;
       }
-      if (touchMode === 'full' && activePointerId.current === e.pointerId) {
+      if (touchMode === 'immediate' && activePointerId.current === e.pointerId) {
         const rect = cachedRectRef.current ?? e.currentTarget.getBoundingClientRect();
         scheduleTilt(rect, e.clientX, e.clientY, true);
       }
@@ -151,21 +265,60 @@ export function useCardTilt<T extends HTMLElement = HTMLDivElement>(
     [resetTilt]
   );
 
+  const onClickCapture = useCallback(
+    (e: MouseEvent<HTMLElement>) => {
+      if (!suppressNextClickRef.current) return;
+      suppressNextClickRef.current = false;
+      clearSuppressTimer();
+      e.preventDefault();
+      e.stopPropagation();
+    },
+    [clearSuppressTimer]
+  );
+
+  const onContextMenu = useCallback((e: MouseEvent<HTMLElement>) => {
+    if (
+      isHoldActiveRef.current ||
+      holdTimerRef.current !== null ||
+      activePointerId.current !== null ||
+      suppressNextClickRef.current
+    ) {
+      e.preventDefault();
+    }
+  }, []);
+
   const handlers = useMemo(() => {
-    if (touchMode === 'full') {
+    if (touchMode === 'immediate') {
       return {
         onPointerDown,
         onPointerMove,
         onPointerUp: onPointerEnd,
         onPointerCancel: onPointerEnd,
         onPointerLeave,
+        onContextMenu,
+      };
+    }
+    if (touchMode === 'hold') {
+      return {
+        onPointerMove,
+        onPointerLeave,
+        onClickCapture,
+        onContextMenu,
       };
     }
     return {
       onPointerMove,
       onPointerLeave,
     };
-  }, [touchMode, onPointerDown, onPointerMove, onPointerEnd, onPointerLeave]);
+  }, [
+    touchMode,
+    onPointerDown,
+    onPointerMove,
+    onPointerEnd,
+    onPointerLeave,
+    onClickCapture,
+    onContextMenu,
+  ]);
 
-  return { targetRef, handlers };
+  return { containerRef, targetRef, handlers };
 }
