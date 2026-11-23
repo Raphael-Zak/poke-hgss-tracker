@@ -256,6 +256,22 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isMobileDrawerOpen]);
 
+  // Verrouillage du scroll de la page en arrière-plan lorsque le tiroir mobile est ouvert
+  useEffect(() => {
+    if (!isMobileDrawerOpen) return;
+    const prevBodyOverflow = document.body.style.overflow;
+    const prevBodyOverscroll = document.body.style.overscrollBehavior;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    document.body.style.overflow = 'hidden';
+    document.body.style.overscrollBehavior = 'none';
+    document.documentElement.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevBodyOverflow;
+      document.body.style.overscrollBehavior = prevBodyOverscroll;
+      document.documentElement.style.overflow = prevHtmlOverflow;
+    };
+  }, [isMobileDrawerOpen]);
+
   // Rechargement des cotes, de l'historique et du compteur du sas depuis Supabase
   const refreshCardsAndHistory = useCallback(async () => {
     const [cardsRes, historyRes, pendingRes] = await Promise.all([
@@ -933,13 +949,13 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
             onClick={(e) => {
               if (e.target === e.currentTarget) setIsMobileDrawerOpen(false);
             }}
-            className="modal-backdrop-enter lg:hidden fixed inset-0 z-50 bg-background/70 backdrop-blur-md flex"
+            className="modal-backdrop-enter lg:hidden fixed inset-0 z-50 bg-background/70 backdrop-blur-md flex overscroll-contain"
           >
             <div
               role="dialog"
               aria-modal="true"
               aria-label="Filtres et tri"
-              className="drawer-panel-enter glass-panel w-[88vw] max-w-sm h-full border-r border-border/70 p-5 flex flex-col justify-between overflow-y-auto"
+              className="drawer-panel-enter glass-panel w-[88vw] max-w-sm h-full border-r border-border/70 p-5 flex flex-col justify-between overflow-y-auto overscroll-contain"
             >
               {renderFiltersPanelContent(true)}
 
