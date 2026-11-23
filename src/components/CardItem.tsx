@@ -87,7 +87,7 @@ export default function CardItem({
   const priceTrend = useMemo(() => computePriceTrend(card.price_history), [card.price_history]);
 
   return (
-    <article className="group relative flex flex-col min-w-0">
+    <article className="card-grid-item group relative isolate flex flex-col min-w-0">
       {/* Scan flottant librement au-dessus du fond "poussière d'étoiles" */}
       <div
         ref={tiltContainerRef}
@@ -117,9 +117,9 @@ export default function CardItem({
       </div>
 
       {/* Footer ultra-épuré blindé contre les débordements : Nom, Cote + Tendance, Badge Catégorie & Actions */}
-      <div className="pt-2 px-1 flex flex-col gap-1 min-w-0">
+      <div className="pt-2 px-0.5 sm:px-1 flex flex-col gap-1 min-w-0">
         {/* Ligne 1 : Nom du Pokémon (truncate) + Cote & Flèche de tendance (shrink-0 whitespace-nowrap) */}
-        <div className="flex items-baseline justify-between gap-2 min-w-0">
+        <div className="flex items-baseline justify-between gap-1.5 sm:gap-2 min-w-0">
           <h3
             onClick={() => onViewDetails?.(card)}
             className="font-bold text-xs sm:text-sm text-foreground group-hover:text-accent transition-colors truncate min-w-0 flex-1 cursor-pointer"
@@ -127,7 +127,7 @@ export default function CardItem({
           >
             {card.name}
           </h3>
-          <div className="flex items-center gap-1 shrink-0 whitespace-nowrap">
+          <div className="flex items-center gap-0.5 sm:gap-1 shrink-0 whitespace-nowrap">
             <span className="font-mono tabular-nums text-xs sm:text-sm font-extrabold text-accent whitespace-nowrap">
               {Number(card.current_market_price).toFixed(2)}&nbsp;€
             </span>
@@ -140,9 +140,9 @@ export default function CardItem({
                 }`}
               >
                 {priceTrend.diff > 0 ? (
-                  <TrendingUp className="w-3.5 h-3.5" />
+                  <TrendingUp className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
                 ) : (
-                  <TrendingDown className="w-3.5 h-3.5" />
+                  <TrendingDown className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
                 )}
               </span>
             )}
@@ -150,8 +150,8 @@ export default function CardItem({
         </div>
 
         {/* Ligne 2 : Badge discret de catégorie + Numéro/Extension + Actions compactes */}
-        <div className="flex items-center justify-between gap-2 min-w-0">
-          <div className="flex items-center gap-1.5 min-w-0 flex-1 overflow-hidden">
+        <div className="flex items-center justify-between gap-1 sm:gap-2 min-w-0">
+          <div className="flex items-center gap-1 sm:gap-1.5 min-w-0 flex-1 overflow-hidden">
             {card.category === 'PRIME' ? (
               <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-prime/15 text-prime border border-prime/25 shrink-0 whitespace-nowrap">
                 <Sparkles className="w-2.5 h-2.5 shrink-0" />
@@ -176,7 +176,7 @@ export default function CardItem({
             )}
 
             <span
-              className="text-[11px] text-muted truncate min-w-0"
+              className="text-[10px] sm:text-[11px] text-muted truncate min-w-0"
               title={`${card.set_name} • ${card.card_number}`}
             >
               <span className="font-mono font-semibold text-foreground/80 whitespace-nowrap">
@@ -187,7 +187,7 @@ export default function CardItem({
           </div>
 
           {/* Actions compactes à droite : Historique/Graphique + Statut Possédé / Édition Admin */}
-          <div className="flex items-center gap-1 shrink-0">
+          <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
             {onViewDetails && (
               <button
                 type="button"

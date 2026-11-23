@@ -770,7 +770,7 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
       </header>
 
       {/* Conteneur principal Vraie Pleine Largeur (1080p & 1440p) */}
-      <div className="w-full max-w-none px-4 sm:px-6 lg:px-8 xl:px-10 pt-5 sm:pt-6 pb-24 sm:pb-28 space-y-6">
+      <div className="w-full max-w-none px-5 sm:px-6 lg:px-8 xl:px-10 pt-5 sm:pt-6 pb-24 sm:pb-28 space-y-6">
         {/* Bandeau organique Tableau de bord financier & Jauges Master Set */}
         <DashboardStats cards={cards} isAdmin={isAdmin} />
 
@@ -894,7 +894,7 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
               </div>
             ) : (
               <div
-                className={`grid ${EFFECTIVE_GRID_COLS_CLASSES[effectiveCols]} gap-x-4 gap-y-6 sm:gap-x-6 sm:gap-y-7 lg:gap-x-7 lg:gap-y-8 xl:gap-x-8 xl:gap-y-9 items-start transition-all duration-300`}
+                className={`grid ${EFFECTIVE_GRID_COLS_CLASSES[effectiveCols]} gap-x-5 gap-y-7 sm:gap-x-6 sm:gap-y-7 lg:gap-x-7 lg:gap-y-8 xl:gap-x-8 xl:gap-y-9 items-start transition-all duration-300`}
               >
                 {filteredCards.map((card) => (
                   <CardItem

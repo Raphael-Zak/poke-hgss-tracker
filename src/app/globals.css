@@ -266,8 +266,36 @@ html::after {
 }
 
 /* ===== Étape 2 : effet "carte physique" (tilt 3D + reflet holographique argenté) ===== */
+.card-grid-item {
+  isolation: isolate;
+}
+
+.card-grid-item:has(.card-tilt[data-touch-active="true"]) {
+  position: relative;
+  z-index: 20;
+}
+
+@media (hover: hover) {
+  .card-grid-item:hover {
+    position: relative;
+    z-index: 20;
+  }
+}
+
 .card-tilt {
   position: relative;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+
+.card-tilt img {
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+
+.card-tilt[data-touch-active="true"] {
+  position: relative;
+  z-index: 20;
 }
 
 .card-holo {
@@ -314,16 +342,23 @@ html::after {
     0 0 0 1px rgba(134, 239, 172, 0.18);
 }
 
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+.card-no-callout {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Couche 3D stable sans bascule dynamique de will-change (évite le clignotement GPU Blink Android) */
+@media (prefers-reduced-motion: no-preference) {
   .card-tilt {
     transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg))
-      scale(calc(1 + var(--hover, 0) * 0.04));
+      scale(calc(1 + var(--hover, 0) * 0.04)) translate3d(0, 0, 0);
     transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
 
-  .card-tilt[data-active="true"] {
+  .card-tilt[data-active="true"],
+  .card-tilt[data-touch-active="true"] {
     transition: transform 0.08s linear;
-    will-change: transform;
   }
 
   .card-holo::before,
@@ -338,7 +373,7 @@ html::after {
     transition: opacity 0.3s ease;
   }
 
-  /* Balayage argenté : bande lumineuse diagonale qui glisse avec le curseur */
+  /* Balayage argenté : bande lumineuse diagonale qui glisse avec le curseur ou le doigt */
   .card-holo::before {
     background: linear-gradient(
       110deg,
@@ -353,71 +388,8 @@ html::after {
     opacity: calc(var(--hover, 0) * 0.9);
   }
 
-  /* Reflet spéculaire doux centré sur le curseur (effet verre) */
+  /* Reflet spéculaire doux centré sur le curseur ou le doigt (effet verre) */
   .card-holo::after {
-    background: radial-gradient(
-      circle at var(--mx, 50%) var(--my, 50%),
-      rgba(255, 255, 255, 0.45),
-      rgba(255, 255, 255, 0.1) 40%,
-      transparent 65%
-    );
-    mix-blend-mode: soft-light;
-    opacity: calc(var(--hover, 0) * 1);
-  }
-}
-
-.card-no-callout {
-  -webkit-touch-callout: none;
-  -webkit-user-select: none;
-  user-select: none;
-}
-
-/* Tilt 3D + reflet holo au tactile : activés uniquement quand data-touch-active="true"
-   (ou sur la carte opt-in de la modale) afin de n'allouer aucun calque 3D pendant le scroll mobile */
-@media (prefers-reduced-motion: no-preference) {
-  .card-tilt[data-touch-tilt="true"],
-  .card-tilt[data-touch-active="true"] {
-    transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg))
-      scale(calc(1 + var(--hover, 0) * 0.04));
-    transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
-  }
-
-  .card-tilt[data-touch-active="true"] {
-    transition: transform 0.08s linear;
-    will-change: transform;
-  }
-
-  .card-tilt[data-touch-tilt="true"] .card-holo::before,
-  .card-tilt[data-touch-tilt="true"] .card-holo::after,
-  .card-tilt[data-touch-active="true"] .card-holo::before,
-  .card-tilt[data-touch-active="true"] .card-holo::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: 2;
-    border-radius: inherit;
-    pointer-events: none;
-    opacity: 0;
-    transition: opacity 0.3s ease;
-  }
-
-  .card-tilt[data-touch-tilt="true"] .card-holo::before,
-  .card-tilt[data-touch-active="true"] .card-holo::before {
-    background: linear-gradient(
-      110deg,
-      transparent 35%,
-      rgba(255, 255, 255, 0.3) 48%,
-      rgba(235, 240, 245, 0.48) 50%,
-      rgba(255, 255, 255, 0.3) 52%,
-      transparent 65%
-    );
-    background-size: 300% 300%;
-    background-position: calc(100% - var(--mx, 50%)) calc(100% - var(--my, 50%));
-    opacity: calc(var(--hover, 0) * 0.9);
-  }
-
-  .card-tilt[data-touch-tilt="true"] .card-holo::after,
-  .card-tilt[data-touch-active="true"] .card-holo::after {
     background: radial-gradient(
       circle at var(--mx, 50%) var(--my, 50%),
       rgba(255, 255, 255, 0.45),
