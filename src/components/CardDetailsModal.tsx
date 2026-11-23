@@ -208,14 +208,14 @@ export default function CardDetailsModal({
         className="modal-panel-enter glass-panel relative w-full max-w-4xl rounded-3xl border border-border/60 my-auto max-h-[92vh] flex flex-col overflow-hidden"
       >
         {/* En-tête de la modale */}
-        <div className="flex items-start justify-between gap-4 p-5 sm:p-7 border-b border-border/50 bg-surface/40">
-          <div className="flex items-center gap-4 sm:gap-5">
+        <div className="flex items-start justify-between gap-3 sm:gap-4 p-3.5 sm:p-7 border-b border-border/50 bg-surface/40">
+          <div className="flex items-center gap-3.5 sm:gap-5 min-w-0">
             <div
               {...tiltHandlers}
               className="relative shrink-0 touch-none select-none cursor-grab active:cursor-grabbing"
               title="Inclinez la carte au survol ou au doigt"
             >
-              <div ref={tiltRef} className="card-tilt w-20 sm:w-24">
+              <div ref={tiltRef} data-touch-tilt="true" className="card-tilt w-16 sm:w-24">
                 <div className="card-scan-float rounded-[4.5%/3.2%] w-full">
                   <div className="card-holo w-full">
                     <img
@@ -230,7 +230,7 @@ export default function CardDetailsModal({
                 </div>
               </div>
             </div>
-            <div className="space-y-1.5">
+            <div className="space-y-1 sm:space-y-1.5 min-w-0">
               <div className="flex flex-wrap items-center gap-1.5">
                 {card.category === 'PRIME' ? (
                   <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-prime/15 text-prime border border-prime/30">
@@ -262,14 +262,16 @@ export default function CardDetailsModal({
                 </span>
               </div>
 
-              <h2 className="text-xl sm:text-2xl font-extrabold text-foreground">{card.name}</h2>
+              <h2 className="text-lg sm:text-2xl font-extrabold text-foreground leading-tight">
+                {card.name}
+              </h2>
 
-              <div className="flex flex-wrap items-center gap-4 pt-1">
+              <div className="flex flex-wrap items-center gap-3 sm:gap-4 pt-0.5 sm:pt-1">
                 <div>
-                  <span className="text-[11px] uppercase tracking-wider text-muted block">
+                  <span className="text-[10px] sm:text-[11px] uppercase tracking-wider text-muted block">
                     Cote actuelle (Moy. 5 ventes)
                   </span>
-                  <span className="text-xl font-black font-mono tabular-nums text-accent">
+                  <span className="text-lg sm:text-xl font-black font-mono tabular-nums text-accent">
                     {currentPrice.toFixed(2)} €
                   </span>
                 </div>
@@ -333,7 +335,7 @@ export default function CardDetailsModal({
         </div>
 
         {/* Corps scrollable */}
-        <div className="p-5 sm:p-7 overflow-y-auto space-y-6">
+        <div className="p-3.5 sm:p-7 overflow-y-auto overflow-x-hidden space-y-5 sm:space-y-6">
           {error && (
             <div className="p-3.5 rounded-2xl bg-negative/15 border border-negative/35 text-xs text-negative">
               {error}
@@ -341,7 +343,7 @@ export default function CardDetailsModal({
           )}
 
           {/* Section 1 : Courbe d'évolution Recharts */}
-          <div className="p-4 sm:p-6 rounded-3xl bg-background/40 border border-border/50 space-y-4">
+          <div className="p-3.5 sm:p-6 rounded-3xl bg-background/40 border border-border/50 space-y-3 sm:space-y-4 overflow-x-hidden">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
@@ -417,26 +419,31 @@ export default function CardDetailsModal({
                       domain={['auto', 'auto']}
                     />
                     <Tooltip
+                      allowEscapeViewBox={{ x: false, y: false }}
                       cursor={{
-                        stroke: '#4ade80',
+                        stroke: 'var(--accent-primary)',
                         strokeWidth: 1.5,
                         strokeDasharray: '4 4',
                       }}
-                      wrapperStyle={{ outline: 'none', zIndex: 40 }}
+                      wrapperStyle={{
+                        outline: 'none',
+                        maxWidth: 'calc(100% - 16px)',
+                        zIndex: 20,
+                      }}
                       content={({ active, payload }) => {
                         if (!active || !payload || !payload.length) return null;
                         const point = payload[0].payload as ChartPoint;
                         return (
                           <div
                             style={{ backgroundColor: 'var(--surface-glass)' }}
-                            className="glass-tooltip dropdown-enter w-72 rounded-2xl bg-background/95 backdrop-blur-2xl border border-border shadow-2xl p-3.5 text-xs space-y-2.5"
+                            className="glass-tooltip dropdown-enter w-[215px] sm:w-auto sm:min-w-[260px] sm:max-w-[300px] rounded-2xl bg-background/95 backdrop-blur-2xl border border-border shadow-2xl p-2.5 sm:p-3 text-[11px] sm:text-xs space-y-2 sm:space-y-2.5 break-words"
                           >
-                            <div className="flex items-center justify-between gap-3 border-b border-border pb-2">
-                              <span className="font-bold text-foreground truncate">
+                            <div className="flex items-center justify-between gap-2 border-b border-border pb-1.5 sm:pb-2">
+                              <span className="font-bold text-foreground min-w-0 break-words">
                                 {point.fullDate}
                               </span>
                               <span
-                                className={`px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0 ${
+                                className={`px-1.5 sm:px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0 whitespace-nowrap ${
                                   point.isToday
                                     ? 'bg-average/20 text-average border-average/35'
                                     : point.saleType === 'LOT_WEIGHTED'
@@ -456,72 +463,72 @@ export default function CardDetailsModal({
                               </span>
                             </div>
 
-                            <p className="text-foreground font-medium line-clamp-2 leading-snug text-left">
+                            <p className="text-foreground font-medium line-clamp-2 leading-snug text-left break-words">
                               {point.title}
                             </p>
 
                             <div className="pt-1 space-y-1.5 border-t border-border/60">
                               {point.isToday ? (
-                                <div className="flex items-center justify-between gap-4">
-                                  <span className="text-muted flex items-center gap-1.5 shrink-0">
+                                <div className="flex items-center justify-between gap-2 sm:gap-4">
+                                  <span className="text-muted flex items-center gap-1.5 min-w-0 break-words">
                                     <span className="w-2 h-2 rounded-full bg-accent inline-block shrink-0" />
                                     Dernière cote connue
                                   </span>
-                                  <span className="font-extrabold font-mono tabular-nums text-accent text-right">
+                                  <span className="font-extrabold font-mono tabular-nums text-accent text-right shrink-0 whitespace-nowrap">
                                     {currentPrice.toLocaleString('fr-FR', {
                                       minimumFractionDigits: 2,
                                       maximumFractionDigits: 2,
-                                    })}{' '}
-                                    €
+                                    })}
+                                    &nbsp;€
                                   </span>
                                 </div>
                               ) : (
-                                <div className="flex items-center justify-between gap-4">
-                                  <span className="text-muted flex items-center gap-1.5 shrink-0">
+                                <div className="flex items-center justify-between gap-2 sm:gap-4">
+                                  <span className="text-muted flex items-center gap-1.5 min-w-0 break-words">
                                     <span className="w-2 h-2 rounded-full bg-accent inline-block shrink-0" />
                                     Prix retenu
                                   </span>
-                                  <span className="font-extrabold font-mono tabular-nums text-accent text-right">
+                                  <span className="font-extrabold font-mono tabular-nums text-accent text-right shrink-0 whitespace-nowrap">
                                     {point.salePrice.toLocaleString('fr-FR', {
                                       minimumFractionDigits: 2,
                                       maximumFractionDigits: 2,
-                                    })}{' '}
-                                    €
+                                    })}
+                                    &nbsp;€
                                   </span>
                                 </div>
                               )}
 
-                              <div className="flex items-center justify-between gap-4">
-                                <span className="text-muted flex items-center gap-1.5 shrink-0">
+                              <div className="flex items-center justify-between gap-2 sm:gap-4">
+                                <span className="text-muted flex items-center gap-1.5 min-w-0 break-words">
                                   <span className="w-2 h-2 rounded-full bg-average inline-block shrink-0" />
                                   Moyenne glissante
                                 </span>
-                                <span className="font-bold font-mono tabular-nums text-average text-right">
+                                <span className="font-bold font-mono tabular-nums text-average text-right shrink-0 whitespace-nowrap">
                                   {point.rollingAverage.toLocaleString('fr-FR', {
                                     minimumFractionDigits: 2,
                                     maximumFractionDigits: 2,
-                                  })}{' '}
-                                  €
+                                  })}
+                                  &nbsp;€
                                 </span>
                               </div>
 
                               {point.lotTotalPrice !== null && (
-                                <div className="flex items-center justify-between gap-4 text-[11px] text-lot">
-                                  <span className="shrink-0">Prix total du lot</span>
-                                  <span className="font-mono tabular-nums font-semibold text-right">
+                                <div className="flex items-center justify-between gap-2 sm:gap-4 text-[11px] text-lot">
+                                  <span className="min-w-0 break-words">Prix total du lot</span>
+                                  <span className="font-mono tabular-nums font-semibold text-right shrink-0 whitespace-nowrap">
                                     {point.lotTotalPrice.toLocaleString('fr-FR', {
                                       minimumFractionDigits: 2,
                                       maximumFractionDigits: 2,
-                                    })}{' '}
-                                    €
+                                    })}
+                                    &nbsp;€
                                   </span>
                                 </div>
                               )}
 
                               {point.condition && (
-                                <div className="flex items-center justify-between gap-4 text-[11px] text-muted pt-1 border-t border-border/60">
+                                <div className="flex items-center justify-between gap-2 sm:gap-4 text-[11px] text-muted pt-1 border-t border-border/60">
                                   <span className="shrink-0">État détecté</span>
-                                  <span className="text-foreground font-semibold text-right">
+                                  <span className="text-foreground font-semibold text-right break-words min-w-0">
                                     {point.condition}
                                   </span>
                                 </div>

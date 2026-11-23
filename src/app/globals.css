@@ -314,15 +314,14 @@ html::after {
     0 0 0 1px rgba(134, 239, 172, 0.18);
 }
 
-@media (prefers-reduced-motion: no-preference) {
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .card-tilt {
     transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg))
       scale(calc(1 + var(--hover, 0) * 0.04));
     transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
 
-  .card-tilt[data-active="true"],
-  .card-tilt[data-touch-active="true"] {
+  .card-tilt[data-active="true"] {
     transition: transform 0.08s linear;
     will-change: transform;
   }
@@ -339,7 +338,7 @@ html::after {
     transition: opacity 0.3s ease;
   }
 
-  /* Balayage argenté : bande lumineuse diagonale qui glisse avec le curseur ou le doigt */
+  /* Balayage argenté : bande lumineuse diagonale qui glisse avec le curseur */
   .card-holo::before {
     background: linear-gradient(
       110deg,
@@ -354,7 +353,7 @@ html::after {
     opacity: calc(var(--hover, 0) * 0.9);
   }
 
-  /* Reflet spéculaire doux centré sur le curseur ou le doigt (effet verre) */
+  /* Reflet spéculaire doux centré sur le curseur (effet verre) */
   .card-holo::after {
     background: radial-gradient(
       circle at var(--mx, 50%) var(--my, 50%),
@@ -365,14 +364,64 @@ html::after {
     mix-blend-mode: soft-light;
     opacity: calc(var(--hover, 0) * 1);
   }
+}
 
-  .card-tilt[data-touch-active="true"] .card-holo::before,
-  .card-holo[data-touch-active="true"]::before {
+/* Tilt 3D + reflet holo au tactile isolés uniquement sur les cartes opt-in (ex. modale détail)
+   afin d'éviter tout calque 3D inutile sur la grille pendant le scroll mobile */
+@media (prefers-reduced-motion: no-preference) {
+  .card-tilt[data-touch-tilt="true"] {
+    transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg))
+      scale(calc(1 + var(--hover, 0) * 0.04));
+    transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .card-tilt[data-touch-tilt="true"][data-touch-active="true"] {
+    transition: transform 0.08s linear;
+    will-change: transform;
+  }
+
+  .card-tilt[data-touch-tilt="true"] .card-holo::before,
+  .card-tilt[data-touch-tilt="true"] .card-holo::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+  }
+
+  .card-tilt[data-touch-tilt="true"] .card-holo::before {
+    background: linear-gradient(
+      110deg,
+      transparent 35%,
+      rgba(255, 255, 255, 0.3) 48%,
+      rgba(235, 240, 245, 0.48) 50%,
+      rgba(255, 255, 255, 0.3) 52%,
+      transparent 65%
+    );
+    background-size: 300% 300%;
+    background-position: calc(100% - var(--mx, 50%)) calc(100% - var(--my, 50%));
+    opacity: calc(var(--hover, 0) * 0.9);
+  }
+
+  .card-tilt[data-touch-tilt="true"] .card-holo::after {
+    background: radial-gradient(
+      circle at var(--mx, 50%) var(--my, 50%),
+      rgba(255, 255, 255, 0.45),
+      rgba(255, 255, 255, 0.1) 40%,
+      transparent 65%
+    );
+    mix-blend-mode: soft-light;
+    opacity: calc(var(--hover, 0) * 1);
+  }
+
+  .card-tilt[data-touch-active="true"] .card-holo::before {
     opacity: 0.9;
   }
 
-  .card-tilt[data-touch-active="true"] .card-holo::after,
-  .card-holo[data-touch-active="true"]::after {
+  .card-tilt[data-touch-active="true"] .card-holo::after {
     opacity: 1;
   }
 }
