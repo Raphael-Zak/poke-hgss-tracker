@@ -20,6 +20,7 @@ import {
   Search,
   Filter,
   ArrowUp,
+  ArrowDown,
   ArrowUpDown,
   Layers,
   Sparkles,
@@ -375,6 +376,23 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
     return Array.from(sets);
   }, [cards]);
 
+  const selectedSetStats = useMemo(() => {
+    if (selectedSet === 'ALL') return null;
+    const setCards = cards.filter((c) => c.set_name === selectedSet);
+    const totalMarketValue = setCards.reduce(
+      (sum, c) => sum + Number(c.current_market_price || 0),
+      0
+    );
+    return {
+      count: setCards.length,
+      totalMarketValue,
+      formattedValue: `${totalMarketValue.toLocaleString('fr-FR', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      })}\u00A0€`,
+    };
+  }, [cards, selectedSet]);
+
   const counts = useMemo(() => {
     const total = cards.length;
     const prime = cards.filter((c) => c.category === 'PRIME').length;
@@ -569,7 +587,7 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
         </div>
       </div>
 
-      {/* Filtres Catégories en pills : fond transparent au repos + bordure sémantique permanente */}
+      {/* Filtres Catégories en 3 états : neutre au repos (icône colorée), bordure colorée au survol, fond coloré si actif */}
       <div className="space-y-1.5 pt-2.5 border-t border-border/60">
         <span className="block text-[10px] font-bold uppercase tracking-wider text-muted">
           Catégorie
@@ -578,40 +596,52 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
           <button
             type="button"
             onClick={() => setCategoryFilter('ALL')}
-            className={`w-full px-2 py-1.5 rounded-xl text-[11px] font-semibold border border-accent whitespace-nowrap active:scale-[0.97] transition-all flex items-center justify-center gap-1 ${
+            className={`w-full px-2 py-1.5 rounded-xl text-[11px] font-semibold border whitespace-nowrap active:scale-[0.97] transition-all flex items-center justify-center gap-1 ${
               categoryFilter === 'ALL'
-                ? 'bg-accent text-accent-foreground shadow-sm'
-                : 'bg-transparent text-accent hover:bg-accent/15'
+                ? 'bg-accent border-accent text-accent-foreground shadow-sm'
+                : 'bg-transparent border-border/70 text-foreground/80 hover:border-accent'
             }`}
           >
-            <Layers className="w-3 h-3 shrink-0" />
+            <Layers
+              className={`w-3 h-3 shrink-0 ${
+                categoryFilter === 'ALL' ? 'text-current' : 'text-accent'
+              }`}
+            />
             <span>Toutes ({counts.total})</span>
           </button>
 
           <div className="grid grid-cols-2 gap-1.5">
             <button
               type="button"
-              onClick={() => setCategoryFilter('PRIME')}
-              className={`px-2 py-1.5 rounded-xl text-[11px] font-semibold border border-prime whitespace-nowrap active:scale-[0.97] transition-all flex items-center justify-center gap-1 ${
+              onClick={() => setCategoryFilter((prev) => (prev === 'PRIME' ? 'ALL' : 'PRIME'))}
+              className={`px-2 py-1.5 rounded-xl text-[11px] font-semibold border whitespace-nowrap active:scale-[0.97] transition-all flex items-center justify-center gap-1 ${
                 categoryFilter === 'PRIME'
-                  ? 'bg-prime text-accent-foreground shadow-sm'
-                  : 'bg-transparent text-prime hover:bg-prime/15'
+                  ? 'bg-prime border-prime text-accent-foreground shadow-sm'
+                  : 'bg-transparent border-border/70 text-foreground/80 hover:border-prime'
               }`}
             >
-              <Sparkles className="w-3 h-3 shrink-0" />
+              <Sparkles
+                className={`w-3 h-3 shrink-0 ${
+                  categoryFilter === 'PRIME' ? 'text-current' : 'text-prime'
+                }`}
+              />
               <span>Prime ({counts.prime})</span>
             </button>
 
             <button
               type="button"
-              onClick={() => setCategoryFilter('LEGENDE')}
-              className={`px-2 py-1.5 rounded-xl text-[11px] font-semibold border border-legend whitespace-nowrap active:scale-[0.97] transition-all flex items-center justify-center gap-1 ${
+              onClick={() => setCategoryFilter((prev) => (prev === 'LEGENDE' ? 'ALL' : 'LEGENDE'))}
+              className={`px-2 py-1.5 rounded-xl text-[11px] font-semibold border whitespace-nowrap active:scale-[0.97] transition-all flex items-center justify-center gap-1 ${
                 categoryFilter === 'LEGENDE'
-                  ? 'bg-legend text-accent-foreground shadow-sm'
-                  : 'bg-transparent text-legend hover:bg-legend/15'
+                  ? 'bg-legend border-legend text-accent-foreground shadow-sm'
+                  : 'bg-transparent border-border/70 text-foreground/80 hover:border-legend'
               }`}
             >
-              <BookOpen className="w-3 h-3 shrink-0" />
+              <BookOpen
+                className={`w-3 h-3 shrink-0 ${
+                  categoryFilter === 'LEGENDE' ? 'text-current' : 'text-legend'
+                }`}
+              />
               <span>Légende ({counts.legende})</span>
             </button>
           </div>
@@ -619,32 +649,46 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
           <div className="grid grid-cols-2 gap-1.5">
             <button
               type="button"
-              onClick={() => setCategoryFilter('LEGENDE_HAUT')}
-              className={`px-2 py-1.5 rounded-xl text-[11px] font-semibold border border-accent-tertiary whitespace-nowrap active:scale-[0.97] transition-all text-center ${
+              onClick={() =>
+                setCategoryFilter((prev) => (prev === 'LEGENDE_HAUT' ? 'ALL' : 'LEGENDE_HAUT'))
+              }
+              className={`px-2 py-1.5 rounded-xl text-[11px] font-semibold border whitespace-nowrap active:scale-[0.97] transition-all flex items-center justify-center gap-1 ${
                 categoryFilter === 'LEGENDE_HAUT'
-                  ? 'bg-accent-tertiary text-accent-foreground shadow-sm'
-                  : 'bg-transparent text-accent-tertiary hover:bg-accent-tertiary/15'
+                  ? 'bg-accent-tertiary border-accent-tertiary text-accent-foreground shadow-sm'
+                  : 'bg-transparent border-border/70 text-foreground/80 hover:border-accent-tertiary'
               }`}
             >
-              ↑ Moitié Haut (10)
+              <ArrowUp
+                className={`w-3 h-3 shrink-0 ${
+                  categoryFilter === 'LEGENDE_HAUT' ? 'text-current' : 'text-accent-tertiary'
+                }`}
+              />
+              <span>Moitié Haut (10)</span>
             </button>
 
             <button
               type="button"
-              onClick={() => setCategoryFilter('LEGENDE_BAS')}
-              className={`px-2 py-1.5 rounded-xl text-[11px] font-semibold border border-accent-secondary whitespace-nowrap active:scale-[0.97] transition-all text-center ${
+              onClick={() =>
+                setCategoryFilter((prev) => (prev === 'LEGENDE_BAS' ? 'ALL' : 'LEGENDE_BAS'))
+              }
+              className={`px-2 py-1.5 rounded-xl text-[11px] font-semibold border whitespace-nowrap active:scale-[0.97] transition-all flex items-center justify-center gap-1 ${
                 categoryFilter === 'LEGENDE_BAS'
-                  ? 'bg-accent-secondary text-accent-foreground shadow-sm'
-                  : 'bg-transparent text-accent-secondary hover:bg-accent-secondary/15'
+                  ? 'bg-accent-secondary border-accent-secondary text-accent-foreground shadow-sm'
+                  : 'bg-transparent border-border/70 text-foreground/80 hover:border-accent-secondary'
               }`}
             >
-              ↓ Moitié Bas (10)
+              <ArrowDown
+                className={`w-3 h-3 shrink-0 ${
+                  categoryFilter === 'LEGENDE_BAS' ? 'text-current' : 'text-accent-secondary'
+                }`}
+              />
+              <span>Moitié Bas (10)</span>
             </button>
           </div>
         </div>
       </div>
 
-      {/* Filtre de Possession (visible en Public & Admin) */}
+      {/* Filtre de Possession en 3 états (visible en Public & Admin) */}
       <div className="space-y-1.5 pt-2.5 border-t border-border/60">
         <span className="block text-[10px] font-bold uppercase tracking-wider text-muted">
           Possession
@@ -653,10 +697,10 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
           <button
             type="button"
             onClick={() => setOwnershipFilter('ALL')}
-            className={`w-full px-2 py-1.5 rounded-xl text-[11px] font-semibold border border-foreground/50 whitespace-nowrap active:scale-[0.97] transition-all text-center ${
+            className={`w-full px-2 py-1.5 rounded-xl text-[11px] font-semibold border whitespace-nowrap active:scale-[0.97] transition-all text-center ${
               ownershipFilter === 'ALL'
-                ? 'bg-foreground text-background shadow-sm'
-                : 'bg-transparent text-foreground hover:bg-foreground/10'
+                ? 'bg-foreground border-foreground text-background shadow-sm'
+                : 'bg-transparent border-border/70 text-foreground/80 hover:border-foreground'
             }`}
           >
             Toutes ({counts.total})
@@ -665,22 +709,22 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
           <div className="grid grid-cols-2 gap-1.5">
             <button
               type="button"
-              onClick={() => setOwnershipFilter('OWNED')}
-              className={`px-2 py-1.5 rounded-xl text-[11px] font-semibold border border-accent whitespace-nowrap active:scale-[0.97] transition-all text-center ${
+              onClick={() => setOwnershipFilter((prev) => (prev === 'OWNED' ? 'ALL' : 'OWNED'))}
+              className={`px-2 py-1.5 rounded-xl text-[11px] font-semibold border whitespace-nowrap active:scale-[0.97] transition-all text-center ${
                 ownershipFilter === 'OWNED'
-                  ? 'bg-accent text-accent-foreground shadow-sm'
-                  : 'bg-transparent text-accent hover:bg-accent/15'
+                  ? 'bg-accent border-accent text-accent-foreground shadow-sm'
+                  : 'bg-transparent border-border/70 text-foreground/80 hover:border-accent'
               }`}
             >
               Possédées ({counts.owned})
             </button>
             <button
               type="button"
-              onClick={() => setOwnershipFilter('MISSING')}
-              className={`px-2 py-1.5 rounded-xl text-[11px] font-semibold border border-negative whitespace-nowrap active:scale-[0.97] transition-all text-center ${
+              onClick={() => setOwnershipFilter((prev) => (prev === 'MISSING' ? 'ALL' : 'MISSING'))}
+              className={`px-2 py-1.5 rounded-xl text-[11px] font-semibold border whitespace-nowrap active:scale-[0.97] transition-all text-center ${
                 ownershipFilter === 'MISSING'
-                  ? 'bg-negative text-accent-foreground shadow-sm'
-                  : 'bg-transparent text-negative hover:bg-negative/15'
+                  ? 'bg-negative border-negative text-accent-foreground shadow-sm'
+                  : 'bg-transparent border-border/70 text-foreground/80 hover:border-negative'
               }`}
             >
               Manquantes ({counts.missing})
@@ -835,46 +879,78 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
 
           {/* Zone Galerie Vitrine (observée par ResizeObserver debouncé à 120ms pour garantir >= 180px par carte) */}
           <div ref={galleryRef} className="flex-1 min-w-0 space-y-4">
-            {/* Barre d'outils en haut de la galerie : Sélecteur compact de densité Desktop (5 | 6 | 7 | 8) */}
-            {maxAllowedCols >= 5 && (
-              <div className="hidden lg:flex items-center justify-end gap-3">
-                <div
-                  role="group"
-                  aria-label="Nombre de cartes par ligne"
-                  className="inline-flex items-center gap-1 p-1 rounded-2xl bg-surface/50 backdrop-blur-md border border-border/60 ml-auto"
-                >
-                  <span className="px-2 text-[11px] font-semibold text-muted flex items-center gap-1.5 select-none">
-                    <LayoutGrid className="w-3.5 h-3.5 text-accent" />
-                    Colonnes
+            {/* Barre d'outils Mobile (< sm) : affichée uniquement lorsqu'une extension spécifique est sélectionnée */}
+            {selectedSetStats && (
+              <div className="flex sm:hidden flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-medium text-muted tabular-nums">
+                  {filteredCards.length} carte{filteredCards.length > 1 ? 's' : ''}
+                </span>
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-surface/50 backdrop-blur-md border border-border/60 text-xs whitespace-nowrap ml-auto">
+                  <span className="text-muted">Cote ext. :</span>
+                  <span className="font-mono font-semibold tabular-nums text-foreground">
+                    {selectedSetStats.formattedValue}
                   </span>
-                  {([5, 6, 7, 8] as DesktopCols[]).map((cols) => {
-                    const isImpossibleAtCurrentWidth = galleryWidth > 0 && cols > maxAllowedCols;
-                    const isActive = effectiveCols === cols;
-                    return (
-                      <button
-                        key={cols}
-                        type="button"
-                        disabled={isImpossibleAtCurrentWidth}
-                        onClick={() => handleSelectDesktopCols(cols)}
-                        title={
-                          isImpossibleAtCurrentWidth
-                            ? `Largeur insuffisante pour ${cols} colonnes (replie la sidebar ou agrandis la fenêtre)`
-                            : `Afficher ${cols} cartes par ligne`
-                        }
-                        aria-pressed={isActive}
-                        className={`min-w-7 px-2 py-1 rounded-xl text-xs font-mono font-bold transition-all ${
-                          isImpossibleAtCurrentWidth
-                            ? 'opacity-30 cursor-not-allowed text-muted'
-                            : isActive
-                              ? 'bg-accent text-accent-foreground shadow-sm active:scale-95'
-                              : 'text-muted hover:text-foreground hover:bg-foreground/5 active:scale-95'
-                        }`}
-                      >
-                        {cols}
-                      </button>
-                    );
-                  })}
                 </div>
+              </div>
+            )}
+
+            {/* Barre d'outils Desktop (sm: et plus) : Cote totale d'extension (à gauche) + Sélecteur de colonnes (à droite) */}
+            {(selectedSetStats || maxAllowedCols >= 5) && (
+              <div
+                className={`${
+                  selectedSetStats ? 'hidden sm:flex' : 'hidden lg:flex'
+                } flex-wrap items-center justify-end gap-2.5`}
+              >
+                {selectedSetStats && (
+                  <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-surface/50 backdrop-blur-md border border-border/60 text-xs max-w-full">
+                    <span className="text-muted font-medium truncate">
+                      Cote {selectedSet} ({selectedSetStats.count}) :
+                    </span>
+                    <span className="font-mono font-semibold tabular-nums text-foreground whitespace-nowrap shrink-0">
+                      {selectedSetStats.formattedValue}
+                    </span>
+                  </div>
+                )}
+
+                {maxAllowedCols >= 5 && (
+                  <div
+                    role="group"
+                    aria-label="Nombre de cartes par ligne"
+                    className="hidden lg:inline-flex items-center gap-1 p-1 rounded-2xl bg-surface/50 backdrop-blur-md border border-border/60"
+                  >
+                    <span className="px-2 text-[11px] font-semibold text-muted flex items-center gap-1.5 select-none">
+                      <LayoutGrid className="w-3.5 h-3.5 text-accent" />
+                      Colonnes
+                    </span>
+                    {([5, 6, 7, 8] as DesktopCols[]).map((cols) => {
+                      const isImpossibleAtCurrentWidth = galleryWidth > 0 && cols > maxAllowedCols;
+                      const isActive = effectiveCols === cols;
+                      return (
+                        <button
+                          key={cols}
+                          type="button"
+                          disabled={isImpossibleAtCurrentWidth}
+                          onClick={() => handleSelectDesktopCols(cols)}
+                          title={
+                            isImpossibleAtCurrentWidth
+                              ? `Largeur insuffisante pour ${cols} colonnes (replie la sidebar ou agrandis la fenêtre)`
+                              : `Afficher ${cols} cartes par ligne`
+                          }
+                          aria-pressed={isActive}
+                          className={`min-w-7 px-2 py-1 rounded-xl text-xs font-mono font-bold transition-all ${
+                            isImpossibleAtCurrentWidth
+                              ? 'opacity-30 cursor-not-allowed text-muted'
+                              : isActive
+                                ? 'bg-accent text-accent-foreground shadow-sm active:scale-95'
+                                : 'text-muted hover:text-foreground hover:bg-foreground/5 active:scale-95'
+                          }`}
+                        >
+                          {cols}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             )}
 

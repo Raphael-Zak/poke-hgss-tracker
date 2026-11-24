@@ -156,7 +156,7 @@ export default function DashboardStats({ cards }: DashboardStatsProps) {
       {/* Ligne 1 (pleine largeur) : Valeur Totale · Master Set (51) + moyenne par carte */}
       <div className="pb-2.5 border-b border-border/60">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-accent-tertiary truncate">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-accent truncate">
             Valeur Totale · Master Set ({stats.totalCards})
           </span>
           <Trophy className="w-3.5 h-3.5 text-accent shrink-0" />
@@ -282,11 +282,11 @@ export default function DashboardStats({ cards }: DashboardStatsProps) {
                         </span>
                         <Coins className="w-3.5 h-3.5 text-accent/80 shrink-0" />
                       </div>
-                      <p className="text-base sm:text-lg font-extrabold font-mono tracking-tight text-accent whitespace-nowrap">
+                      <p className="text-base sm:text-lg font-extrabold font-mono tracking-tight text-foreground whitespace-nowrap">
                         <AnimatedCounter value={stats.ownedMarketValue} decimals={2} suffix=" €" />
                       </p>
-                      <p className="text-[10px] text-muted font-mono truncate">
-                        <strong className="text-accent font-semibold">
+                      <p className="text-[10px] text-muted font-mono tabular-nums truncate">
+                        <strong className="text-foreground/85 font-semibold">
                           <AnimatedCounter value={stats.valueCoveragePercent} suffix="%" />
                         </strong>{' '}
                         du set
@@ -375,9 +375,10 @@ export default function DashboardStats({ cards }: DashboardStatsProps) {
                           <Trophy className="w-3 h-3 text-accent shrink-0" />
                           Globale
                         </span>
-                        <span className="font-mono font-bold text-foreground whitespace-nowrap">
-                          {stats.ownedCount}/{stats.totalCards}{' '}
-                          <span className="text-accent">({stats.globalPercent}%)</span>
+                        <span className="font-mono tabular-nums font-bold text-foreground whitespace-nowrap">
+                          {stats.ownedCount} / {stats.totalCards}
+                          <span className="text-muted font-normal"> · </span>
+                          <span className="text-accent">{stats.globalPercent}%</span>
                         </span>
                       </div>
                       <div className="h-1.5 w-full rounded-full bg-foreground/10 overflow-hidden">
@@ -394,9 +395,10 @@ export default function DashboardStats({ cards }: DashboardStatsProps) {
                           <Sparkles className="w-3 h-3 text-prime shrink-0" />
                           Cartes Prime
                         </span>
-                        <span className="font-mono font-bold text-foreground whitespace-nowrap">
-                          {stats.primeOwned}/{stats.primeTotal}{' '}
-                          <span className="text-prime">({stats.primePercent}%)</span>
+                        <span className="font-mono tabular-nums font-bold text-foreground whitespace-nowrap">
+                          {stats.primeOwned} / {stats.primeTotal}
+                          <span className="text-muted font-normal"> · </span>
+                          <span className="text-prime">{stats.primePercent}%</span>
                         </span>
                       </div>
                       <div className="h-1.5 w-full rounded-full bg-foreground/10 overflow-hidden">
@@ -413,9 +415,10 @@ export default function DashboardStats({ cards }: DashboardStatsProps) {
                           <BookOpen className="w-3 h-3 text-legend shrink-0" />
                           Moitiés Légende
                         </span>
-                        <span className="font-mono font-bold text-foreground whitespace-nowrap">
-                          {stats.legendeOwned}/{stats.legendeTotal}{' '}
-                          <span className="text-legend">({stats.legendePercent}%)</span>
+                        <span className="font-mono tabular-nums font-bold text-foreground whitespace-nowrap">
+                          {stats.legendeOwned} / {stats.legendeTotal}
+                          <span className="text-muted font-normal"> · </span>
+                          <span className="text-legend">{stats.legendePercent}%</span>
                         </span>
                       </div>
                       <div className="h-1.5 w-full rounded-full bg-foreground/10 overflow-hidden">
@@ -438,7 +441,7 @@ export default function DashboardStats({ cards }: DashboardStatsProps) {
             {/* Colonne 1 : Hero Valeur Totale Estimée + Sous-totaux Prime / Légende */}
             <div className="xl:col-span-3 pb-5 md:pb-6 xl:pb-0 md:pr-6 border-b xl:border-b-0 md:border-r border-border/60 flex flex-col justify-between space-y-3 min-w-0">
               <div>
-                <span className="text-[11px] font-bold uppercase tracking-widest text-accent-tertiary block truncate">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-accent block truncate">
                   Valeur Totale Estimée • Master Set ({stats.totalCards})
                 </span>
                 <div className="mt-1.5 flex items-baseline gap-3 flex-wrap">
@@ -448,20 +451,20 @@ export default function DashboardStats({ cards }: DashboardStatsProps) {
                 </div>
               </div>
 
-              {/* Deux sous-totaux séparés et colorés : Prime (31) et Légende (20) */}
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-prime/15 text-prime border border-prime/30 whitespace-nowrap">
+              {/* Deux sous-totaux séparés et colorés en texte simple : Prime (31) et Légende (20) */}
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs">
+                <span className="inline-flex items-center gap-1 text-prime font-medium whitespace-nowrap">
                   <Sparkles className="w-3 h-3 shrink-0" />
                   <span>Prime ({stats.primeTotal}) :</span>
-                  <strong className="font-mono font-extrabold">
+                  <strong className="font-mono font-bold">
                     <AnimatedCounter value={stats.primeMarketValue} decimals={2} suffix=" €" />
                   </strong>
                 </span>
-
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-legend/15 text-legend border border-legend/30 whitespace-nowrap">
+                <span className="text-border">·</span>
+                <span className="inline-flex items-center gap-1 text-legend font-medium whitespace-nowrap">
                   <BookOpen className="w-3 h-3 shrink-0" />
                   <span>Légende ({stats.legendeTotal}) :</span>
-                  <strong className="font-mono font-extrabold">
+                  <strong className="font-mono font-bold">
                     <AnimatedCounter value={stats.legendeMarketValue} decimals={2} suffix=" €" />
                   </strong>
                 </span>
@@ -484,12 +487,16 @@ export default function DashboardStats({ cards }: DashboardStatsProps) {
                   </span>
                   <Coins className="w-4 h-4 text-accent/80 shrink-0" />
                 </div>
-                <div className="mt-1.5 flex items-baseline gap-2.5 flex-wrap">
-                  <p className="text-2xl sm:text-3xl font-extrabold font-mono tracking-tight text-accent whitespace-nowrap">
+                <div className="mt-1.5 flex items-baseline gap-2 flex-wrap">
+                  <p className="text-2xl sm:text-3xl font-extrabold font-mono tracking-tight text-foreground whitespace-nowrap">
                     <AnimatedCounter value={stats.ownedMarketValue} decimals={2} suffix=" €" />
                   </p>
-                  <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-accent/15 text-accent border border-accent/25 whitespace-nowrap">
-                    <AnimatedCounter value={stats.valueCoveragePercent} suffix="%" /> du set
+                  <span className="text-xs font-mono tabular-nums text-muted whitespace-nowrap">
+                    ·{' '}
+                    <strong className="text-foreground/85 font-semibold">
+                      <AnimatedCounter value={stats.valueCoveragePercent} suffix="%" />
+                    </strong>{' '}
+                    du set
                   </span>
                 </div>
               </div>
@@ -634,15 +641,14 @@ export default function DashboardStats({ cards }: DashboardStatsProps) {
                   <Trophy className="w-3.5 h-3.5 text-accent shrink-0" />
                   Progression Globale
                 </span>
-                <div className="flex items-center gap-2 shrink-0">
-                  <span className="text-xs sm:text-sm font-extrabold font-mono text-foreground whitespace-nowrap">
-                    <AnimatedCounter value={stats.ownedCount} />{' '}
-                    <span className="text-muted font-normal">/ {stats.totalCards}</span>
-                  </span>
-                  <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-accent/15 text-accent border border-accent/25">
+                <span className="text-xs sm:text-sm font-extrabold font-mono tabular-nums text-foreground whitespace-nowrap shrink-0">
+                  <AnimatedCounter value={stats.ownedCount} />{' '}
+                  <span className="text-muted font-normal">/ {stats.totalCards}</span>
+                  <span className="text-muted font-normal"> · </span>
+                  <span className="text-accent font-bold">
                     <AnimatedCounter value={stats.globalPercent} suffix="%" />
                   </span>
-                </div>
+                </span>
               </div>
               <div className="h-2 w-full rounded-full bg-foreground/10 overflow-hidden">
                 <div
@@ -659,15 +665,14 @@ export default function DashboardStats({ cards }: DashboardStatsProps) {
                   <Sparkles className="w-3.5 h-3.5 text-prime shrink-0" />
                   Cartes Prime
                 </span>
-                <div className="flex items-center gap-2 shrink-0">
-                  <span className="text-xs sm:text-sm font-extrabold font-mono text-foreground whitespace-nowrap">
-                    <AnimatedCounter value={stats.primeOwned} />{' '}
-                    <span className="text-muted font-normal">/ {stats.primeTotal}</span>
-                  </span>
-                  <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-prime/15 text-prime border border-prime/30">
+                <span className="text-xs sm:text-sm font-extrabold font-mono tabular-nums text-foreground whitespace-nowrap shrink-0">
+                  <AnimatedCounter value={stats.primeOwned} />{' '}
+                  <span className="text-muted font-normal">/ {stats.primeTotal}</span>
+                  <span className="text-muted font-normal"> · </span>
+                  <span className="text-prime font-bold">
                     <AnimatedCounter value={stats.primePercent} suffix="%" />
                   </span>
-                </div>
+                </span>
               </div>
               <div className="h-2 w-full rounded-full bg-foreground/10 overflow-hidden">
                 <div
@@ -684,15 +689,14 @@ export default function DashboardStats({ cards }: DashboardStatsProps) {
                   <BookOpen className="w-3.5 h-3.5 text-legend shrink-0" />
                   Moitiés Légende
                 </span>
-                <div className="flex items-center gap-2 shrink-0">
-                  <span className="text-xs sm:text-sm font-extrabold font-mono text-foreground whitespace-nowrap">
-                    <AnimatedCounter value={stats.legendeOwned} />{' '}
-                    <span className="text-muted font-normal">/ {stats.legendeTotal}</span>
-                  </span>
-                  <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-legend/15 text-legend border border-legend/30">
+                <span className="text-xs sm:text-sm font-extrabold font-mono tabular-nums text-foreground whitespace-nowrap shrink-0">
+                  <AnimatedCounter value={stats.legendeOwned} />{' '}
+                  <span className="text-muted font-normal">/ {stats.legendeTotal}</span>
+                  <span className="text-muted font-normal"> · </span>
+                  <span className="text-legend font-bold">
                     <AnimatedCounter value={stats.legendePercent} suffix="%" />
                   </span>
-                </div>
+                </span>
               </div>
               <div className="h-2 w-full rounded-full bg-foreground/10 overflow-hidden">
                 <div

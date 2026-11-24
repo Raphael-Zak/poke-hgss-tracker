@@ -18,6 +18,14 @@
   --dust-color: #15803d; /* vert moyen / sapin */
   --dust-opacity: 0.4;
   --dust-peak: 0.92;
+  --star-color: #059669; /* vert émeraude soutenu : aligné sur les accents du mode clair */
+  --star-core: var(--star-color);
+  --star-aura-1: color-mix(in srgb, var(--star-color) 38%, transparent);
+  --star-aura-2: color-mix(in srgb, var(--star-color) 16%, transparent);
+  --star-far-dot: color-mix(in srgb, var(--star-color) 90%, transparent);
+  --star-opacity-far: 0.42;
+  --star-opacity-mid: 0.64;
+  --star-opacity-near: 0.85;
   --accent-lot: #c2410c; /* orange : ventes en lot */
   --accent-average: #1e3a8a; /* bleu foncé : moyenne glissante */
   color-scheme: light;
@@ -43,6 +51,14 @@
   --dust-color: #86efac; /* vert néon clair */
   --dust-opacity: 0.28;
   --dust-peak: 0.92;
+  --star-color: var(--accent-primary);
+  --star-core: color-mix(in srgb, var(--star-color) 94%, white 6%);
+  --star-aura-1: color-mix(in srgb, var(--star-color) 18%, transparent);
+  --star-aura-2: color-mix(in srgb, var(--star-color) 6%, transparent);
+  --star-far-dot: color-mix(in srgb, var(--star-color) 85%, transparent);
+  --star-opacity-far: 0.4;
+  --star-opacity-mid: 0.82;
+  --star-opacity-near: 0.95;
   --accent-lot: #fb923c;
   --accent-average: #38bdf8;
   color-scheme: dark;
@@ -71,11 +87,16 @@
   --font-mono: var(--font-geist-mono);
 }
 
-body {
+html {
   background: var(--background);
+  transition: background-color 0.3s ease;
+}
+
+body {
+  background: transparent;
   color: var(--foreground);
   font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
-  transition: background-color 0.3s ease, color 0.3s ease;
+  transition: color 0.3s ease;
   overflow-x: clip;
 }
 
@@ -119,149 +140,157 @@ button:disabled {
   cursor: not-allowed;
 }
 
-/* Fond fixe : "poussière d'étoiles" organique, sans radial-gradient ni grille.
-   Deux SVG inline (data-URI) de grande taille (900 / 1100 px) avec des cercles placés à des
-   coordonnées aléatoires : la répétition (background-repeat) est invisible à l'œil.
-   Les cercles sont noirs ; en mode sombre le calque est inversé (points clairs).
-   - ::before : ~55 points fins, dérive très lente.
-   - ::after  : ~20 points plus gros qui pulsent doucement. */
-html::before,
-html::after,
-body::before,
-body::after {
-  content: "";
-  position: fixed;
-  inset: -120px;
-  z-index: -1;
+/* Fond fixe étoilé plein viewport en radial-gradient() CSS natifs (zéro masque SVG).
+   - Conteneur fixed inset-0 z-0 dans StarfieldBackground.tsx ; fond porté par html ; body / main / wrapper transparents.
+   - Teinte pilotée par --star-color (--accent-primary en sombre, vert émeraude vif en clair) sur 3 plans de profondeur.
+   - Parallaxe réactive en pixels purs (0.14 / 0.26 / 0.40 × window.scrollY % tile) + dérive autonome GPU translate3d.
+   - Hauteur surdimensionnée (calc(100vh + 860px) / + 1700px) pour couvrir 100 % du viewport en permanence. */
+.starfield-parallax {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: calc(100vh + 860px);
   pointer-events: none;
-  /* Les SVG servent de masque : la couleur des points vient de --dust-color (thème) */
-  background-color: var(--dust-color);
-  -webkit-mask-repeat: repeat;
-  mask-repeat: repeat;
-  -webkit-mask-position: 0 0;
-  mask-position: 0 0;
-  opacity: var(--dust-opacity);
+  transition: none;
 }
 
-body::before {
-  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='900' height='900' viewBox='0 0 900 900'%3E%3Ccircle cx='13' cy='58' r='1.3' opacity='0.8'/%3E%3Ccircle cx='469' cy='366' r='0.9' opacity='0.5'/%3E%3Ccircle cx='498' cy='655' r='0.7' opacity='0.5'/%3E%3Ccircle cx='686' cy='466' r='0.7' opacity='0.6'/%3E%3Ccircle cx='265' cy='481' r='0.7' opacity='1.0'/%3E%3Ccircle cx='224' cy='788' r='0.7' opacity='0.5'/%3E%3Ccircle cx='141' cy='263' r='0.9' opacity='0.9'/%3E%3Ccircle cx='70' cy='819' r='0.9' opacity='0.8'/%3E%3Ccircle cx='611' cy='867' r='1.0' opacity='1.0'/%3E%3Ccircle cx='743' cy='39' r='0.6' opacity='0.6'/%3E%3Ccircle cx='383' cy='21' r='0.6' opacity='0.9'/%3E%3Ccircle cx='333' cy='384' r='0.9' opacity='1.0'/%3E%3Ccircle cx='632' cy='618' r='0.8' opacity='0.6'/%3E%3Ccircle cx='127' cy='122' r='1.2' opacity='0.6'/%3E%3Ccircle cx='173' cy='568' r='0.8' opacity='0.4'/%3E%3Ccircle cx='615' cy='827' r='0.9' opacity='0.9'/%3E%3Ccircle cx='589' cy='825' r='0.6' opacity='0.7'/%3E%3Ccircle cx='583' cy='800' r='1.3' opacity='0.9'/%3E%3Ccircle cx='534' cy='865' r='1.3' opacity='0.7'/%3E%3Ccircle cx='735' cy='8' r='0.9' opacity='0.6'/%3E%3Ccircle cx='650' cy='494' r='1.1' opacity='1.0'/%3E%3Ccircle cx='501' cy='739' r='0.8' opacity='0.8'/%3E%3Ccircle cx='663' cy='496' r='0.7' opacity='0.5'/%3E%3Ccircle cx='11' cy='25' r='1.3' opacity='0.9'/%3E%3Ccircle cx='567' cy='16' r='1.0' opacity='0.8'/%3E%3Ccircle cx='644' cy='892' r='0.7' opacity='1.0'/%3E%3Ccircle cx='584' cy='723' r='1.0' opacity='0.9'/%3E%3Ccircle cx='127' cy='892' r='0.9' opacity='0.7'/%3E%3Ccircle cx='147' cy='357' r='0.7' opacity='0.9'/%3E%3Ccircle cx='773' cy='661' r='1.0' opacity='1.0'/%3E%3Ccircle cx='548' cy='661' r='1.3' opacity='0.7'/%3E%3Ccircle cx='208' cy='525' r='1.1' opacity='0.9'/%3E%3Ccircle cx='173' cy='499' r='0.9' opacity='0.7'/%3E%3Ccircle cx='164' cy='227' r='0.9' opacity='0.7'/%3E%3Ccircle cx='156' cy='6' r='0.6' opacity='0.4'/%3E%3Ccircle cx='99' cy='786' r='1.3' opacity='0.4'/%3E%3Ccircle cx='159' cy='365' r='0.9' opacity='0.8'/%3E%3Ccircle cx='332' cy='325' r='1.1' opacity='0.8'/%3E%3Ccircle cx='718' cy='477' r='1.1' opacity='0.6'/%3E%3Ccircle cx='506' cy='265' r='0.9' opacity='0.9'/%3E%3Ccircle cx='75' cy='228' r='1.2' opacity='0.9'/%3E%3Ccircle cx='696' cy='387' r='0.8' opacity='1.0'/%3E%3Ccircle cx='228' cy='326' r='0.9' opacity='0.9'/%3E%3Ccircle cx='364' cy='874' r='0.9' opacity='0.7'/%3E%3Ccircle cx='306' cy='483' r='0.7' opacity='0.9'/%3E%3Ccircle cx='515' cy='885' r='1.2' opacity='0.7'/%3E%3Ccircle cx='394' cy='627' r='1.2' opacity='0.7'/%3E%3Ccircle cx='591' cy='148' r='1.1' opacity='0.6'/%3E%3Ccircle cx='548' cy='768' r='0.8' opacity='0.6'/%3E%3Ccircle cx='84' cy='614' r='1.1' opacity='1.0'/%3E%3Ccircle cx='287' cy='235' r='0.6' opacity='0.8'/%3E%3Ccircle cx='831' cy='704' r='1.2' opacity='1.0'/%3E%3Ccircle cx='206' cy='878' r='0.7' opacity='0.7'/%3E%3Ccircle cx='353' cy='641' r='1.1' opacity='0.8'/%3E%3Ccircle cx='652' cy='559' r='1.0' opacity='0.6'/%3E%3C/svg%3E");
-  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='900' height='900' viewBox='0 0 900 900'%3E%3Ccircle cx='13' cy='58' r='1.3' opacity='0.8'/%3E%3Ccircle cx='469' cy='366' r='0.9' opacity='0.5'/%3E%3Ccircle cx='498' cy='655' r='0.7' opacity='0.5'/%3E%3Ccircle cx='686' cy='466' r='0.7' opacity='0.6'/%3E%3Ccircle cx='265' cy='481' r='0.7' opacity='1.0'/%3E%3Ccircle cx='224' cy='788' r='0.7' opacity='0.5'/%3E%3Ccircle cx='141' cy='263' r='0.9' opacity='0.9'/%3E%3Ccircle cx='70' cy='819' r='0.9' opacity='0.8'/%3E%3Ccircle cx='611' cy='867' r='1.0' opacity='1.0'/%3E%3Ccircle cx='743' cy='39' r='0.6' opacity='0.6'/%3E%3Ccircle cx='383' cy='21' r='0.6' opacity='0.9'/%3E%3Ccircle cx='333' cy='384' r='0.9' opacity='1.0'/%3E%3Ccircle cx='632' cy='618' r='0.8' opacity='0.6'/%3E%3Ccircle cx='127' cy='122' r='1.2' opacity='0.6'/%3E%3Ccircle cx='173' cy='568' r='0.8' opacity='0.4'/%3E%3Ccircle cx='615' cy='827' r='0.9' opacity='0.9'/%3E%3Ccircle cx='589' cy='825' r='0.6' opacity='0.7'/%3E%3Ccircle cx='583' cy='800' r='1.3' opacity='0.9'/%3E%3Ccircle cx='534' cy='865' r='1.3' opacity='0.7'/%3E%3Ccircle cx='735' cy='8' r='0.9' opacity='0.6'/%3E%3Ccircle cx='650' cy='494' r='1.1' opacity='1.0'/%3E%3Ccircle cx='501' cy='739' r='0.8' opacity='0.8'/%3E%3Ccircle cx='663' cy='496' r='0.7' opacity='0.5'/%3E%3Ccircle cx='11' cy='25' r='1.3' opacity='0.9'/%3E%3Ccircle cx='567' cy='16' r='1.0' opacity='0.8'/%3E%3Ccircle cx='644' cy='892' r='0.7' opacity='1.0'/%3E%3Ccircle cx='584' cy='723' r='1.0' opacity='0.9'/%3E%3Ccircle cx='127' cy='892' r='0.9' opacity='0.7'/%3E%3Ccircle cx='147' cy='357' r='0.7' opacity='0.9'/%3E%3Ccircle cx='773' cy='661' r='1.0' opacity='1.0'/%3E%3Ccircle cx='548' cy='661' r='1.3' opacity='0.7'/%3E%3Ccircle cx='208' cy='525' r='1.1' opacity='0.9'/%3E%3Ccircle cx='173' cy='499' r='0.9' opacity='0.7'/%3E%3Ccircle cx='164' cy='227' r='0.9' opacity='0.7'/%3E%3Ccircle cx='156' cy='6' r='0.6' opacity='0.4'/%3E%3Ccircle cx='99' cy='786' r='1.3' opacity='0.4'/%3E%3Ccircle cx='159' cy='365' r='0.9' opacity='0.8'/%3E%3Ccircle cx='332' cy='325' r='1.1' opacity='0.8'/%3E%3Ccircle cx='718' cy='477' r='1.1' opacity='0.6'/%3E%3Ccircle cx='506' cy='265' r='0.9' opacity='0.9'/%3E%3Ccircle cx='75' cy='228' r='1.2' opacity='0.9'/%3E%3Ccircle cx='696' cy='387' r='0.8' opacity='1.0'/%3E%3Ccircle cx='228' cy='326' r='0.9' opacity='0.9'/%3E%3Ccircle cx='364' cy='874' r='0.9' opacity='0.7'/%3E%3Ccircle cx='306' cy='483' r='0.7' opacity='0.9'/%3E%3Ccircle cx='515' cy='885' r='1.2' opacity='0.7'/%3E%3Ccircle cx='394' cy='627' r='1.2' opacity='0.7'/%3E%3Ccircle cx='591' cy='148' r='1.1' opacity='0.6'/%3E%3Ccircle cx='548' cy='768' r='0.8' opacity='0.6'/%3E%3Ccircle cx='84' cy='614' r='1.1' opacity='1.0'/%3E%3Ccircle cx='287' cy='235' r='0.6' opacity='0.8'/%3E%3Ccircle cx='831' cy='704' r='1.2' opacity='1.0'/%3E%3Ccircle cx='206' cy='878' r='0.7' opacity='0.7'/%3E%3Ccircle cx='353' cy='641' r='1.1' opacity='0.8'/%3E%3Ccircle cx='652' cy='559' r='1.0' opacity='0.6'/%3E%3C/svg%3E");
-  -webkit-mask-size: 900px 900px;
-  mask-size: 900px 900px;
-  animation: dots-drift 120s linear infinite alternate;
+.starfield-parallax-far {
+  opacity: var(--star-opacity-far);
 }
 
-body::after {
-  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1100' height='1100' viewBox='0 0 1100 1100'%3E%3Ccircle cx='476' cy='492' r='1.2' opacity='0.8'/%3E%3Ccircle cx='525' cy='979' r='1.5' opacity='0.8'/%3E%3Ccircle cx='487' cy='852' r='1.1' opacity='0.8'/%3E%3Ccircle cx='674' cy='375' r='1.2' opacity='1.0'/%3E%3Ccircle cx='229' cy='609' r='1.5' opacity='0.7'/%3E%3Ccircle cx='538' cy='256' r='1.3' opacity='0.8'/%3E%3Ccircle cx='110' cy='735' r='1.5' opacity='1.0'/%3E%3Ccircle cx='713' cy='647' r='1.1' opacity='0.8'/%3E%3Ccircle cx='421' cy='344' r='1.3' opacity='0.8'/%3E%3Ccircle cx='428' cy='1017' r='1.3' opacity='0.9'/%3E%3Ccircle cx='347' cy='949' r='1.5' opacity='0.9'/%3E%3Ccircle cx='704' cy='143' r='1.3' opacity='0.7'/%3E%3Ccircle cx='114' cy='795' r='1.3' opacity='0.9'/%3E%3Ccircle cx='309' cy='238' r='1.4' opacity='1.0'/%3E%3Ccircle cx='41' cy='30' r='1.1' opacity='0.8'/%3E%3Ccircle cx='662' cy='826' r='1.2' opacity='1.0'/%3E%3Ccircle cx='238' cy='989' r='1.5' opacity='0.8'/%3E%3Ccircle cx='271' cy='14' r='1.1' opacity='0.9'/%3E%3Ccircle cx='902' cy='793' r='1.3' opacity='0.8'/%3E%3Ccircle cx='248' cy='517' r='1.5' opacity='0.8'/%3E%3Ccircle cx='418' cy='180' r='1.3' opacity='0.8'/%3E%3Ccircle cx='61' cy='612' r='1.5' opacity='0.8'/%3E%3C/svg%3E");
-  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1100' height='1100' viewBox='0 0 1100 1100'%3E%3Ccircle cx='476' cy='492' r='1.2' opacity='0.8'/%3E%3Ccircle cx='525' cy='979' r='1.5' opacity='0.8'/%3E%3Ccircle cx='487' cy='852' r='1.1' opacity='0.8'/%3E%3Ccircle cx='674' cy='375' r='1.2' opacity='1.0'/%3E%3Ccircle cx='229' cy='609' r='1.5' opacity='0.7'/%3E%3Ccircle cx='538' cy='256' r='1.3' opacity='0.8'/%3E%3Ccircle cx='110' cy='735' r='1.5' opacity='1.0'/%3E%3Ccircle cx='713' cy='647' r='1.1' opacity='0.8'/%3E%3Ccircle cx='421' cy='344' r='1.3' opacity='0.8'/%3E%3Ccircle cx='428' cy='1017' r='1.3' opacity='0.9'/%3E%3Ccircle cx='347' cy='949' r='1.5' opacity='0.9'/%3E%3Ccircle cx='704' cy='143' r='1.3' opacity='0.7'/%3E%3Ccircle cx='114' cy='795' r='1.3' opacity='0.9'/%3E%3Ccircle cx='309' cy='238' r='1.4' opacity='1.0'/%3E%3Ccircle cx='41' cy='30' r='1.1' opacity='0.8'/%3E%3Ccircle cx='662' cy='826' r='1.2' opacity='1.0'/%3E%3Ccircle cx='238' cy='989' r='1.5' opacity='0.8'/%3E%3Ccircle cx='271' cy='14' r='1.1' opacity='0.9'/%3E%3Ccircle cx='902' cy='793' r='1.3' opacity='0.8'/%3E%3Ccircle cx='248' cy='517' r='1.5' opacity='0.8'/%3E%3Ccircle cx='418' cy='180' r='1.3' opacity='0.8'/%3E%3Ccircle cx='61' cy='612' r='1.5' opacity='0.8'/%3E%3C/svg%3E");
-  -webkit-mask-size: 1100px 1100px;
-  mask-size: 1100px 1100px;
-  animation: dots-twinkle 4s ease-in-out infinite alternate;
+.starfield-parallax-mid {
+  opacity: var(--star-opacity-mid);
 }
 
-/* Deux couches de scintillement supplémentaires, désynchronisées (durées et délais différents) */
-html::before {
-  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1300' height='1300' viewBox='0 0 1300 1300'%3E%3Ccircle cx='716' cy='960' r='1.3'/%3E%3Ccircle cx='24' cy='581' r='1.5'/%3E%3Ccircle cx='347' cy='769' r='1.4'/%3E%3Ccircle cx='1249' cy='420' r='1.4'/%3E%3Ccircle cx='297' cy='1063' r='1.5'/%3E%3Ccircle cx='816' cy='741' r='1.1'/%3E%3Ccircle cx='107' cy='358' r='1.5'/%3E%3Ccircle cx='302' cy='948' r='1.3'/%3E%3Ccircle cx='723' cy='807' r='1.5'/%3E%3Ccircle cx='873' cy='548' r='1.3'/%3E%3C/svg%3E");
-  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1300' height='1300' viewBox='0 0 1300 1300'%3E%3Ccircle cx='716' cy='960' r='1.3'/%3E%3Ccircle cx='24' cy='581' r='1.5'/%3E%3Ccircle cx='347' cy='769' r='1.4'/%3E%3Ccircle cx='1249' cy='420' r='1.4'/%3E%3Ccircle cx='297' cy='1063' r='1.5'/%3E%3Ccircle cx='816' cy='741' r='1.1'/%3E%3Ccircle cx='107' cy='358' r='1.5'/%3E%3Ccircle cx='302' cy='948' r='1.3'/%3E%3Ccircle cx='723' cy='807' r='1.5'/%3E%3Ccircle cx='873' cy='548' r='1.3'/%3E%3C/svg%3E");
-  -webkit-mask-size: 1300px 1300px;
-  mask-size: 1300px 1300px;
-  animation: dots-twinkle 6s ease-in-out -3s infinite alternate;
+.starfield-parallax-near {
+  opacity: var(--star-opacity-near);
 }
 
-html::after {
-  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1000' height='1000' viewBox='0 0 1000 1000'%3E%3Ccircle cx='500' cy='648' r='1.4'/%3E%3Ccircle cx='9' cy='859' r='1.2'/%3E%3Ccircle cx='466' cy='901' r='1.4'/%3E%3Ccircle cx='430' cy='982' r='1.3'/%3E%3Ccircle cx='176' cy='148' r='1.2'/%3E%3Ccircle cx='334' cy='67' r='1.5'/%3E%3Ccircle cx='169' cy='503' r='1.6'/%3E%3Ccircle cx='539' cy='495' r='1.5'/%3E%3Ccircle cx='230' cy='239' r='1.2'/%3E%3Ccircle cx='756' cy='466' r='1.3'/%3E%3C/svg%3E");
-  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1000' height='1000' viewBox='0 0 1000 1000'%3E%3Ccircle cx='500' cy='648' r='1.4'/%3E%3Ccircle cx='9' cy='859' r='1.2'/%3E%3Ccircle cx='466' cy='901' r='1.4'/%3E%3Ccircle cx='430' cy='982' r='1.3'/%3E%3Ccircle cx='176' cy='148' r='1.2'/%3E%3Ccircle cx='334' cy='67' r='1.5'/%3E%3Ccircle cx='169' cy='503' r='1.6'/%3E%3Ccircle cx='539' cy='495' r='1.5'/%3E%3Ccircle cx='230' cy='239' r='1.2'/%3E%3Ccircle cx='756' cy='466' r='1.3'/%3E%3C/svg%3E");
-  -webkit-mask-size: 1000px 1000px;
-  mask-size: 1000px 1000px;
-  animation: dots-twinkle 5s ease-in-out -1.5s infinite alternate;
+.starfield-layer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: calc(100vh + 1700px);
+  background-repeat: repeat;
+  background-position: 0 0;
+  pointer-events: none;
+  transition: none;
+  mix-blend-mode: normal;
 }
 
-@keyframes dots-drift {
+/* Calque 1 : Étoiles lointaines (points 1–1.8 px et micro-auras ≤ 2.8 px) — tuile 480x480 en 2 sous-calques */
+.starfield-layer-far-a {
+  background-size: 480px 480px;
+  background-image:
+    radial-gradient(1px 1px at 46px 54px, var(--star-far-dot) 0%, var(--star-far-dot) 70%, transparent 100%),
+    radial-gradient(1.6px 1.6px at 396px 86px, var(--star-far-dot) 0%, var(--star-far-dot) 70%, transparent 100%),
+    radial-gradient(1.2px 1.2px at 332px 228px, var(--star-far-dot) 0%, var(--star-far-dot) 70%, transparent 100%),
+    radial-gradient(2.8px 2.8px at 268px 394px, var(--star-core) 0px, var(--star-core) 1.05px, var(--star-aura-1) 1.8px, transparent 2.8px);
+  animation:
+    star-drift-480 195s linear infinite,
+    star-fade 6.4s ease-in-out -1.2s infinite;
+}
+
+.starfield-layer-far-b {
+  background-size: 480px 480px;
+  background-image:
+    radial-gradient(1.4px 1.4px at 218px 34px, var(--star-far-dot) 0%, var(--star-far-dot) 70%, transparent 100%),
+    radial-gradient(2.4px 2.4px at 124px 196px, var(--star-core) 0px, var(--star-core) 1px, var(--star-aura-1) 1.6px, transparent 2.4px),
+    radial-gradient(1px 1px at 64px 362px, var(--star-far-dot) 0%, var(--star-far-dot) 70%, transparent 100%),
+    radial-gradient(1.8px 1.8px at 432px 352px, var(--star-far-dot) 0%, var(--star-far-dot) 70%, transparent 100%);
+  animation:
+    star-drift-480 195s linear infinite,
+    star-fade 10.3s ease-in-out -5.7s infinite;
+}
+
+/* Calque 2 : Étoiles intermédiaires (cœurs 1–1.35 px + auras 3.8–7.5 px) — tuile 640x640 en 2 sous-calques */
+.starfield-layer-mid-a {
+  background-size: 640px 640px;
+  background-image:
+    radial-gradient(7.5px 7.5px at 78px 92px, var(--star-core) 0px, var(--star-core) 1.35px, var(--star-aura-1) 2.5px, var(--star-aura-2) 5px, transparent 7.5px),
+    radial-gradient(3.8px 3.8px at 568px 176px, var(--star-core) 0px, var(--star-core) 1px, var(--star-aura-1) 1.8px, var(--star-aura-2) 2.9px, transparent 3.8px),
+    radial-gradient(6px 6px at 468px 412px, var(--star-core) 0px, var(--star-core) 1.2px, var(--star-aura-1) 2.2px, var(--star-aura-2) 4.2px, transparent 6px);
+  animation:
+    star-drift-640 235s linear infinite,
+    star-fade 8.7s ease-in-out -2.9s infinite;
+}
+
+.starfield-layer-mid-b {
+  background-size: 640px 640px;
+  background-image:
+    radial-gradient(4.6px 4.6px at 342px 64px, var(--star-core) 0px, var(--star-core) 1.05px, var(--star-aura-1) 1.9px, var(--star-aura-2) 3.4px, transparent 4.6px),
+    radial-gradient(7px 7px at 186px 328px, var(--star-core) 0px, var(--star-core) 1.3px, var(--star-aura-1) 2.4px, var(--star-aura-2) 4.8px, transparent 7px),
+    radial-gradient(5.4px 5.4px at 114px 556px, var(--star-core) 0px, var(--star-core) 1.15px, var(--star-aura-1) 2.1px, var(--star-aura-2) 3.8px, transparent 5.4px);
+  animation:
+    star-drift-640 235s linear infinite,
+    star-fade 12.9s ease-in-out -8.4s infinite;
+}
+
+/* Calque 3 : Étoiles proches (cœurs 1.15–1.5 px + auras 5.2–9 px) — tuile 780x780 en 2 sous-calques */
+.starfield-layer-near-a {
+  background-size: 780px 780px;
+  background-image:
+    radial-gradient(9px 9px at 124px 136px, var(--star-core) 0px, var(--star-core) 1.5px, var(--star-aura-1) 2.6px, var(--star-aura-2) 5.2px, transparent 9px),
+    radial-gradient(5.2px 5.2px at 664px 368px, var(--star-core) 0px, var(--star-core) 1.15px, var(--star-aura-1) 2px, var(--star-aura-2) 3.6px, transparent 5.2px),
+    radial-gradient(7.8px 7.8px at 512px 672px, var(--star-core) 0px, var(--star-core) 1.4px, var(--star-aura-1) 2.5px, var(--star-aura-2) 4.9px, transparent 7.8px);
+  animation:
+    star-drift-780 275s linear infinite,
+    star-fade 15.1s ease-in-out -4.6s infinite;
+}
+
+.starfield-layer-near-b {
+  background-size: 780px 780px;
+  background-image:
+    radial-gradient(6.4px 6.4px at 492px 88px, var(--star-core) 0px, var(--star-core) 1.25px, var(--star-aura-1) 2.2px, var(--star-aura-2) 4.3px, transparent 6.4px),
+    radial-gradient(8.8px 8.8px at 268px 464px, var(--star-core) 0px, var(--star-core) 1.5px, var(--star-aura-1) 2.6px, var(--star-aura-2) 5.1px, transparent 8.8px);
+  animation:
+    star-drift-780 275s linear infinite,
+    star-fade 17.6s ease-in-out -11.8s infinite;
+}
+
+@keyframes star-drift-480 {
   from {
     transform: translate3d(0, 0, 0);
   }
   to {
-    transform: translate3d(-90px, -60px, 0);
+    transform: translate3d(0, -480px, 0);
   }
 }
 
-@keyframes dots-twinkle {
+@keyframes star-drift-640 {
   from {
-    opacity: calc(var(--dust-opacity) * 0.08);
+    transform: translate3d(0, 0, 0);
   }
   to {
-    opacity: var(--dust-peak);
+    transform: translate3d(0, -640px, 0);
   }
 }
 
-/* Parallaxe au scroll (scroll-driven animations) : chaque calque défile plus lentement que la page,
-   les plus petits / lointains le moins. mask-position + mask-repeat => aucune bordure visible. */
-@keyframes dots-parallax-1 {
+@keyframes star-drift-780 {
   from {
-    -webkit-mask-position: 0 0;
-    mask-position: 0 0;
+    transform: translate3d(0, 0, 0);
   }
   to {
-    -webkit-mask-position: 0 -1000px;
-    mask-position: 0 -1000px;
-  }
-}
-@keyframes dots-parallax-2 {
-  from {
-    -webkit-mask-position: 0 0;
-    mask-position: 0 0;
-  }
-  to {
-    -webkit-mask-position: 0 -1600px;
-    mask-position: 0 -1600px;
-  }
-}
-@keyframes dots-parallax-3 {
-  from {
-    -webkit-mask-position: 0 0;
-    mask-position: 0 0;
-  }
-  to {
-    -webkit-mask-position: 0 -2200px;
-    mask-position: 0 -2200px;
-  }
-}
-@keyframes dots-parallax-4 {
-  from {
-    -webkit-mask-position: 0 0;
-    mask-position: 0 0;
-  }
-  to {
-    -webkit-mask-position: 0 -2800px;
-    mask-position: 0 -2800px;
+    transform: translate3d(0, -780px, 0);
   }
 }
 
-@supports (animation-timeline: scroll()) {
-  body::before {
-    animation: dots-drift 120s linear infinite alternate, dots-parallax-1 linear both;
-    animation-timeline: auto, scroll(root);
+@keyframes star-fade {
+  0%,
+  100% {
+    opacity: 0.08;
   }
-  body::after {
-    animation: dots-twinkle 4s ease-in-out infinite alternate, dots-parallax-2 linear both;
-    animation-timeline: auto, scroll(root);
-  }
-  html::before {
-    animation: dots-twinkle 6s ease-in-out -3s infinite alternate, dots-parallax-3 linear both;
-    animation-timeline: auto, scroll(root);
-  }
-  html::after {
-    animation: dots-twinkle 5s ease-in-out -1.5s infinite alternate, dots-parallax-4 linear both;
-    animation-timeline: auto, scroll(root);
+  50% {
+    opacity: 1;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html::before,
-  html::after,
-  body::before,
-  body::after {
+  .starfield-layer {
     animation: none;
+    opacity: 1;
   }
 }
 

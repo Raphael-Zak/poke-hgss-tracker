@@ -622,10 +622,10 @@ function SalesValidationContent({
       <div
         role="dialog"
         aria-modal="true"
-        className="modal-panel-enter glass-panel relative w-full max-w-6xl rounded-3xl border border-border/60 my-auto h-[92vh] lg:h-[92vh] max-h-[1050px] flex flex-col overflow-hidden"
+        className="modal-panel-enter glass-panel relative w-full max-w-6xl rounded-3xl border border-border/60 my-auto h-auto max-h-[min(92vh,1050px)] flex flex-col overflow-hidden"
       >
         {/* Barre supérieure de la modale */}
-        <div className="flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6 border-b border-border/50 bg-surface/40">
+        <div className="flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6 border-b border-border/50 bg-surface/40 shrink-0">
           <div className="flex items-center gap-3.5">
             <div className="w-10 h-10 rounded-2xl bg-accent/15 border border-accent/30 flex items-center justify-center text-accent shrink-0">
               <Calculator className="w-5 h-5" />
@@ -680,7 +680,7 @@ function SalesValidationContent({
         </div>
 
         {/* Contenu principal scrollable */}
-        <div className="p-5 overflow-y-auto overscroll-contain lg:overflow-hidden space-y-5 flex-1 flex flex-col min-h-0">
+        <div className="p-5 overflow-y-auto overscroll-contain space-y-5 flex-1 flex flex-col min-h-0">
           {error && (
             <div className="p-3.5 rounded-xl bg-negative/15 border border-negative/40 text-xs text-negative flex items-center gap-2 shrink-0">
               <AlertCircle className="w-4 h-4 text-negative shrink-0" />
@@ -753,7 +753,7 @@ function SalesValidationContent({
                   type="button"
                   onClick={handleRunLiveScrape}
                   disabled={scraping || submitting}
-                  className="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-accent-tertiary hover:bg-accent-tertiary/90 active:scale-[0.97] text-accent-foreground transition-all inline-flex items-center gap-1.5 disabled:opacity-50"
+                  className="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-accent hover:bg-accent/90 active:scale-[0.97] text-accent-foreground transition-all inline-flex items-center gap-1.5 disabled:opacity-50"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${scraping ? 'animate-spin' : ''}`} />
                   {scraping ? 'Scan eBay en cours...' : 'Lancer le scraper eBay'}
