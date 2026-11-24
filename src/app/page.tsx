@@ -1,4 +1,4 @@
-import { supabase } from '@/lib/supabase';
+import { supabase, getServiceSupabase } from '@/lib/supabase';
 import { Card, CollectionItem, PriceHistoryItem, CardWithCollection } from '@/types/database';
 import CatalogClient from '@/components/CatalogClient';
 
@@ -6,10 +6,16 @@ import CatalogClient from '@/components/CatalogClient';
 export const dynamic = 'force-dynamic';
 
 async function getCardsWithCollection(): Promise<CardWithCollection[]> {
-  // Récupération parallèle des 51 cartes, des informations de ta collection et de l'historique des prix
+  // Lecture serveur en lecture seule de collection_items via service_role si disponible
+  // (permet l'affichage public complet même si la RLS restreint SELECT aux utilisateurs authentifiés)
+  const collectionClient = process.env.SUPABASE_SERVICE_ROLE_KEY
+    ? getServiceSupabase()
+    : supabase;
+
+  // Récupération parallèle des 51 cartes, des informations de la collection et de l'historique des prix
   const [cardsResult, collectionResult, historyResult] = await Promise.all([
     supabase.from('cards').select('*').order('sort_order', { ascending: true }),
-    supabase.from('collection_items').select('*'),
+    collectionClient.from('collection_items').select('*'),
     supabase
       .from('price_history')
       .select('*')

@@ -93,7 +93,7 @@ export default function CardItem({
         ref={tiltContainerRef}
         onClick={() => onViewDetails?.(card)}
         {...tiltHandlers}
-        className="card-no-callout relative flex items-center justify-center p-1.5 cursor-pointer select-none"
+        className="card-no-callout relative flex items-center justify-center p-0.5 sm:p-1.5 cursor-pointer select-none"
         title={`${card.name} (${card.card_number}) — Voir la courbe de cote et les ${salesCount} vente(s)`}
       >
         <div ref={tiltRef} className="card-tilt w-full">
@@ -106,7 +106,7 @@ export default function CardItem({
                 draggable={false}
                 onError={(e) => handleCardImageError(e.currentTarget, card)}
                 className={`block w-full aspect-[2.5/3.5] object-cover rounded-[4.5%/3.2%] transition-[opacity,filter] duration-300 ${
-                  isAdmin && !isOwned
+                  !isOwned
                     ? 'opacity-80 saturate-[0.80] group-hover:opacity-100 group-hover:saturate-100'
                     : 'opacity-100 saturate-100'
                 }`}
@@ -116,19 +116,74 @@ export default function CardItem({
         </div>
       </div>
 
-      {/* Footer ultra-épuré blindé contre les débordements : Nom, Cote + Tendance, Badge Catégorie & Actions */}
-      <div className="pt-2 px-0.5 sm:px-1 flex flex-col gap-1 min-w-0">
+      {/* Footer mobile compact (< sm) calibré pour 3 colonnes (~110 px de large) */}
+      <div className="sm:hidden pt-1.5 px-0.5 flex flex-col gap-0.5 min-w-0">
+        {/* Ligne 1 : Nom de la carte */}
+        <h3
+          onClick={() => onViewDetails?.(card)}
+          className="text-[11px] font-medium text-foreground group-hover:text-accent transition-colors truncate cursor-pointer"
+          title={card.name}
+        >
+          {card.name}
+        </h3>
+
+        {/* Ligne 2 : Prix à gauche + bouton rapide Admin (+ / ✓) ou indicateur lecture seule Possédée à droite */}
+        <div className="flex items-center justify-between gap-1 min-w-0">
+          <span className="text-[11px] font-semibold font-mono tabular-nums text-accent whitespace-nowrap">
+            {Number(card.current_market_price).toFixed(2)}&nbsp;€
+          </span>
+
+          {isAdmin && onEdit ? (
+            <button
+              type="button"
+              onClick={() => onEdit(card)}
+              title={
+                isOwned
+                  ? 'Possédée — Modifier ma fiche collection'
+                  : 'Manquante — Ajouter à ma collection'
+              }
+              aria-label={
+                isOwned
+                  ? `Modifier la fiche collection de ${card.name}`
+                  : `Ajouter ${card.name} à ma collection`
+              }
+              className={`inline-flex items-center justify-center p-0.5 rounded-md border active:scale-95 transition-all shrink-0 ${
+                isOwned
+                  ? 'bg-accent/15 text-accent border-accent/35 hover:bg-accent hover:text-accent-foreground'
+                  : 'bg-foreground/5 text-muted border-border/70 hover:text-accent hover:border-accent/40'
+              }`}
+            >
+              {isOwned ? (
+                <CheckCircle2 className="w-3 h-3" />
+              ) : (
+                <PlusCircle className="w-3 h-3" />
+              )}
+            </button>
+          ) : isOwned ? (
+            <span
+              title="Carte possédée"
+              aria-label="Carte possédée"
+              className="inline-flex items-center justify-center text-accent shrink-0"
+            >
+              <CheckCircle2 className="w-3 h-3" />
+            </span>
+          ) : null}
+        </div>
+      </div>
+
+      {/* Footer Desktop (sm: et plus) inchangé : Nom, Cote + Tendance, Badge Catégorie & Actions */}
+      <div className="hidden sm:flex pt-2 px-1 flex-col gap-1 min-w-0">
         {/* Ligne 1 : Nom du Pokémon (truncate) + Cote & Flèche de tendance (shrink-0 whitespace-nowrap) */}
-        <div className="flex items-baseline justify-between gap-1.5 sm:gap-2 min-w-0">
+        <div className="flex items-baseline justify-between gap-2 min-w-0">
           <h3
             onClick={() => onViewDetails?.(card)}
-            className="font-bold text-xs sm:text-sm text-foreground group-hover:text-accent transition-colors truncate min-w-0 flex-1 cursor-pointer"
+            className="font-bold text-sm text-foreground group-hover:text-accent transition-colors truncate min-w-0 flex-1 cursor-pointer"
             title={card.name}
           >
             {card.name}
           </h3>
-          <div className="flex items-center gap-0.5 sm:gap-1 shrink-0 whitespace-nowrap">
-            <span className="font-mono tabular-nums text-xs sm:text-sm font-extrabold text-accent whitespace-nowrap">
+          <div className="flex items-center gap-1 shrink-0 whitespace-nowrap">
+            <span className="font-mono tabular-nums text-sm font-extrabold text-accent whitespace-nowrap">
               {Number(card.current_market_price).toFixed(2)}&nbsp;€
             </span>
             {priceTrend && (
@@ -140,9 +195,9 @@ export default function CardItem({
                 }`}
               >
                 {priceTrend.diff > 0 ? (
-                  <TrendingUp className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+                  <TrendingUp className="w-3.5 h-3.5" />
                 ) : (
-                  <TrendingDown className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+                  <TrendingDown className="w-3.5 h-3.5" />
                 )}
               </span>
             )}
@@ -150,15 +205,15 @@ export default function CardItem({
         </div>
 
         {/* Ligne 2 : Badge discret de catégorie + Numéro/Extension + Actions compactes */}
-        <div className="flex items-center justify-between gap-1 sm:gap-2 min-w-0">
-          <div className="flex items-center gap-1 sm:gap-1.5 min-w-0 flex-1 overflow-hidden">
+        <div className="flex items-center justify-between gap-2 min-w-0">
+          <div className="flex items-center gap-1.5 min-w-0 flex-1 overflow-hidden">
             {card.category === 'PRIME' ? (
-              <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-prime/15 text-prime border border-prime/25 shrink-0 whitespace-nowrap">
+              <span className="hidden sm:inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-prime/15 text-prime border border-prime/25 shrink-0 whitespace-nowrap">
                 <Sparkles className="w-2.5 h-2.5 shrink-0" />
                 Prime
               </span>
             ) : (
-              <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-legend/15 text-legend border border-legend/25 shrink-0 whitespace-nowrap">
+              <span className="hidden sm:inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-legend/15 text-legend border border-legend/25 shrink-0 whitespace-nowrap">
                 {card.legend_half === 'HAUT' ? (
                   <>
                     Légende
@@ -176,82 +231,81 @@ export default function CardItem({
             )}
 
             <span
-              className="text-[10px] sm:text-[11px] text-muted truncate min-w-0"
+              className="text-[11px] text-muted truncate min-w-0"
               title={`${card.set_name} • ${card.card_number}`}
             >
               <span className="font-mono font-semibold text-foreground/80 whitespace-nowrap">
                 {card.card_number}
               </span>{' '}
-              <span className="hidden sm:inline">• {card.set_name}</span>
+              <span>• {card.set_name}</span>
             </span>
           </div>
 
           {/* Actions compactes à droite : Historique/Graphique + Statut Possédé / Édition Admin */}
-          <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
+          <div className="flex items-center gap-1 shrink-0">
             {onViewDetails && (
               <button
                 type="button"
                 onClick={() => onViewDetails(card)}
                 title={`Cote & Historique (${salesCount} vente${salesCount > 1 ? 's' : ''})`}
                 aria-label={`Voir la cote et l'historique de ${card.name}`}
-                className="p-1 rounded-lg text-muted hover:text-accent hover:bg-foreground/10 active:scale-95 transition-all shrink-0"
+                className="hidden sm:inline-flex p-1 rounded-lg text-muted hover:text-accent hover:bg-foreground/10 active:scale-95 transition-all shrink-0"
               >
                 <LineChart className="w-3.5 h-3.5" />
               </button>
             )}
 
-            {isAdmin &&
-              (onEdit ? (
-                <button
-                  type="button"
-                  onClick={() => onEdit(card)}
-                  title={
-                    isOwned
-                      ? 'Possédée — Modifier ma fiche collection'
-                      : 'Manquante — Ajouter à ma collection'
-                  }
-                  aria-label={
-                    isOwned
-                      ? `Modifier la fiche collection de ${card.name}`
-                      : `Ajouter ${card.name} à ma collection`
-                  }
-                  className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-lg text-[10px] font-bold border active:scale-95 transition-all shrink-0 ${
-                    isOwned
-                      ? 'bg-accent/15 text-accent border-accent/35 hover:bg-accent hover:text-accent-foreground'
-                      : 'bg-foreground/5 text-muted border-border/70 hover:text-accent hover:border-accent/40'
-                  }`}
-                >
-                  {isOwned ? (
-                    <>
-                      <CheckCircle2 className="w-3 h-3" />
-                      <Edit3 className="w-2.5 h-2.5" />
-                    </>
-                  ) : (
-                    <PlusCircle className="w-3 h-3" />
-                  )}
-                </button>
-              ) : isOwned ? (
-                <span
-                  title="Carte possédée"
-                  aria-label="Carte possédée"
-                  className="inline-flex items-center justify-center p-1 rounded-full text-accent shrink-0"
-                >
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                </span>
-              ) : (
-                <span
-                  title="Carte manquante"
-                  aria-label="Carte manquante"
-                  className="inline-flex items-center justify-center p-1 rounded-full text-muted/50 shrink-0"
-                >
-                  <CircleDashed className="w-3.5 h-3.5" />
-                </span>
-              ))}
+            {isAdmin && onEdit ? (
+              <button
+                type="button"
+                onClick={() => onEdit(card)}
+                title={
+                  isOwned
+                    ? 'Possédée — Modifier ma fiche collection'
+                    : 'Manquante — Ajouter à ma collection'
+                }
+                aria-label={
+                  isOwned
+                    ? `Modifier la fiche collection de ${card.name}`
+                    : `Ajouter ${card.name} à ma collection`
+                }
+                className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-lg text-[10px] font-bold border active:scale-95 transition-all shrink-0 ${
+                  isOwned
+                    ? 'bg-accent/15 text-accent border-accent/35 hover:bg-accent hover:text-accent-foreground'
+                    : 'bg-foreground/5 text-muted border-border/70 hover:text-accent hover:border-accent/40'
+                }`}
+              >
+                {isOwned ? (
+                  <>
+                    <CheckCircle2 className="w-3 h-3" />
+                    <Edit3 className="w-2.5 h-2.5" />
+                  </>
+                ) : (
+                  <PlusCircle className="w-3 h-3" />
+                )}
+              </button>
+            ) : isOwned ? (
+              <span
+                title="Carte possédée"
+                aria-label="Carte possédée"
+                className="inline-flex items-center justify-center p-1 rounded-full text-accent shrink-0"
+              >
+                <CheckCircle2 className="w-3.5 h-3.5" />
+              </span>
+            ) : (
+              <span
+                title="Carte manquante"
+                aria-label="Carte manquante"
+                className="inline-flex items-center justify-center p-1 rounded-full text-muted/50 shrink-0"
+              >
+                <CircleDashed className="w-3.5 h-3.5" />
+              </span>
+            )}
           </div>
         </div>
 
-        {/* Ligne 3 discrète (Admin uniquement si carte possédée) : Prix d'achat & PNL avec whitespace-nowrap */}
-        {isOwned && isAdmin && (
+        {/* Ligne 3 discrète (si carte possédée, Public & Admin) : Prix d'achat & PNL avec whitespace-nowrap */}
+        {isOwned && (
           <div className="pt-1 mt-0.5 border-t border-border/40 flex items-center justify-between gap-2 text-[10px] font-mono tabular-nums text-muted min-w-0">
             <span className="truncate min-w-0">
               Achat :{' '}

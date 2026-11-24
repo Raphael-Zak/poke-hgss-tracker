@@ -57,13 +57,13 @@ const MIN_CARD_WIDTH_PX = 180;
 const GRID_GAP_X_PX = 28;
 
 const EFFECTIVE_GRID_COLS_CLASSES: Record<EffectiveCols, string> = {
-  2: 'grid-cols-2',
-  3: 'grid-cols-2 sm:grid-cols-3',
-  4: 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4',
-  5: 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5',
-  6: 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6',
-  7: 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7',
-  8: 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-8',
+  2: 'grid-cols-3',
+  3: 'grid-cols-3 sm:grid-cols-3',
+  4: 'grid-cols-3 sm:grid-cols-3 md:grid-cols-4',
+  5: 'grid-cols-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5',
+  6: 'grid-cols-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6',
+  7: 'grid-cols-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7',
+  8: 'grid-cols-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-8',
 };
 
 /**
@@ -355,6 +355,10 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
     await supabase.auth.signOut();
     setIsAdmin(false);
     setAdminEmail(null);
+    setEditingCard(null);
+    setIsSalesModalOpen(false);
+    setManualSaleCard(null);
+    setPendingSalesCount(0);
   };
 
   // Mise à jour instantanée d'une carte après sauvegarde dans la modale
@@ -384,16 +388,16 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
     let count = 0;
     if (searchQuery.trim() !== '') count += 1;
     if (categoryFilter !== 'ALL') count += 1;
-    if (isAdmin && ownershipFilter !== 'ALL') count += 1;
+    if (ownershipFilter !== 'ALL') count += 1;
     if (selectedSet !== 'ALL') count += 1;
     if (sortBy !== 'SORT_ORDER') count += 1;
     return count;
-  }, [isAdmin, searchQuery, categoryFilter, ownershipFilter, selectedSet, sortBy]);
+  }, [searchQuery, categoryFilter, ownershipFilter, selectedSet, sortBy]);
 
   const hasFilterCriteria =
     searchQuery.trim() !== '' ||
     categoryFilter !== 'ALL' ||
-    (isAdmin && ownershipFilter !== 'ALL') ||
+    ownershipFilter !== 'ALL' ||
     selectedSet !== 'ALL';
 
   const resetAllFilters = () => {
@@ -420,11 +424,9 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
         if (categoryFilter === 'LEGENDE_HAUT' && card.legend_half !== 'HAUT') return false;
         if (categoryFilter === 'LEGENDE_BAS' && card.legend_half !== 'BAS') return false;
 
-        if (isAdmin) {
-          const isOwned = card.collection?.is_owned ?? false;
-          if (ownershipFilter === 'OWNED' && !isOwned) return false;
-          if (ownershipFilter === 'MISSING' && isOwned) return false;
-        }
+        const isOwned = card.collection?.is_owned ?? false;
+        if (ownershipFilter === 'OWNED' && !isOwned) return false;
+        if (ownershipFilter === 'MISSING' && isOwned) return false;
 
         if (selectedSet !== 'ALL' && card.set_name !== selectedSet) return false;
 
@@ -450,7 +452,7 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
         }
         return 0;
       });
-  }, [isAdmin, cards, searchQuery, categoryFilter, ownershipFilter, selectedSet, sortBy]);
+  }, [cards, searchQuery, categoryFilter, ownershipFilter, selectedSet, sortBy]);
 
   const setOptions = useMemo(
     () => [
@@ -642,52 +644,50 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
         </div>
       </div>
 
-      {/* Filtre de Possession (Admin uniquement) */}
-      {isAdmin && (
-        <div className="space-y-1.5 pt-2.5 border-t border-border/60">
-          <span className="block text-[10px] font-bold uppercase tracking-wider text-muted">
-            Possession
-          </span>
-          <div className="space-y-1.5">
+      {/* Filtre de Possession (visible en Public & Admin) */}
+      <div className="space-y-1.5 pt-2.5 border-t border-border/60">
+        <span className="block text-[10px] font-bold uppercase tracking-wider text-muted">
+          Possession
+        </span>
+        <div className="space-y-1.5">
+          <button
+            type="button"
+            onClick={() => setOwnershipFilter('ALL')}
+            className={`w-full px-2 py-1.5 rounded-xl text-[11px] font-semibold border border-foreground/50 whitespace-nowrap active:scale-[0.97] transition-all text-center ${
+              ownershipFilter === 'ALL'
+                ? 'bg-foreground text-background shadow-sm'
+                : 'bg-transparent text-foreground hover:bg-foreground/10'
+            }`}
+          >
+            Toutes ({counts.total})
+          </button>
+
+          <div className="grid grid-cols-2 gap-1.5">
             <button
               type="button"
-              onClick={() => setOwnershipFilter('ALL')}
-              className={`w-full px-2 py-1.5 rounded-xl text-[11px] font-semibold border border-foreground/50 whitespace-nowrap active:scale-[0.97] transition-all text-center ${
-                ownershipFilter === 'ALL'
-                  ? 'bg-foreground text-background shadow-sm'
-                  : 'bg-transparent text-foreground hover:bg-foreground/10'
+              onClick={() => setOwnershipFilter('OWNED')}
+              className={`px-2 py-1.5 rounded-xl text-[11px] font-semibold border border-accent whitespace-nowrap active:scale-[0.97] transition-all text-center ${
+                ownershipFilter === 'OWNED'
+                  ? 'bg-accent text-accent-foreground shadow-sm'
+                  : 'bg-transparent text-accent hover:bg-accent/15'
               }`}
             >
-              Toutes ({counts.total})
+              Possédées ({counts.owned})
             </button>
-
-            <div className="grid grid-cols-2 gap-1.5">
-              <button
-                type="button"
-                onClick={() => setOwnershipFilter('OWNED')}
-                className={`px-2 py-1.5 rounded-xl text-[11px] font-semibold border border-accent whitespace-nowrap active:scale-[0.97] transition-all text-center ${
-                  ownershipFilter === 'OWNED'
-                    ? 'bg-accent text-accent-foreground shadow-sm'
-                    : 'bg-transparent text-accent hover:bg-accent/15'
-                }`}
-              >
-                Possédées ({counts.owned})
-              </button>
-              <button
-                type="button"
-                onClick={() => setOwnershipFilter('MISSING')}
-                className={`px-2 py-1.5 rounded-xl text-[11px] font-semibold border border-negative whitespace-nowrap active:scale-[0.97] transition-all text-center ${
-                  ownershipFilter === 'MISSING'
-                    ? 'bg-negative text-accent-foreground shadow-sm'
-                    : 'bg-transparent text-negative hover:bg-negative/15'
-                }`}
-              >
-                Manquantes ({counts.missing})
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => setOwnershipFilter('MISSING')}
+              className={`px-2 py-1.5 rounded-xl text-[11px] font-semibold border border-negative whitespace-nowrap active:scale-[0.97] transition-all text-center ${
+                ownershipFilter === 'MISSING'
+                  ? 'bg-negative text-accent-foreground shadow-sm'
+                  : 'bg-transparent text-negative hover:bg-negative/15'
+              }`}
+            >
+              Manquantes ({counts.missing})
+            </button>
           </div>
         </div>
-      )}
+      </div>
 
       {/* Réinitialisation des filtres (affiché uniquement si au moins un filtre est actif) */}
       {activeFiltersCount > 0 && (
@@ -770,9 +770,9 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
       </header>
 
       {/* Conteneur principal Vraie Pleine Largeur (1080p & 1440p) */}
-      <div className="w-full max-w-none px-5 sm:px-6 lg:px-8 xl:px-10 pt-5 sm:pt-6 pb-24 sm:pb-28 space-y-6">
+      <div className="w-full max-w-none px-3 sm:px-6 lg:px-8 xl:px-10 pt-5 sm:pt-6 pb-24 sm:pb-28 space-y-6">
         {/* Bandeau organique Tableau de bord financier & Jauges Master Set */}
-        <DashboardStats cards={cards} isAdmin={isAdmin} />
+        <DashboardStats cards={cards} />
 
         {/* Layout Principal : Sidebar verticale sticky centrée à gauche (Desktop) + Galerie Vitrine */}
         <div className="relative flex items-start">
@@ -894,14 +894,14 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
               </div>
             ) : (
               <div
-                className={`grid ${EFFECTIVE_GRID_COLS_CLASSES[effectiveCols]} gap-x-5 gap-y-7 sm:gap-x-6 sm:gap-y-7 lg:gap-x-7 lg:gap-y-8 xl:gap-x-8 xl:gap-y-9 items-start transition-all duration-300`}
+                className={`grid ${EFFECTIVE_GRID_COLS_CLASSES[effectiveCols]} gap-x-2.5 gap-y-4 sm:gap-x-6 sm:gap-y-7 lg:gap-x-7 lg:gap-y-8 xl:gap-x-8 xl:gap-y-9 items-start transition-all duration-300`}
               >
                 {filteredCards.map((card) => (
                   <CardItem
                     key={card.id}
                     card={card}
                     isAdmin={isAdmin}
-                    onEdit={(selectedCard) => setEditingCard(selectedCard)}
+                    onEdit={isAdmin ? (selectedCard) => setEditingCard(selectedCard) : undefined}
                     onViewDetails={(selectedCard) => setDetailsCardId(selectedCard.id)}
                   />
                 ))}
@@ -979,39 +979,47 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
           onSuccess={() => setIsAdmin(true)}
         />
 
-        {/* Modale d'édition d'une carte de la collection */}
-        <EditCollectionModal
-          card={editingCard}
-          onClose={() => setEditingCard(null)}
-          onSaved={handleCollectionSaved}
-        />
+        {/* Modale d'édition d'une carte de la collection (Admin uniquement) */}
+        {isAdmin && (
+          <EditCollectionModal
+            card={editingCard}
+            onClose={() => setEditingCard(null)}
+            onSaved={handleCollectionSaved}
+          />
+        )}
 
         {/* Modale de détails et graphique d'évolution de la cote (Recharts) */}
         <CardDetailsModal
           card={detailsCard}
           isAdmin={isAdmin}
           onClose={() => setDetailsCardId(null)}
-          onEditCollection={(selectedCard) => setEditingCard(selectedCard)}
-          onAddManualSaleForCard={(selectedCard) => {
-            setManualSaleCard(selectedCard);
-            setIsSalesModalOpen(true);
-          }}
+          onEditCollection={isAdmin ? (selectedCard) => setEditingCard(selectedCard) : undefined}
+          onAddManualSaleForCard={
+            isAdmin
+              ? (selectedCard) => {
+                  setManualSaleCard(selectedCard);
+                  setIsSalesModalOpen(true);
+                }
+              : undefined
+          }
           onHistoryChanged={async () => {
             await refreshCardsAndHistory();
           }}
         />
 
-        {/* Modale Admin : Sas de validation eBay & Pondération des lots */}
-        <SalesValidationModal
-          isOpen={isSalesModalOpen}
-          onClose={() => {
-            setIsSalesModalOpen(false);
-            setManualSaleCard(null);
-          }}
-          cards={cards}
-          initialManualCard={manualSaleCard}
-          onSalesUpdated={refreshCardsAndHistory}
-        />
+        {/* Modale Admin : Sas de validation eBay & Pondération des lots (Admin uniquement) */}
+        {isAdmin && (
+          <SalesValidationModal
+            isOpen={isSalesModalOpen}
+            onClose={() => {
+              setIsSalesModalOpen(false);
+              setManualSaleCard(null);
+            }}
+            cards={cards}
+            initialManualCard={manualSaleCard}
+            onSalesUpdated={refreshCardsAndHistory}
+          />
+        )}
       </div>
     </>
   );

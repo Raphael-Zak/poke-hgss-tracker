@@ -11,17 +11,15 @@ import {
   TrendingUp,
   TrendingDown,
   Coins,
-  Lock,
   ChevronDown,
 } from 'lucide-react';
 
 interface DashboardStatsProps {
   cards: CardWithCollection[];
-  isAdmin: boolean;
 }
 
-export default function DashboardStats({ cards, isAdmin }: DashboardStatsProps) {
-  const [isMobileAdminExpanded, setIsMobileAdminExpanded] = useState(false);
+export default function DashboardStats({ cards }: DashboardStatsProps) {
+  const [isMobileCollectionExpanded, setIsMobileCollectionExpanded] = useState(false);
 
   const stats = useMemo(() => {
     const totalCards = cards.length;
@@ -243,39 +241,36 @@ export default function DashboardStats({ cards, isAdmin }: DashboardStatsProps) 
         className="pointer-events-none absolute -top-24 -right-20 w-72 h-72 rounded-full bg-legend/10 blur-3xl"
       />
 
-      {isAdmin ? (
-        /* ==================== MODE ADMINISTRATEUR ==================== */
-        <>
-          {/* Mobile (< md) : Bandeau marché compact « 1 + 2 » + Accordéon dépliable pour les stats privées */}
-          <div className="relative md:hidden">
-            {mobileMarketBanner}
+      {/* Mobile (< md) : Bandeau marché compact « 1 + 2 » + Accordéon dépliable pour la collection & PNL */}
+      <div className="relative md:hidden">
+        {mobileMarketBanner}
 
-            <button
-              type="button"
-              onClick={() => setIsMobileAdminExpanded((prev) => !prev)}
-              aria-expanded={isMobileAdminExpanded}
-              className="mt-2.5 pt-2.5 border-t border-border/60 w-full flex items-center justify-between gap-2 text-xs font-bold text-foreground hover:text-accent active:scale-[0.99] transition-all"
-            >
-              <span className="inline-flex items-center gap-1.5 truncate">
-                <Lock className="w-3 h-3 text-accent shrink-0" />
-                <span>
-                  Ma collection &amp; PNL ({stats.ownedCount} / {stats.totalCards})
-                </span>
-              </span>
-              <ChevronDown
-                className={`w-4 h-4 text-muted shrink-0 transition-transform duration-300 ease-out ${
-                  isMobileAdminExpanded ? 'rotate-180 text-accent' : ''
-                }`}
-              />
-            </button>
+        <button
+          type="button"
+          onClick={() => setIsMobileCollectionExpanded((prev) => !prev)}
+          aria-expanded={isMobileCollectionExpanded}
+          className="mt-2.5 pt-2.5 border-t border-border/60 w-full flex items-center justify-between gap-2 text-xs font-bold text-foreground hover:text-accent active:scale-[0.99] transition-all"
+        >
+          <span className="inline-flex items-center gap-1.5 truncate">
+            <Coins className="w-3.5 h-3.5 text-accent shrink-0" />
+            <span>
+              Ma collection &amp; PNL ({stats.ownedCount} / {stats.totalCards})
+            </span>
+          </span>
+          <ChevronDown
+            className={`w-4 h-4 text-muted shrink-0 transition-transform duration-300 ease-out ${
+              isMobileCollectionExpanded ? 'rotate-180 text-accent' : ''
+            }`}
+          />
+        </button>
 
-            <div
-              className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out ${
-                isMobileAdminExpanded
-                  ? 'grid-rows-[1fr] opacity-100'
-                  : 'grid-rows-[0fr] opacity-0'
-              }`}
-            >
+        <div
+          className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out ${
+            isMobileCollectionExpanded
+              ? 'grid-rows-[1fr] opacity-100'
+              : 'grid-rows-[0fr] opacity-0'
+          }`}
+        >
               <div className="overflow-hidden">
                 <div className="pt-3 mt-2.5 border-t border-border/60 space-y-3">
                   {/* Valeur de ma collection & Coût total investi côte à côte */}
@@ -484,8 +479,7 @@ export default function DashboardStats({ cards, isAdmin }: DashboardStatsProps) 
             <div className="xl:col-span-3 py-5 md:py-0 md:pb-6 xl:pb-0 md:pl-6 xl:px-6 border-b xl:border-b-0 xl:border-r border-border/60 flex flex-col justify-between space-y-3 min-w-0">
               <div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-accent flex items-center gap-1.5 truncate">
-                    <Lock className="w-3 h-3 shrink-0" />
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-accent truncate">
                     Valeur de ma Collection
                   </span>
                   <Coins className="w-4 h-4 text-accent/80 shrink-0" />
@@ -533,8 +527,7 @@ export default function DashboardStats({ cards, isAdmin }: DashboardStatsProps) 
             <div className="xl:col-span-3 py-5 md:py-0 md:pt-6 xl:pt-0 md:pr-6 xl:px-6 border-b md:border-b-0 md:border-r border-border/60 flex flex-col justify-between space-y-3 min-w-0">
               <div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-accent flex items-center gap-1.5 truncate">
-                    <Lock className="w-3 h-3 shrink-0" />
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-accent truncate">
                     Coût Total Investi
                   </span>
                   <Wallet className="w-4 h-4 text-accent/80 shrink-0" />
@@ -574,11 +567,10 @@ export default function DashboardStats({ cards, isAdmin }: DashboardStatsProps) 
               <div>
                 <div className="flex items-center justify-between gap-2">
                   <span
-                    className={`text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 truncate ${
+                    className={`text-[11px] font-bold uppercase tracking-wider truncate ${
                       isPositivePnl ? 'text-accent' : 'text-negative'
                     }`}
                   >
-                    <Lock className="w-3 h-3 shrink-0" />
                     PNL Latent
                   </span>
                   {isPositivePnl ? (
@@ -711,81 +703,6 @@ export default function DashboardStats({ cards, isAdmin }: DashboardStatsProps) 
             </div>
           </div>
           </div>
-        </>
-      ) : (
-        /* ==================== MODE VISITEUR PUBLIC ==================== */
-        <>
-          {/* Mobile (< md) : Bandeau marché compact « 1 + 2 » */}
-          <div className="relative md:hidden">{mobileMarketBanner}</div>
-
-          {/* Desktop (md: et plus) : Vitrine Marché 3 Colonnes */}
-          <div className="hidden md:grid relative grid-cols-3 divide-x divide-border">
-          {/* Colonne 1 : Valeur Totale · Master Set */}
-          <div className="pb-5 md:pb-0 md:pr-7 flex flex-col justify-between space-y-2.5 min-w-0">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-bold uppercase tracking-widest text-accent-tertiary truncate">
-                Valeur Totale • Master Set ({stats.totalCards} cartes)
-              </span>
-              <Trophy className="w-4 h-4 text-accent shrink-0" />
-            </div>
-            <p className="text-3xl sm:text-4xl font-extrabold font-mono tracking-tight text-foreground whitespace-nowrap">
-              <AnimatedCounter value={stats.totalSetMarketValue} decimals={2} suffix=" €" />
-            </p>
-            <p className="text-xs text-muted font-mono whitespace-nowrap">
-              Moyenne :{' '}
-              <strong className="text-foreground/90 font-semibold">
-                <AnimatedCounter value={stats.avgSetPrice} decimals={2} suffix=" €" />
-              </strong>{' '}
-              / carte
-            </p>
-          </div>
-
-          {/* Colonne 2 : Valeur · Cartes Prime */}
-          <div className="py-5 md:py-0 md:px-7 flex flex-col justify-between space-y-2.5 min-w-0">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-bold uppercase tracking-widest text-prime truncate">
-                Valeur • Cartes Prime ({stats.primeTotal} cartes)
-              </span>
-              <Sparkles className="w-4 h-4 text-prime shrink-0" />
-            </div>
-            <p className="text-3xl sm:text-4xl font-extrabold font-mono tracking-tight text-prime whitespace-nowrap">
-              <AnimatedCounter value={stats.primeMarketValue} decimals={2} suffix=" €" />
-            </p>
-            <p className="text-xs text-muted font-mono whitespace-nowrap">
-              <strong className="text-prime font-semibold">
-                <AnimatedCounter value={stats.primeSharePercent} suffix="%" />
-              </strong>{' '}
-              du set · Moy.{' '}
-              <strong className="text-foreground/90 font-semibold">
-                <AnimatedCounter value={stats.primeAvgPrice} decimals={2} suffix=" €" />
-              </strong>
-            </p>
-          </div>
-
-          {/* Colonne 3 : Valeur · Moitiés Légende */}
-          <div className="pt-5 md:pt-0 md:pl-7 flex flex-col justify-between space-y-2.5 min-w-0">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-bold uppercase tracking-widest text-legend truncate">
-                Valeur • Moitiés Légende ({stats.legendeTotal} cartes)
-              </span>
-              <BookOpen className="w-4 h-4 text-legend shrink-0" />
-            </div>
-            <p className="text-3xl sm:text-4xl font-extrabold font-mono tracking-tight text-legend whitespace-nowrap">
-              <AnimatedCounter value={stats.legendeMarketValue} decimals={2} suffix=" €" />
-            </p>
-            <p className="text-xs text-muted font-mono whitespace-nowrap">
-              <strong className="text-legend font-semibold">
-                <AnimatedCounter value={stats.legendeSharePercent} suffix="%" />
-              </strong>{' '}
-              du set · Moy.{' '}
-              <strong className="text-foreground/90 font-semibold">
-                <AnimatedCounter value={stats.legendeAvgPrice} decimals={2} suffix=" €" />
-              </strong>
-            </p>
-          </div>
-          </div>
-        </>
-      )}
     </section>
   );
 }

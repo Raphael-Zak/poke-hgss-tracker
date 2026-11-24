@@ -31,6 +31,7 @@ import {
   PlusCircle,
   History,
   ShieldCheck,
+  CheckCircle2,
 } from 'lucide-react';
 
 interface CardDetailsModalProps {
@@ -175,11 +176,26 @@ export default function CardDetailsModal({
 
   const isOwned = card.collection?.is_owned ?? false;
   const purchasePrice =
-    isAdmin && isOwned && card.collection?.purchase_price != null
+    isOwned && card.collection?.purchase_price != null
       ? Number(card.collection.purchase_price)
       : null;
+  const purchaseCondition = isOwned ? (card.collection?.condition ?? null) : null;
+  const rawPurchaseDate = isOwned ? (card.collection?.purchase_date ?? null) : null;
+  const formattedPurchaseDate = rawPurchaseDate
+    ? (() => {
+        const d = new Date(rawPurchaseDate);
+        return isNaN(d.getTime())
+          ? rawPurchaseDate
+          : d.toLocaleDateString('fr-FR', {
+              day: '2-digit',
+              month: 'short',
+              year: 'numeric',
+            });
+      })()
+    : null;
 
   const handleDeleteSale = async (sale: PriceHistoryItem) => {
+    if (!isAdmin) return;
     if (sortedHistory.length <= 1) {
       setError(
         'Impossible de supprimer le dernier point d’historique (une carte doit conserver au moins une référence de prix).'
@@ -275,6 +291,13 @@ export default function CardDetailsModal({
                 <span className="text-xs font-mono font-semibold text-foreground bg-foreground/10 px-2 py-0.5 rounded-md">
                   {card.set_name} • {card.card_number}
                 </span>
+
+                {isOwned && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-accent/15 text-accent border border-accent/30">
+                    <CheckCircle2 className="w-3 h-3" />
+                    Possédée
+                  </span>
+                )}
               </div>
 
               <h2 className="text-lg sm:text-2xl font-extrabold text-foreground leading-tight">
@@ -313,26 +336,41 @@ export default function CardDetailsModal({
                   </span>
                 </div>
 
-                {purchasePrice !== null && (
+                {isOwned && (purchasePrice !== null || purchaseCondition || formattedPurchaseDate) && (
                   <>
                     <div className="h-7 w-px bg-border/60 hidden sm:block" />
                     <div>
                       <span className="text-[11px] uppercase tracking-wider text-accent/80 block">
-                        Mon prix d&apos;achat (Admin)
+                        Prix d&apos;achat
                       </span>
-                      <span className="text-sm font-bold font-mono tabular-nums text-foreground">
-                        {purchasePrice.toFixed(2)} €{' '}
-                        <span
-                          className={
-                            currentPrice - purchasePrice >= 0
-                              ? 'text-accent'
-                              : 'text-negative'
-                          }
-                        >
-                          ({currentPrice - purchasePrice >= 0 ? '+' : ''}
-                          {(currentPrice - purchasePrice).toFixed(2)} €)
-                        </span>
-                      </span>
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        {purchasePrice !== null && (
+                          <span className="text-sm font-bold font-mono tabular-nums text-foreground">
+                            {purchasePrice.toFixed(2)} €{' '}
+                            <span
+                              className={
+                                currentPrice - purchasePrice >= 0
+                                  ? 'text-accent'
+                                  : 'text-negative'
+                              }
+                            >
+                              ({currentPrice - purchasePrice >= 0 ? '+' : ''}
+                              {(currentPrice - purchasePrice).toFixed(2)} €)
+                            </span>
+                          </span>
+                        )}
+                        {purchaseCondition && (
+                          <span className="text-[11px] font-semibold text-foreground bg-surface px-2 py-0.5 rounded border border-border">
+                            {purchaseCondition}
+                          </span>
+                        )}
+                        {formattedPurchaseDate && (
+                          <span className="text-[11px] text-muted inline-flex items-center gap-1 whitespace-nowrap">
+                            <Calendar className="w-3 h-3 shrink-0" />
+                            {formattedPurchaseDate}
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </>
                 )}
@@ -559,7 +597,7 @@ export default function CardDetailsModal({
                         stroke="var(--accent-secondary)"
                         strokeDasharray="4 4"
                         label={{
-                          value: `Mon achat (${purchasePrice.toFixed(2)}€)`,
+                          value: `Achat (${purchasePrice.toFixed(2)}€)`,
                           position: 'insideTopRight',
                           fill: 'var(--accent-secondary)',
                           fontSize: 11,
