@@ -304,7 +304,7 @@ export default function DashboardStats({ cards }: DashboardStatsProps) {
                         <AnimatedCounter value={stats.totalInvested} decimals={2} suffix=" €" />
                       </p>
                       <p className="text-[10px] text-muted font-mono truncate">
-                        {stats.pricedOwnedCount} / {stats.ownedCount} pricée
+                        {stats.pricedOwnedCount} / {stats.ownedCount} cotée
                         {stats.ownedCount > 1 ? 's' : ''}
                       </p>
                     </div>
@@ -562,7 +562,7 @@ export default function DashboardStats({ cards }: DashboardStatsProps) {
               </div>
 
               <div className="pt-2 border-t border-border/50 flex items-center justify-between gap-2 text-xs text-muted">
-                <span className="truncate">Fiches pricées</span>
+                <span className="truncate">Cartes cotées</span>
                 <span className="font-semibold font-mono text-foreground shrink-0 whitespace-nowrap">
                   <AnimatedCounter value={stats.pricedOwnedCount} /> / {stats.ownedCount}
                 </span>
@@ -625,7 +625,7 @@ export default function DashboardStats({ cards }: DashboardStatsProps) {
               <div className="pt-2 border-t border-border/50 flex items-center justify-between gap-2 text-xs text-muted">
                 <span className="truncate">Base de calcul</span>
                 <span className="font-semibold font-mono text-foreground shrink-0 whitespace-nowrap">
-                  {stats.pricedOwnedCount} carte{stats.pricedOwnedCount > 1 ? 's' : ''} pricée
+                  {stats.pricedOwnedCount} carte{stats.pricedOwnedCount > 1 ? 's' : ''} cotée
                   {stats.pricedOwnedCount > 1 ? 's' : ''}
                 </span>
               </div>

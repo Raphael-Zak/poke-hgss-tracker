@@ -1,99 +1,36 @@
 import fs from 'fs';
 import path from 'path';
 import { chromium } from 'playwright';
-import type { SupabaseClient } from '@supabase/supabase-js';
 import { Card } from '@/types/database';
 import { getServiceSupabase } from '@/lib/supabase';
+import {
+  buildEbaySoldSearchUrl,
+  buildSearchQueryForCard,
+  evaluateListingForCard,
+  parseFrenchEbayDate,
+  parseFrenchEbayPrice,
+  writeLastScrapeHealth,
+  type RawEbayScrapedItem,
+  type ScrapeHealthStatus,
+} from '@/lib/ebay-filtering';
 
-export type ScrapeHealthStatus = 'OK' | 'CAPTCHA' | 'ERREUR';
-
-export interface ScrapeHealthSnapshot {
-  completedAt: string;
-  status: ScrapeHealthStatus;
-  cardsScanned: number;
-  rawListingsFound: number;
-  filteredOutCount: number;
-  alreadyExistingCount: number;
-  insertedCount: number;
-  captchaDetected: boolean;
-  errorCount: number;
-  errors?: string[];
-}
-
-interface ScraperHealthRow {
-  id: string;
-  status: string;
-  captcha_detected: boolean;
-  cards_scanned: number;
-  raw_listings_found: number;
-  filtered_out_count: number;
-  already_existing_count: number;
-  inserted_count: number;
-  errors: string[] | null;
-  completed_at: string;
-}
-
-export async function readLastScrapeHealth(
-  client?: SupabaseClient
-): Promise<ScrapeHealthSnapshot | null> {
-  try {
-    const supabase = client ?? getServiceSupabase();
-    const { data, error } = await supabase
-      .from('scraper_health')
-      .select('*')
-      .eq('id', 'ebay')
-      .maybeSingle();
-
-    if (error || !data) return null;
-    const row = data as ScraperHealthRow;
-    const errors = Array.isArray(row.errors) ? row.errors : [];
-
-    return {
-      completedAt: row.completed_at,
-      status: (row.status as ScrapeHealthStatus) || 'OK',
-      cardsScanned: row.cards_scanned ?? 0,
-      rawListingsFound: row.raw_listings_found ?? 0,
-      filteredOutCount: row.filtered_out_count ?? 0,
-      alreadyExistingCount: row.already_existing_count ?? 0,
-      insertedCount: row.inserted_count ?? 0,
-      captchaDetected: Boolean(row.captcha_detected),
-      errorCount: errors.length,
-      errors,
-    };
-  } catch {
-    return null;
-  }
-}
-
-export async function writeLastScrapeHealth(
-  snapshot: ScrapeHealthSnapshot,
-  client?: SupabaseClient
-): Promise<void> {
-  try {
-    const supabase = client ?? getServiceSupabase();
-    const { error } = await supabase.from('scraper_health').upsert(
-      {
-        id: 'ebay',
-        status: snapshot.status,
-        captcha_detected: snapshot.captchaDetected,
-        cards_scanned: snapshot.cardsScanned,
-        raw_listings_found: snapshot.rawListingsFound,
-        filtered_out_count: snapshot.filteredOutCount,
-        already_existing_count: snapshot.alreadyExistingCount,
-        inserted_count: snapshot.insertedCount,
-        errors: snapshot.errors ?? [],
-        completed_at: snapshot.completedAt,
-      },
-      { onConflict: 'id' }
-    );
-
-    if (error) {
-      console.warn('⚠️ Impossible d’enregistrer scraper_health dans Supabase :', error.message);
-    }
-  } catch (err) {
-    console.warn('⚠️ Erreur écriture scraper_health :', err);
-  }
-}
+export {
+  buildEbaySoldSearchUrl,
+  buildSearchQueryForCard,
+  detectConditionLabel,
+  evaluateListingForCard,
+  extractEbayItemId,
+  normalizeText,
+  parseFrenchEbayDate,
+  parseFrenchEbayPrice,
+  processAndImportCardListings,
+  readLastScrapeHealth,
+  writeLastScrapeHealth,
+  type RawEbayScrapedItem,
+  type RawScrapedListingInput,
+  type ScrapeHealthSnapshot,
+  type ScrapeHealthStatus,
+} from '@/lib/ebay-filtering';
 
 function findLocalWindowsBrowserExecutable(): string | undefined {
   if (process.platform !== 'win32') return undefined;
@@ -109,16 +46,6 @@ function findLocalWindowsBrowserExecutable(): string | undefined {
     'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
   ];
   return candidates.find((c) => fs.existsSync(c));
-}
-
-export interface RawEbayScrapedItem {
-  ebayItemId: string;
-  title: string;
-  priceText: string;
-  dateText: string;
-  conditionText: string | null;
-  itemUrl: string;
-  imageUrl: string | null;
 }
 
 export interface ScrapeResultSummary {
@@ -141,343 +68,9 @@ export interface ScrapeResultSummary {
   errors: string[];
 }
 
-// Exclusions strictes : cartes gradées / boîtiers
-const GRADED_REGEX =
-  /\b(pca|psa|bgs|beckett|cgc|sgc|sfg|ccc|ace|collect\s*aura|grad[eé]e?s?|graded|slab|bo[iî]tier|grade\s*\d+)\b/i;
-
-// Exclusions strictes : langues étrangères
-const FOREIGN_LANG_REGEX =
-  /\b(us|usa|en|eng|english|anglais|anglaise|jap|jp|jpn|japonais|japonaise|japanese|ita|italien|italiano|de|deutsch|allemand|esp|espagnol|spanish|korean|cor[eé]en|1st\s*edition)\b/i;
-
-// Exclusions strictes : états Poor/Played, faux produits, accessoires
-const EXCLUDED_ITEMS_REGEX =
-  /\b(poor|heavy\s*played|\bhp\b|\bmp\b|damaged|ab[iî]m[eé]e?s?|mauvais\s*[eé]tat|pli[eé]e?|d[eé]chir[eé]e?|proxy|custom|fake|fausse|repro|vide|empty|booster\s*vide|box\s*vide|jumbo|oversize|classeur|portfolio|deck\s*box|sleeve|prot[eè]ge|code\s*online|tcg\s*live)\b/i;
-
-// Marqueurs spécifiques aux rééditions 30 ans (Collection Classique)
-const ANNIVERSARY_30_REGEX =
-  /\b(30\s*ans|30e|30ème|30eme|30th|collection\s*classique|celebrations\s*30)\b/i;
-
-// Détection de lots dans le titre
-const LOT_KEYWORDS_REGEX =
-  /\b(lot|bundle|duo|complet|paire|haut\s*(\+|&|et)\s*bas|top\s*(&|and)\s*bottom|x\s*2|2\s*cartes|3\s*cartes|4\s*cartes|plusieurs\s*cartes|set\s*complet)\b/i;
-
-const FRENCH_MONTHS: Record<string, string> = {
-  janv: '01',
-  janvier: '01',
-  févr: '02',
-  fevr: '02',
-  février: '02',
-  fevrier: '02',
-  mars: '03',
-  avr: '04',
-  avril: '04',
-  mai: '05',
-  juin: '06',
-  juil: '07',
-  juillet: '07',
-  août: '08',
-  aout: '08',
-  sept: '09',
-  septembre: '09',
-  oct: '10',
-  octobre: '10',
-  nov: '11',
-  novembre: '11',
-  déc: '12',
-  dec: '12',
-  décembre: '12',
-  decembre: '12',
-};
-
-export function normalizeText(str: string): string {
-  return str
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase();
-}
-
-export function buildEbaySoldSearchUrl(query: string): string {
-  const cleanQuery = query.trim();
-  const params = new URLSearchParams({
-    _nkw: cleanQuery,
-    LH_Sold: '1',
-    LH_Complete: '1',
-    _sop: '13', // Tri : ventes les plus récentes
-  });
-  return `https://www.ebay.fr/sch/i.html?${params.toString()}`;
-}
-
-export function parseFrenchEbayPrice(priceText: string): number | null {
-  if (!priceText) return null;
-  // Ignorer les fourchettes de prix ("15,00 EUR à 45,00 EUR")
-  if (/\b(à|a|to)\b/i.test(priceText)) return null;
-
-  const cleaned = priceText
-    .replace(/\s+/g, '')
-    .replace(/,/g, '.')
-    .replace(/[^0-9.]/g, '');
-
-  const parsed = parseFloat(cleaned);
-  if (isNaN(parsed) || parsed <= 0) return null;
-  return Number(parsed.toFixed(2));
-}
-
-export function parseFrenchEbayDate(dateText: string): string {
-  if (!dateText) return new Date().toISOString().split('T')[0];
-
-  // Ex: "Vendu le 10 nov. 2026" ou "10 novembre 2026"
-  const match = dateText
-    .toLowerCase()
-    .match(/(\d{1,2})\s+([a-zéû.]+)\s+(\d{4})/i);
-
-  if (match) {
-    const day = match[1].padStart(2, '0');
-    const rawMonth = match[2].replace(/\./g, '');
-    const year = match[3];
-    const month = FRENCH_MONTHS[rawMonth];
-    if (month) {
-      return `${year}-${month}-${day}`;
-    }
-  }
-
-  return new Date().toISOString().split('T')[0];
-}
-
-export function detectConditionLabel(
-  title: string,
-  rawCondition: string | null
-): string | null {
-  const combined = `${title} ${rawCondition || ''}`;
-
-  if (EXCLUDE_CONDITION_CHECK(combined)) {
-    return 'EXCLUDED';
-  }
-
-  if (/\b(mint|neuf|gem\s*mint|parfait\s*[eé]tat)\b/i.test(combined) && !/\bnear\s*mint\b/i.test(combined)) {
-    return 'Mint';
-  }
-  if (/\b(near\s*mint|\bnm\b|proche\s*du\s*neuf|quasi\s*neuf)\b/i.test(combined)) {
-    return 'Near Mint';
-  }
-  if (/\b(excellent|\bexc\b|\bex\b)\b/i.test(combined)) {
-    return 'Excellent';
-  }
-  if (/\b(tr[eè]s\s*bon\s*[eé]tat|\btbe\b|very\s*good)\b/i.test(combined)) {
-    return 'Très bon état';
-  }
-  if (/\b(bon\s*[eé]tat|\bbe\b|good|correct)\b/i.test(combined)) {
-    return 'Bon état';
-  }
-
-  return rawCondition ? rawCondition.trim() : 'Très bon état';
-}
-
-function EXCLUDE_CONDITION_CHECK(text: string): boolean {
-  return /\b(poor|played|light\s*played|heavy\s*played|damaged|ab[iî]m[eé]e?s?|mauvais\s*[eé]tat|pour\s*pi[eè]ces)\b/i.test(
-    text
-  );
-}
-
 /**
- * Vérifie si une annonce eBay est valide pour la carte ciblée et détecte les lots éventuels
- */
-export function evaluateListingForCard(
-  title: string,
-  conditionText: string | null,
-  targetCard: Card,
-  allCards: Card[]
-): {
-  isValid: boolean;
-  reason?: string;
-  conditionLabel: string | null;
-  isLotSuspected: boolean;
-  matchedCardIds: string[];
-} {
-  if (!title || title.toLowerCase().includes('shop on ebay')) {
-    return {
-      isValid: false,
-      reason: 'Titre invalide ou placeholder eBay',
-      conditionLabel: null,
-      isLotSuspected: false,
-      matchedCardIds: [],
-    };
-  }
-
-  // 1. Exclusion stricte des cartes gradées (PCA, PSA, BGS, CGC...)
-  if (GRADED_REGEX.test(title)) {
-    return {
-      isValid: false,
-      reason: 'Carte gradée exclue (PCA/PSA/BGS/CGC)',
-      conditionLabel: null,
-      isLotSuspected: false,
-      matchedCardIds: [],
-    };
-  }
-
-  // 2. Exclusion des langues étrangères
-  if (FOREIGN_LANG_REGEX.test(title)) {
-    return {
-      isValid: false,
-      reason: 'Langue étrangère détectée',
-      conditionLabel: null,
-      isLotSuspected: false,
-      matchedCardIds: [],
-    };
-  }
-
-  // 3. Exclusion des mauvais états (Poor/Played) et faux produits
-  if (EXCLUDED_ITEMS_REGEX.test(title)) {
-    return {
-      isValid: false,
-      reason: 'État Poor/Played ou article exclu',
-      conditionLabel: null,
-      isLotSuspected: false,
-      matchedCardIds: [],
-    };
-  }
-
-  const conditionLabel = detectConditionLabel(title, conditionText);
-  if (conditionLabel === 'EXCLUDED') {
-    return {
-      isValid: false,
-      reason: 'État Poor/Played détecté dans le badge condition',
-      conditionLabel: null,
-      isLotSuspected: false,
-      matchedCardIds: [],
-    };
-  }
-
-  // 4. Isolation stricte des rééditions 30 ans vs cartes originales du bloc Triomphe
-  const isTarget30Ans = targetCard.id.startsWith('cel30c-');
-  const has30AnsKeyword = ANNIVERSARY_30_REGEX.test(title);
-
-  if (isTarget30Ans && !has30AnsKeyword) {
-    return {
-      isValid: false,
-      reason: 'Carte 30 ans ciblée mais annonce sans mention "30 ans / Classique"',
-      conditionLabel: null,
-      isLotSuspected: false,
-      matchedCardIds: [],
-    };
-  }
-
-  if (!isTarget30Ans && has30AnsKeyword) {
-    return {
-      isValid: false,
-      reason: 'Mention "30 ans" exclue pour ne pas polluer la carte originale HGSS',
-      conditionLabel: null,
-      isLotSuspected: false,
-      matchedCardIds: [],
-    };
-  }
-
-  // 5. Vérification de la présence du nom du Pokémon de base dans le titre
-  const basePokemonName = normalizeText(
-    targetCard.name
-      .replace(/\(.*\)/g, '')
-      .replace(/l[eé]gende/gi, '')
-      .replace(/prime/gi, '')
-      .split(/\s+et\s+|\s*&\s*/i)[0]
-      .trim()
-  );
-
-  const normalizedTitle = normalizeText(title);
-  if (basePokemonName && !normalizedTitle.includes(basePokemonName)) {
-    return {
-      isValid: false,
-      reason: `Nom du Pokémon (${basePokemonName}) absent du titre`,
-      conditionLabel: null,
-      isLotSuspected: false,
-      matchedCardIds: [],
-    };
-  }
-
-  // 6. Détection intelligente des cartes associées et des lots
-  const matchedSet = new Set<string>([targetCard.id]);
-  let isLotSuspected = LOT_KEYWORDS_REGEX.test(title);
-
-  // Si c'est une moitié de Légende, vérifier si l'autre moitié est incluse dans la vente (Duo complet)
-  if (targetCard.category === 'LEGENDE' && targetCard.legend_pair_id) {
-    const pairCard = allCards.find((c) => c.id === targetCard.legend_pair_id);
-    if (pairCard) {
-      const pairNumPrefix = pairCard.card_number.split('/')[0].trim();
-      const targetNumPrefix = targetCard.card_number.split('/')[0].trim();
-
-      const hasBothNumbers =
-        normalizedTitle.includes(targetNumPrefix) &&
-        normalizedTitle.includes(pairNumPrefix);
-      const hasDuoKeywords =
-        /\b(duo|complet|compl[eè]te|paire|haut\s*(\+|&|et)\s*bas|2\s*cartes)\b/i.test(
-          title
-        );
-
-      if (hasBothNumbers || hasDuoKeywords) {
-        matchedSet.add(pairCard.id);
-        isLotSuspected = true;
-      } else if (targetCard.legend_half === 'HAUT') {
-        // Si on cherche uniquement le HAUT mais que l'annonce indique explicitement BAS seul
-        const mentionsBasOnly =
-          (/\b(bas|bottom)\b/i.test(title) && !/\b(haut|top)\b/i.test(title)) ||
-          (normalizedTitle.includes(pairCard.card_number.toLowerCase()) &&
-            !normalizedTitle.includes(targetCard.card_number.toLowerCase()));
-        if (mentionsBasOnly) {
-          return {
-            isValid: false,
-            reason: 'Annonce concernant uniquement la moitié BAS',
-            conditionLabel: null,
-            isLotSuspected: false,
-            matchedCardIds: [],
-          };
-        }
-      } else if (targetCard.legend_half === 'BAS') {
-        const mentionsHautOnly =
-          (/\b(haut|top)\b/i.test(title) && !/\b(bas|bottom)\b/i.test(title)) ||
-          (normalizedTitle.includes(pairCard.card_number.toLowerCase()) &&
-            !normalizedTitle.includes(targetCard.card_number.toLowerCase()));
-        if (mentionsHautOnly) {
-          return {
-            isValid: false,
-            reason: 'Annonce concernant uniquement la moitié HAUT',
-            conditionLabel: null,
-            isLotSuspected: false,
-            matchedCardIds: [],
-          };
-        }
-      }
-    }
-  }
-
-  // Recherche d'autres cartes des 51 présentes dans le titre (cas de lots multi-Prime ou multi-Légende)
-  for (const otherCard of allCards) {
-    if (otherCard.id === targetCard.id) continue;
-    const otherIs30Ans = otherCard.id.startsWith('cel30c-');
-    if (otherIs30Ans !== has30AnsKeyword) continue;
-
-    const cleanOtherNumber = otherCard.card_number
-      .replace(/\(30 ans\)/i, '')
-      .trim()
-      .toLowerCase();
-
-    if (cleanOtherNumber && normalizedTitle.includes(cleanOtherNumber)) {
-      matchedSet.add(otherCard.id);
-      isLotSuspected = true;
-    }
-  }
-
-  if (matchedSet.size > 1) {
-    isLotSuspected = true;
-  }
-
-  return {
-    isValid: true,
-    conditionLabel,
-    isLotSuspected,
-    matchedCardIds: Array.from(matchedSet),
-  };
-}
-
-/**
- * Exécute le scraping Playwright sur eBay FR pour une liste de cartes et insère les nouvelles ventes dans pending_scraped_sales
+ * Exécute le scraping Playwright sur eBay FR pour une liste de cartes (CLI legacy).
+ * En production, le flux principal passe désormais par l'extension Brave MV3 + `/api/extension/*`.
  */
 export async function runEbayScraperForCards(
   cardsToScrape: Card[],
@@ -489,7 +82,6 @@ export async function runEbayScraperForCards(
 
   const supabase = getServiceSupabase();
 
-  // Récupération de tous les ebay_item_id déjà connus pour éviter tout doublon
   const { data: existingRows, error: existingErr } = await supabase
     .from('pending_scraped_sales')
     .select('ebay_item_id');
@@ -552,51 +144,90 @@ export async function runEbayScraperForCards(
       const card = cardsToScrape[i];
       summary.cardsScanned++;
 
-      const url = buildEbaySoldSearchUrl(card.ebay_search_query);
+      const searchQuery = buildSearchQueryForCard(card);
+      const url = buildEbaySoldSearchUrl(searchQuery);
 
       try {
         await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 25000 });
-        await page.waitForSelector('ul.srp-results, .s-item, .srp-river-results', {
-          timeout: 8000,
-        }).catch(() => null);
+        await page
+          .waitForSelector('ul.srp-results, .s-card, .s-item, .srp-river-results', {
+            timeout: 8000,
+          })
+          .catch(() => null);
 
-        // Détection explicite d'un blocage / CAPTCHA anti-bot eBay
-        const isCaptchaPage = await page.evaluate(() => {
+        const pageDiagnostics = await page.evaluate(() => {
           const href = window.location.href.toLowerCase();
-          if (href.includes('/splashui/captcha') || href.includes('/captcha')) {
-            return true;
-          }
-          if (
-            document.querySelector(
-              '#captcha-form, iframe[src*="captcha"], .g-recaptcha, #px-captcha'
-            )
-          ) {
-            return true;
-          }
-          const snippet = `${document.title} ${document.body?.innerText?.slice(0, 1200) || ''}`;
-          return /pardon our interruption|verify you are human|v[eé]rifier que vous [eê]tes humain|security measure/i.test(
-            snippet
+          const pageTitle = (document.title || '').trim();
+          const bodyText = (document.body?.innerText || '').slice(0, 1500);
+          const snippet = `${pageTitle} ${bodyText}`;
+
+          const isCaptcha =
+            href.includes('/splashui/captcha') ||
+            href.includes('/captcha') ||
+            Boolean(
+              document.querySelector(
+                '#captcha-form, iframe[src*="captcha"], .g-recaptcha, #px-captcha'
+              )
+            ) ||
+            /pardon our interruption|verify you are human|v[eé]rifier que vous [eê]tes humain|security measure/i.test(
+              snippet
+            );
+
+          const isBlockedErrorPage =
+            /error page\s*\|\s*ebay|something went wrong on our end|access denied|service unavailable|une erreur s['’]est produite/i.test(
+              snippet
+            );
+
+          const hasResultsContainer = Boolean(
+            document.querySelector('ul.srp-results, .srp-river-results')
           );
+
+          const hasLegitZeroResults =
+            /0\s+r[eé]sultat|aucun\s+r[eé]sultat|no exact matches found|0 results/i.test(
+              bodyText
+            );
+
+          return {
+            pageTitle,
+            isCaptcha,
+            isBlockedErrorPage,
+            hasResultsContainer,
+            hasLegitZeroResults,
+          };
         });
 
-        if (isCaptchaPage) {
+        if (pageDiagnostics.isCaptcha || pageDiagnostics.isBlockedErrorPage) {
           summary.captchaDetected = true;
           summary.status = 'CAPTCHA';
+          const reasonPrefix = pageDiagnostics.isCaptcha
+            ? '[CAPTCHA] Blocage anti-bot eBay détecté'
+            : '[BLOQUÉ PAR EBAY] Page d’erreur anti-bot renvoyée par eBay';
           summary.errors.push(
-            `[CAPTCHA] Blocage anti-bot eBay détecté sur ${card.id} (${card.name}).`
+            `${reasonPrefix} sur ${card.id} (${card.name}) — titre: "${pageDiagnostics.pageTitle}".`
           );
           break;
         }
 
-        // Extraction DOM des annonces situées avant toute section " Résultats correspondant à moins de mots "
+        if (!pageDiagnostics.hasResultsContainer && !pageDiagnostics.hasLegitZeroResults) {
+          summary.errors.push(
+            `[ERREUR SÉLECTEUR] Conteneur de résultats eBay absent sur ${card.id} (${card.name}) — titre: "${pageDiagnostics.pageTitle}".`
+          );
+          continue;
+        }
+
         const rawItems: RawEbayScrapedItem[] = await page.evaluate((limit: number) => {
           const results: RawEbayScrapedItem[] = [];
-          const listElements = Array.from(
-            document.querySelectorAll('ul.srp-results > li')
-          );
+          const listElements = Array.from(document.querySelectorAll('ul.srp-results > li'));
+          const candidateElements =
+            listElements.length > 0
+              ? listElements
+              : Array.from(
+                  document.querySelectorAll(
+                    '.srp-river-results li.s-card, .srp-river-results li.s-item'
+                  )
+                );
 
-          for (const el of listElements) {
-            // Arrêter dès qu'eBay affiche le séparateur de résultats approximatifs ("moins de mots")
+          for (const el of candidateElements) {
             if (
               el.classList.contains('srp-river-answer--REWRITE_START') ||
               el.textContent?.includes('Résultats correspondant à moins de mots') ||
@@ -605,27 +236,46 @@ export async function runEbayScraperForCards(
               break;
             }
 
-            if (!el.classList.contains('s-item')) continue;
+            const isCardLayout =
+              el.classList.contains('s-card') || Boolean(el.querySelector('.s-card__title'));
+            const isLegacyItemLayout = el.classList.contains('s-item');
+            if (!isCardLayout && !isLegacyItemLayout) continue;
 
-            const linkEl = el.querySelector('a.s-item__link') as HTMLAnchorElement | null;
-            const titleEl = el.querySelector('.s-item__title');
-            const priceEl = el.querySelector('.s-item__price');
+            const linkEl = (el.querySelector('a.s-card__link') ||
+              el.querySelector('a.s-item__link') ||
+              el.querySelector('a[href*="/itm/"]')) as HTMLAnchorElement | null;
+            const titleEl =
+              el.querySelector('.s-card__title') || el.querySelector('.s-item__title');
+            const priceEl =
+              el.querySelector('.s-card__price') || el.querySelector('.s-item__price');
             const dateEl =
+              el.querySelector('.s-card__caption') ||
               el.querySelector('.s-item__caption--signal') ||
               el.querySelector('.s-item__title--tag') ||
-              el.querySelector('.s-item__endedDate');
-            const condEl = el.querySelector('.SECONDARY_INFO');
-            const imgEl = el.querySelector('.s-item__image-img') as HTMLImageElement | null;
+              el.querySelector('.s-item__endedDate') ||
+              el.querySelector('.POSITIVE');
+            const condEl =
+              el.querySelector('.s-card__subtitle') || el.querySelector('.SECONDARY_INFO');
+            const imgEl = (el.querySelector('img.s-card__image') ||
+              el.querySelector('.s-item__image-img') ||
+              el.querySelector('img')) as HTMLImageElement | null;
 
             if (!linkEl || !titleEl || !priceEl) continue;
 
             const href = linkEl.href || '';
-            const idMatch = href.match(/\/itm\/(\d+)/) || el.getAttribute('data-view')?.match(/iid:(\d+)/);
+            const idMatch =
+              href.match(/\/itm\/(\d+)/) ||
+              el.getAttribute('data-listingid')?.match(/^(\d+)$/) ||
+              el.getAttribute('data-view')?.match(/iid:(\d+)/);
             const ebayItemId = idMatch ? idMatch[1] : '';
             if (!ebayItemId) continue;
 
-            const title = (titleEl.textContent || '')
+            const titleClone = titleEl.cloneNode(true) as HTMLElement;
+            titleClone.querySelectorAll('.clipped').forEach((n) => n.remove());
+            const title = (titleClone.textContent || '')
               .replace(/^Nouvelle annonce\s*/i, '')
+              .replace(/La page s['’]ouvre dans une nouvelle fen[eê]tre.*$/i, '')
+              .replace(/\s+/g, ' ')
               .trim();
             const priceText = (priceEl.textContent || '').trim();
             const dateText = (dateEl?.textContent || '').trim();
@@ -653,7 +303,6 @@ export async function runEbayScraperForCards(
 
         for (const raw of rawItems) {
           if (knownEbayIds.has(raw.ebayItemId)) {
-            // Si déjà vu lors de cette session sur une autre carte, fusionner matched_card_ids
             const existingInBatch = pendingToInsertMap.get(raw.ebayItemId);
             if (existingInBatch && !existingInBatch.matched_card_ids.includes(card.id)) {
               existingInBatch.matched_card_ids.push(card.id);
@@ -735,11 +384,7 @@ export async function runEbayScraperForCards(
   summary.completedAt = new Date().toISOString();
   if (summary.captchaDetected) {
     summary.status = 'CAPTCHA';
-  } else if (
-    summary.errors.length > 0 &&
-    summary.rawListingsFound === 0 &&
-    summary.errors.length >= summary.cardsScanned
-  ) {
+  } else if (summary.errors.length > 0 && summary.rawListingsFound === 0) {
     summary.status = 'ERREUR';
   } else {
     summary.status = 'OK';

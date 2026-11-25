@@ -3,6 +3,9 @@ export const LOCAL_CARD_IMAGES: Record<string, string> = {
   'hsp-hgss07': '/cards/hgssp-hgss07.png',
   'hsp-hgss08': '/cards/hgssp-hgss08.png',
   'hsp-hgss09': '/cards/hgssp-hgss09.png',
+  'cel30c-94': '/cards/ectoplasma-30ans.png',
+  'cel30c-99': '/cards/darkrai-cresselia-haut-30ans.png',
+  'cel30c-100': '/cards/darkrai-cresselia-bas-30ans.png',
 };
 
 export const LOCAL_CARD_IMAGES_BY_NUMBER: Record<string, string> = {
@@ -47,7 +50,7 @@ export function handleCardImageError(
   const pokeTcgUrl = getFallbackImageUrl(card.id);
 
   if (step === '0') {
-    if (localImageUrl && img.getAttribute('src') === localImageUrl) {
+    if (localImageUrl && img.getAttribute('src') === localImageUrl && card.image_url !== localImageUrl) {
       img.dataset.fallbackStep = '1';
       img.src = card.image_url;
       return;

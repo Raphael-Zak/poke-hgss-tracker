@@ -8,7 +8,7 @@ import {
   SaleType,
 } from '@/types/database';
 import DatePicker from './DatePicker';
-import FilterSelect, { type FilterSelectOption } from './FilterSelect';
+import FilterSelect from './FilterSelect';
 import {
   X,
   CheckCircle2,
@@ -25,7 +25,6 @@ import {
   AlertCircle,
   Inbox,
   PlusCircle,
-  RefreshCw,
 } from 'lucide-react';
 
 interface SalesValidationModalProps {
@@ -143,10 +142,8 @@ function SalesValidationContent({
   const [customOverrides, setCustomOverrides] = useState<Record<string, string>>({});
   const [cardSearchQuery, setCardSearchQuery] = useState('');
 
-  // Feedback UI & Scraper live
+  // Feedback UI & état de synchronisation extension Brave
   const [submitting, setSubmitting] = useState(false);
-  const [scraping, setScraping] = useState(false);
-  const [scrapeScope, setScrapeScope] = useState<string>('SAMPLE_3');
   const [lastScrapeHealth, setLastScrapeHealth] = useState<ScrapeHealthSnapshot | null>(() => {
     if (typeof window === 'undefined') return null;
     try {
@@ -428,81 +425,6 @@ function SalesValidationContent({
     );
   };
 
-  // Déclenchement en direct du scraper Playwright eBay FR via /api/scrape
-  const handleRunLiveScrape = async () => {
-    setScraping(true);
-    setError(null);
-    setSuccessMsg(null);
-
-    try {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-
-      const payload =
-        scrapeScope === 'SAMPLE_3'
-          ? { limit: 3 }
-          : scrapeScope === 'ALL_51'
-          ? {}
-          : { cardId: scrapeScope };
-
-      const res = await fetch('/api/scrape', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(session?.access_token
-            ? { Authorization: `Bearer ${session.access_token}` }
-            : {}),
-        },
-        body: JSON.stringify(payload),
-      });
-
-      const data = await res.json();
-      setScraping(false);
-
-      if (!res.ok || !data.success) {
-        setError(data.error || 'Erreur lors du scraping eBay FR.');
-        return;
-      }
-
-      const s = data.summary;
-      const snapshot: ScrapeHealthSnapshot = {
-        completedAt: s.completedAt || new Date().toISOString(),
-        status: s.status || 'OK',
-        cardsScanned: s.cardsScanned ?? 0,
-        rawListingsFound: s.rawListingsFound ?? 0,
-        filteredOutCount: s.filteredOutCount ?? 0,
-        alreadyExistingCount: s.alreadyExistingCount ?? 0,
-        insertedCount: s.insertedCount ?? 0,
-        captchaDetected: Boolean(s.captchaDetected),
-        errorCount: Array.isArray(s.errors) ? s.errors.length : 0,
-      };
-      setLastScrapeHealth(snapshot);
-      try {
-        window.localStorage.setItem(LAST_SCRAPE_HEALTH_STORAGE_KEY, JSON.stringify(snapshot));
-      } catch {
-        // Ignore storage errors
-      }
-
-      if (snapshot.status === 'CAPTCHA') {
-        setError(
-          `Blocage anti-bot / CAPTCHA eBay détecté après ${snapshot.cardsScanned} carte(s) (${snapshot.rawListingsFound} annonces lues avant blocage).`
-        );
-      } else {
-        setSuccessMsg(
-          `Scan eBay terminé (${snapshot.cardsScanned} carte(s)) : ${snapshot.insertedCount} nouvelle(s) vente(s) ajoutée(s) au sas (${snapshot.rawListingsFound} analysées, ${snapshot.filteredOutCount} exclues, ${snapshot.alreadyExistingCount} déjà connues).`
-        );
-      }
-      await fetchPendingSales(true);
-      await onSalesUpdated();
-    } catch (err: unknown) {
-      setScraping(false);
-      setError(
-        err instanceof Error ? err.message : 'Erreur réseau lors du lancement du scraper.'
-      );
-    }
-  };
-
   // Validation d'une vente (depuis le sas OU depuis l'ajout manuel)
   const handleValidateAndInsert = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -699,11 +621,14 @@ function SalesValidationContent({
             <div className="p-3.5 rounded-xl bg-foreground/5 border border-border flex flex-wrap items-center justify-between gap-3 shrink-0">
               <div className="text-xs text-foreground space-y-1">
                 <div>
-                  <strong className="text-foreground">Scraper eBay FR (Playwright)</strong> — Exclut
-                  automatiquement les cartes gradées (PCA/PSA/BGS), les mauvais états et isole les
-                  rééditions 30 ans.
+                  <strong className="text-foreground">
+                    Synchronisation eBay FR (Extension Brave)
+                  </strong>{' '}
+                  — Le scan tourne automatiquement 1×/jour en arrière-plan depuis l&apos;extension
+                  Brave (ou à la demande depuis sa popup) et exclut les cartes gradées, les mauvais
+                  états ainsi que les rééditions 30 ans mal classées.
                 </div>
-                {lastScrapeHealth && (
+                {lastScrapeHealth ? (
                   <p className="text-[11px] text-muted font-mono flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
                     <span>
                       Dernier scan : {formatScrapeDate(lastScrapeHealth.completedAt)} ·{' '}
@@ -725,39 +650,11 @@ function SalesValidationContent({
                       Statut {lastScrapeHealth.status}
                     </span>
                   </p>
+                ) : (
+                  <p className="text-[11px] text-muted font-mono">
+                    Aucun scan enregistré pour le moment.
+                  </p>
                 )}
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="min-w-[230px]">
-                  <FilterSelect
-                    value={scrapeScope}
-                    options={[
-                      { value: 'SAMPLE_3', label: 'Scan rapide (3 premières cartes)' },
-                      { value: 'ALL_51', label: 'Scan complet (Les 51 cartes)' },
-                      ...cards.map(
-                        (c): FilterSelectOption<string> => ({
-                          value: c.id,
-                          label: `${c.name} (${c.card_number})`,
-                          group: 'Scanner une carte spécifique',
-                        })
-                      ),
-                    ]}
-                    onChange={setScrapeScope}
-                    disabled={scraping}
-                    ariaLabel="Cible du scraper eBay"
-                    buttonClassName="py-1.5 rounded-xl bg-surface text-xs"
-                  />
-                </div>
-
-                <button
-                  type="button"
-                  onClick={handleRunLiveScrape}
-                  disabled={scraping || submitting}
-                  className="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-accent hover:bg-accent/90 active:scale-[0.97] text-accent-foreground transition-all inline-flex items-center gap-1.5 disabled:opacity-50"
-                >
-                  <RefreshCw className={`w-3.5 h-3.5 ${scraping ? 'animate-spin' : ''}`} />
-                  {scraping ? 'Scan eBay en cours...' : 'Lancer le scraper eBay'}
-                </button>
               </div>
             </div>
           )}
@@ -769,12 +666,12 @@ function SalesValidationContent({
               </div>
               <div className="space-y-1 max-w-md mx-auto">
                 <h3 className="text-base font-bold text-foreground">
-                  Aucune vente en attente dans le sas (`pending_scraped_sales`)
+                  Aucune vente en attente dans le sas
                 </h3>
                 <p className="text-xs text-muted">
-                  Le scraper automatisé analyse eBay FR chaque nuit à 03h00 UTC (ou à la demande
-                  via le bouton ci-dessus). Tu peux également enregistrer une transaction via
-                  l&apos;onglet Ajout Manuel.
+                  L&apos;extension Brave synchronise eBay FR automatiquement 1×/jour en arrière-plan
+                  (ou à la demande depuis sa popup). Tu peux également enregistrer une transaction
+                  via l&apos;onglet Ajout Manuel.
                 </p>
               </div>
               <div className="flex flex-wrap items-center justify-center gap-3 pt-2">

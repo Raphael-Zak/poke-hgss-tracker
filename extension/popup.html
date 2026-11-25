@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PokéHGSS Tracker — Sync eBay FR</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <main class="container">
+      <header class="header">
+        <div class="brand">
+          <div class="brand-dot"></div>
+          <div>
+            <h1>PokéHGSS <span>Sync</span></h1>
+            <p class="subtitle">Ventes réussies eBay FR → Sas</p>
+          </div>
+        </div>
+        <span id="status-pill" class="pill pill-idle">Prêt</span>
+      </header>
+
+      <section class="card">
+        <div class="meta-row">
+          <span class="label">Dernier scan</span>
+          <span id="last-scan-text" class="value muted">Aucun scan enregistré</span>
+        </div>
+
+        <div id="progress-block" class="progress-block hidden">
+          <div class="progress-header">
+            <span id="progress-label" class="progress-label">0 / 0</span>
+            <span id="progress-added" class="progress-added">0 ajoutée</span>
+          </div>
+          <div class="progress-track">
+            <div id="progress-bar" class="progress-bar" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <div id="captcha-alert" class="alert alert-warning hidden">
+          <p id="captcha-text">Captcha ou blocage détecté sur eBay FR.</p>
+          <button id="btn-focus-tab" type="button" class="btn-link">
+            Ouvrir l’onglet eBay pour résoudre →
+          </button>
+        </div>
+
+        <div id="error-alert" class="alert alert-error hidden"></div>
+      </section>
+
+      <section class="actions">
+        <div id="idle-actions" class="action-grid">
+          <button id="btn-scan-all" type="button" class="btn btn-primary">
+            Scanner tout (51)
+          </button>
+          <button id="btn-scan-sample" type="button" class="btn btn-secondary">
+            Test rapide (3)
+          </button>
+        </div>
+
+        <div id="active-actions" class="action-grid hidden">
+          <button id="btn-pause-resume" type="button" class="btn btn-primary">
+            Pause
+          </button>
+          <button id="btn-stop" type="button" class="btn btn-danger">
+            Arrêter
+          </button>
+        </div>
+      </section>
+
+      <details id="config-details" class="config-panel">
+        <summary>Configuration</summary>
+        <form id="config-form" class="config-form">
+          <label class="field">
+            <span>URL du site</span>
+            <input
+              id="input-url"
+              type="url"
+              placeholder="https://cartes.raphael-zakrzewski.fr"
+              required
+            />
+          </label>
+
+          <label class="field">
+            <span>Token API (EXTENSION_API_SECRET)</span>
+            <input
+              id="input-token"
+              type="password"
+              placeholder="Colle ton secret API..."
+              autocomplete="off"
+            />
+          </label>
+
+          <label class="checkbox-field">
+            <input id="input-autoscan" type="checkbox" checked />
+            <span>Scan automatique 1×/jour en arrière-plan</span>
+          </label>
+
+          <div class="config-footer">
+            <button type="submit" class="btn btn-primary btn-sm">Enregistrer</button>
+            <span id="config-saved" class="saved-msg hidden">Enregistré ✓</span>
+          </div>
+        </form>
+      </details>
+    </main>
+
+    <script src="popup.js"></script>
+  </body>
+</html>

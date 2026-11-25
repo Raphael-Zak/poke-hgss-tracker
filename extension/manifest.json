@@ -1,0 +1,27 @@
+{
+  "manifest_version": 3,
+  "name": "PokéHGSS Tracker — Sync eBay FR",
+  "version": "1.0.0",
+  "description": "Synchronisation quotidienne en arrière-plan des ventes réussies eBay FR vers le sas PokéHGSS Tracker.",
+  "permissions": ["alarms", "storage", "tabs", "scripting"],
+  "host_permissions": [
+    "https://www.ebay.fr/*",
+    "https://cartes.raphael-zakrzewski.fr/*",
+    "http://localhost:3000/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "PokéHGSS Tracker — Sync eBay FR",
+    "default_icon": {
+      "48": "icon48.png",
+      "128": "icon128.png"
+    }
+  },
+  "icons": {
+    "48": "icon48.png",
+    "128": "icon128.png"
+  }
+}

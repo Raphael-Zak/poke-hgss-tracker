@@ -32,15 +32,31 @@ import {
   History,
   ShieldCheck,
   CheckCircle2,
+  BookOpen,
 } from 'lucide-react';
 
 interface CardDetailsModalProps {
   card: CardWithCollection | null;
+  partnerCard?: CardWithCollection | null;
+  isPartnerOwned?: boolean;
   isAdmin: boolean;
   onClose: () => void;
+  onSelectCard?: (cardId: string) => void;
   onEditCollection?: (card: CardWithCollection) => void;
   onAddManualSaleForCard?: (card: CardWithCollection) => void;
   onHistoryChanged?: (cardId: string) => Promise<void>;
+}
+
+function formatDateDDMMYYYY(dateStr: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(dateStr);
+  if (match) return `${match[3]}/${match[2]}/${match[1]}`;
+  const d = new Date(dateStr);
+  if (isNaN(d.getTime())) return dateStr;
+  return d.toLocaleDateString('fr-FR', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  });
 }
 
 interface ChartPoint {
@@ -59,22 +75,34 @@ interface ChartPoint {
 
 export default function CardDetailsModal({
   card,
+  partnerCard = null,
+  isPartnerOwned = false,
   isAdmin,
   onClose,
+  onSelectCard,
   onEditCollection,
   onAddManualSaleForCard,
   onHistoryChanged,
 }: CardDetailsModalProps) {
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [showAssembledDuo, setShowAssembledDuo] = useState(false);
   const { targetRef: tiltRef, handlers: tiltHandlers } = useCardTilt<HTMLDivElement>({
     touchMode: 'immediate',
   });
 
+  const handleClose = () => {
+    setShowAssembledDuo(false);
+    onClose();
+  };
+
   useEffect(() => {
     if (!card) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        setShowAssembledDuo(false);
+        onClose();
+      }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
@@ -226,10 +254,64 @@ export default function CardDetailsModal({
   // Liste inversée (plus récente en haut) pour le tableau d'historique
   const reversedHistory = [...sortedHistory].reverse();
 
+  // Fiabilité de la cote basée uniquement sur les ventes validées (hors cote initiale MANUAL_INIT)
+  const validatedSales = sortedHistory.filter((item) => item.sale_type !== 'MANUAL_INIT');
+  const latestValidatedSale =
+    validatedSales.length > 0 ? validatedSales[validatedSales.length - 1] : null;
+  const priceReliabilityLabel = latestValidatedSale
+    ? `Basé sur ${validatedSales.length} vente${validatedSales.length > 1 ? 's' : ''} validée${
+        validatedSales.length > 1 ? 's' : ''
+      } · dernière le ${formatDateDDMMYYYY(latestValidatedSale.sale_date)}`
+    : 'Aucune vente validée enregistrée';
+
+  // Liens externes de chasse (eBay FR en cours, eBay FR vendues, Cardmarket FR)
+  const cleanCardName = card.name.replace(/\s*\([^)]*\)/g, '').trim();
+  const cleanCardNumber = card.card_number.replace(/\s*\([^)]*\)/g, '').trim();
+  const is30thReprint = card.set_code === '30C';
+  const ebaySearchQuery = encodeURIComponent(
+    `Pokemon ${cleanCardName} ${cleanCardNumber}${is30thReprint ? ' 30 ans' : ''}`
+  );
+  const cardmarketSearchQuery = encodeURIComponent(`${cleanCardName} ${cleanCardNumber}`);
+  const externalHuntingLinks = [
+    {
+      label: 'eBay En cours',
+      href: `https://www.ebay.fr/sch/i.html?_nkw=${ebaySearchQuery}`,
+      title: `Rechercher ${cleanCardName} (${cleanCardNumber}) en cours sur eBay FR`,
+    },
+    {
+      label: 'eBay Vendues',
+      href: `https://www.ebay.fr/sch/i.html?_nkw=${ebaySearchQuery}&LH_Sold=1&LH_Complete=1&_sop=13`,
+      title: `Voir les ventes réussies de ${cleanCardName} (${cleanCardNumber}) sur eBay FR`,
+    },
+    {
+      label: 'Cardmarket',
+      href: `https://www.cardmarket.com/fr/Pokemon/Products/Search?searchString=${cardmarketSearchQuery}`,
+      title: `Rechercher ${cleanCardName} (${cleanCardNumber}) sur Cardmarket FR`,
+    },
+  ];
+
+  // Duo Légende assemblé (Haut au-dessus de Bas)
+  const canShowLegendDuo =
+    card.category === 'LEGENDE' &&
+    !!partnerCard &&
+    (card.legend_half === 'HAUT' || card.legend_half === 'BAS');
+  const isDuoMode = showAssembledDuo && canShowLegendDuo;
+  const duoHalves = canShowLegendDuo && partnerCard
+    ? card.legend_half === 'HAUT'
+      ? {
+          top: { card, owned: isOwned, isCurrent: true },
+          bottom: { card: partnerCard, owned: isPartnerOwned, isCurrent: false },
+        }
+      : {
+          top: { card: partnerCard, owned: isPartnerOwned, isCurrent: false },
+          bottom: { card, owned: isOwned, isCurrent: true },
+        }
+    : null;
+
   return (
     <div
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget) handleClose();
       }}
       className="modal-backdrop-enter fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-background/70 backdrop-blur-md overflow-y-auto overscroll-contain"
     >
@@ -239,27 +321,48 @@ export default function CardDetailsModal({
         className="modal-panel-enter glass-panel relative w-full max-w-4xl rounded-3xl border border-border/60 my-auto max-h-[92vh] flex flex-col overflow-hidden"
       >
         {/* En-tête de la modale */}
-        <div className="flex items-start justify-between gap-3 sm:gap-4 p-3.5 sm:p-7 border-b border-border/50 bg-surface/40">
-          <div className="flex items-center gap-3.5 sm:gap-5 min-w-0">
-            <div
-              {...tiltHandlers}
-              className="card-no-callout relative shrink-0 touch-none select-none cursor-grab active:cursor-grabbing"
-              title="Inclinez la carte au survol ou au doigt"
-            >
-              <div ref={tiltRef} data-touch-tilt="true" className="card-tilt w-16 sm:w-24">
-                <div className="card-scan-float rounded-[4.5%/3.2%] w-full">
-                  <div className="card-holo w-full">
-                    <img
-                      src={getLocalCardImageUrl(card.id, card.card_number) ?? card.image_url}
-                      alt={card.name}
-                      loading="lazy"
-                      draggable={false}
-                      onError={(e) => handleCardImageError(e.currentTarget, card)}
-                      className="block w-full aspect-[2.5/3.5] object-cover rounded-[4.5%/3.2%]"
-                    />
+        <div className="flex items-start justify-between gap-3 sm:gap-4 p-3.5 sm:p-7 border-b border-border/50 bg-surface/40 shrink-0">
+          <div className="flex items-start sm:items-center gap-3.5 sm:gap-5 min-w-0">
+            <div className="flex flex-col items-center gap-2 shrink-0">
+              <div
+                {...tiltHandlers}
+                className="card-no-callout relative shrink-0 touch-none select-none cursor-grab active:cursor-grabbing"
+                title="Inclinez la carte au survol ou au doigt"
+              >
+                <div ref={tiltRef} data-touch-tilt="true" className="card-tilt w-16 sm:w-24">
+                  <div className="card-scan-float rounded-[4.5%/3.2%] w-full">
+                    <div className="card-holo w-full">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={getLocalCardImageUrl(card.id, card.card_number) ?? card.image_url}
+                        alt={card.name}
+                        loading="lazy"
+                        draggable={false}
+                        onError={(e) => handleCardImageError(e.currentTarget, card)}
+                        className="block w-full aspect-[2.5/3.5] object-cover rounded-[4.5%/3.2%]"
+                      />
+                    </div>
                   </div>
                 </div>
               </div>
+
+              {canShowLegendDuo && (
+                <button
+                  type="button"
+                  onClick={() => setShowAssembledDuo((prev) => !prev)}
+                  className={`inline-flex items-center justify-center gap-1 px-2 py-1 rounded-xl text-[10px] sm:text-[11px] font-bold border transition-all active:scale-[0.97] whitespace-nowrap ${
+                    isDuoMode
+                      ? 'bg-legend text-accent-foreground border-legend shadow-sm'
+                      : 'bg-legend/10 hover:bg-legend/20 text-legend border-legend/35'
+                  }`}
+                >
+                  <BookOpen className="w-3 h-3 shrink-0" />
+                  <span className="sm:hidden">{isDuoMode ? 'Individuelle' : 'Duo'}</span>
+                  <span className="hidden sm:inline">
+                    {isDuoMode ? 'Vue individuelle' : 'Voir le duo assemblé'}
+                  </span>
+                </button>
+              )}
             </div>
             <div className="space-y-1 sm:space-y-1.5 min-w-0">
               <div className="flex flex-wrap items-center gap-1.5">
@@ -304,17 +407,20 @@ export default function CardDetailsModal({
                 {card.name}
               </h2>
 
-              <div className="flex flex-wrap items-center gap-3 sm:gap-4 pt-0.5 sm:pt-1">
+              <div className="flex flex-wrap items-start gap-3 sm:gap-4 pt-0.5 sm:pt-1">
                 <div>
                   <span className="text-[10px] sm:text-[11px] uppercase tracking-wider text-muted block">
                     Cote actuelle (Moy. 5 ventes)
                   </span>
-                  <span className="text-lg sm:text-xl font-black font-mono tabular-nums text-accent">
+                  <span className="text-lg sm:text-xl font-black font-mono tabular-nums text-accent block leading-tight">
                     {currentPrice.toFixed(2)} €
+                  </span>
+                  <span className="text-[11px] text-muted block mt-0.5">
+                    {priceReliabilityLabel}
                   </span>
                 </div>
 
-                <div className="h-7 w-px bg-border/60 hidden sm:block" />
+                <div className="h-7 w-px bg-border/60 hidden sm:block mt-1" />
 
                 <div>
                   <span className="text-[11px] uppercase tracking-wider text-muted block">
@@ -338,7 +444,7 @@ export default function CardDetailsModal({
 
                 {isOwned && (purchasePrice !== null || purchaseCondition || formattedPurchaseDate) && (
                   <>
-                    <div className="h-7 w-px bg-border/60 hidden sm:block" />
+                    <div className="h-7 w-px bg-border/60 hidden sm:block mt-1" />
                     <div>
                       <span className="text-[11px] uppercase tracking-wider text-accent/80 block">
                         Prix d&apos;achat
@@ -375,13 +481,30 @@ export default function CardDetailsModal({
                   </>
                 )}
               </div>
+
+              {/* Raccourcis de chasse externes (Public & Admin) */}
+              <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                {externalHuntingLinks.map((link) => (
+                  <a
+                    key={link.label}
+                    href={link.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title={link.title}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-surface/65 hover:bg-accent/15 text-muted hover:text-accent border border-border/70 hover:border-accent/40 transition-all active:scale-[0.97] whitespace-nowrap"
+                  >
+                    <span>{link.label}</span>
+                    <ExternalLink className="w-3 h-3 shrink-0" />
+                  </a>
+                ))}
+              </div>
             </div>
           </div>
 
           <button
-            onClick={onClose}
+            onClick={handleClose}
             aria-label="Fermer"
-            className="p-2 rounded-2xl text-muted hover:text-foreground hover:bg-foreground/10 active:scale-95 transition-all"
+            className="p-2 rounded-2xl text-muted hover:text-foreground hover:bg-foreground/10 active:scale-95 transition-all shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
@@ -392,6 +515,149 @@ export default function CardDetailsModal({
           {error && (
             <div className="p-3.5 rounded-2xl bg-negative/15 border border-negative/35 text-xs text-negative">
               {error}
+            </div>
+          )}
+
+          {/* Aperçu du duo Légende assemblé (Haut au-dessus de Bas, bord à bord) */}
+          {isDuoMode && duoHalves && (
+            <div className="p-4 sm:p-6 rounded-3xl bg-background/40 border border-legend/30 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="space-y-0.5">
+                  <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
+                    <BookOpen className="w-4 h-4 text-legend shrink-0" />
+                    Duo Légende assemblé · {card.set_name}
+                  </h3>
+                  <p className="text-xs text-muted">
+                    Clique sur l&apos;autre moitié pour consulter sa fiche et son historique.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowAssembledDuo(false)}
+                  className="px-2.5 py-1 rounded-xl text-[11px] font-semibold bg-surface/70 hover:bg-foreground/10 text-muted hover:text-foreground border border-border/70 transition-all active:scale-[0.97]"
+                >
+                  Vue individuelle
+                </button>
+              </div>
+
+              <div className="flex flex-col sm:flex-row items-center justify-center gap-5 sm:gap-8">
+                {/* Empilement bord à bord Haut + Bas */}
+                <div className="w-44 sm:w-52 shrink-0 card-scan-float rounded-[10px] overflow-hidden flex flex-col gap-0 border border-border/40">
+                  {[duoHalves.top, duoHalves.bottom].map((half, idx) => {
+                    const isTop = idx === 0;
+                    const roundingClass = isTop
+                      ? 'rounded-t-[10px] rounded-b-none'
+                      : 'rounded-b-[10px] rounded-t-none';
+                    const imageEl = (
+                      <div className="relative w-full">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={
+                            getLocalCardImageUrl(half.card.id, half.card.card_number) ??
+                            half.card.image_url
+                          }
+                          alt={half.card.name}
+                          loading="lazy"
+                          draggable={false}
+                          onError={(e) => handleCardImageError(e.currentTarget, half.card)}
+                          className={`block w-full aspect-[2.5/3.5] object-cover ${roundingClass} transition-all duration-300 ${
+                            half.owned ? 'opacity-100' : 'opacity-50 grayscale-[40%]'
+                          }`}
+                        />
+                        {!half.owned && (
+                          <span className="pointer-events-none absolute top-2 right-2 px-2 py-0.5 rounded-full text-[10px] font-bold bg-background/85 text-foreground border border-border/70 backdrop-blur-sm">
+                            Manquante
+                          </span>
+                        )}
+                      </div>
+                    );
+
+                    if (!half.isCurrent && onSelectCard) {
+                      return (
+                        <button
+                          key={half.card.id}
+                          type="button"
+                          onClick={() => onSelectCard(half.card.id)}
+                          title={`Basculer vers la fiche de ${half.card.name}`}
+                          className="block w-full p-0 border-0 bg-transparent text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-legend group"
+                        >
+                          {imageEl}
+                        </button>
+                      );
+                    }
+
+                    return (
+                      <div key={half.card.id} className="w-full">
+                        {imageEl}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Légende & accès rapide aux deux moitiés */}
+                <div className="w-full sm:max-w-xs space-y-2.5">
+                  {[duoHalves.top, duoHalves.bottom].map((half, idx) => {
+                    const isTop = idx === 0;
+                    return (
+                      <div
+                        key={half.card.id}
+                        className={`p-3 rounded-2xl border transition-colors ${
+                          half.isCurrent
+                            ? 'bg-legend/10 border-legend/40'
+                            : 'bg-surface/50 border-border/60'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span
+                            className={`inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider ${
+                              isTop ? 'text-accent-tertiary' : 'text-accent-secondary'
+                            }`}
+                          >
+                            {isTop ? (
+                              <ArrowUp className="w-3 h-3" />
+                            ) : (
+                              <ArrowDown className="w-3 h-3" />
+                            )}
+                            Moitié {isTop ? 'Haut' : 'Bas'} · {half.card.card_number}
+                          </span>
+                          <span
+                            className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                              half.owned
+                                ? 'bg-accent/15 text-accent border-accent/30'
+                                : 'bg-foreground/10 text-muted border-border'
+                            }`}
+                          >
+                            {half.owned ? 'Possédée' : 'Manquante'}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-xs font-semibold text-foreground truncate">
+                          {half.card.name}
+                        </p>
+                        <div className="mt-1.5 flex items-center justify-between gap-2">
+                          <span className="text-xs font-mono font-bold tabular-nums text-accent">
+                            {Number(half.card.current_market_price).toFixed(2)} €
+                          </span>
+                          {half.isCurrent ? (
+                            <span className="text-[10px] font-semibold text-legend">
+                              Fiche ouverte
+                            </span>
+                          ) : (
+                            onSelectCard && (
+                              <button
+                                type="button"
+                                onClick={() => onSelectCard(half.card.id)}
+                                className="text-[11px] font-semibold text-accent hover:underline"
+                              >
+                                Ouvrir sa fiche →
+                              </button>
+                            )
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
           )}
 

@@ -99,6 +99,7 @@ export default function CardItem({
         <div ref={tiltRef} className="card-tilt w-full">
           <div className="card-scan-float rounded-[4.5%/3.2%] w-full">
             <div className="card-holo w-full">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={primaryImageUrl}
                 alt={`${card.name} ${card.card_number}`}

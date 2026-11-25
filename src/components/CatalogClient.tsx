@@ -34,6 +34,7 @@ import {
   X,
   RotateCcw,
   LayoutGrid,
+  Clock,
 } from 'lucide-react';
 
 interface CatalogClientProps {
@@ -44,6 +45,7 @@ type CategoryFilter = 'ALL' | 'PRIME' | 'LEGENDE' | 'LEGENDE_HAUT' | 'LEGENDE_BA
 type OwnershipFilter = 'ALL' | 'OWNED' | 'MISSING';
 type SortOption =
   | 'SORT_ORDER'
+  | 'PURCHASE_DATE_DESC'
   | 'PRICE_DESC'
   | 'PRICE_ASC'
   | 'NAME_ASC'
@@ -89,6 +91,29 @@ function getLatestValidatedSaleTimestamp(card: CardWithCollection): number | nul
     }
   }
   return maxTime === -Infinity ? null : maxTime;
+}
+
+function getPurchaseDateTimestamp(card: CardWithCollection): number | null {
+  const raw = card.collection?.purchase_date;
+  if (!raw) return null;
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(raw);
+  const time = match
+    ? Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
+    : new Date(raw).getTime();
+  return isNaN(time) ? null : time;
+}
+
+function formatPurchaseDateFr(dateStr: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(dateStr);
+  const date = match
+    ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
+    : new Date(dateStr);
+  if (isNaN(date.getTime())) return dateStr;
+  return date.toLocaleDateString('fr-FR', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
 }
 
 export default function CatalogClient({ initialCards }: CatalogClientProps) {
@@ -154,6 +179,17 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
     () => (detailsCardId ? cards.find((c) => c.id === detailsCardId) || null : null),
     [cards, detailsCardId]
   );
+
+  const detailsPartnerCard = useMemo(() => {
+    if (!detailsCard || detailsCard.category !== 'LEGENDE' || !detailsCard.legend_pair_id) {
+      return null;
+    }
+    return (
+      cards.find(
+        (c) => c.id === detailsCard.legend_pair_id && c.set_name === detailsCard.set_name
+      ) || null
+    );
+  }, [cards, detailsCard]);
 
   // Lecture hydratation-safe de la densité de colonnes sauvegardée dans localStorage
   useEffect(() => {
@@ -379,12 +415,14 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
   const selectedSetStats = useMemo(() => {
     if (selectedSet === 'ALL') return null;
     const setCards = cards.filter((c) => c.set_name === selectedSet);
+    const ownedCount = setCards.filter((c) => c.collection?.is_owned).length;
     const totalMarketValue = setCards.reduce(
       (sum, c) => sum + Number(c.current_market_price || 0),
       0
     );
     return {
       count: setCards.length,
+      ownedCount,
       totalMarketValue,
       formattedValue: `${totalMarketValue.toLocaleString('fr-FR', {
         minimumFractionDigits: 2,
@@ -392,6 +430,27 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
       })}\u00A0€`,
     };
   }, [cards, selectedSet]);
+
+  const latestAcquisition = useMemo(() => {
+    let latest: { card: CardWithCollection; timestamp: number; formattedDate: string } | null = null;
+    for (const card of cards) {
+      if (!card.collection?.is_owned || !card.collection.purchase_date) continue;
+      const timestamp = getPurchaseDateTimestamp(card);
+      if (timestamp === null) continue;
+      if (
+        !latest ||
+        timestamp > latest.timestamp ||
+        (timestamp === latest.timestamp && card.sort_order < latest.card.sort_order)
+      ) {
+        latest = {
+          card,
+          timestamp,
+          formattedDate: formatPurchaseDateFr(card.collection.purchase_date),
+        };
+      }
+    }
+    return latest;
+  }, [cards]);
 
   const counts = useMemo(() => {
     const total = cards.length;
@@ -452,6 +511,20 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
       })
       .sort((a, b) => {
         if (sortBy === 'SORT_ORDER') return a.sort_order - b.sort_order;
+        if (sortBy === 'PURCHASE_DATE_DESC') {
+          const ownedA = a.collection?.is_owned ?? false;
+          const ownedB = b.collection?.is_owned ?? false;
+          if (ownedA !== ownedB) return ownedA ? -1 : 1;
+          if (ownedA && ownedB) {
+            const timeA = getPurchaseDateTimestamp(a);
+            const timeB = getPurchaseDateTimestamp(b);
+            if (timeA === null && timeB === null) return a.sort_order - b.sort_order;
+            if (timeA === null) return 1;
+            if (timeB === null) return -1;
+            if (timeA !== timeB) return timeB - timeA;
+          }
+          return a.sort_order - b.sort_order;
+        }
         if (sortBy === 'PRICE_DESC')
           return Number(b.current_market_price) - Number(a.current_market_price);
         if (sortBy === 'PRICE_ASC')
@@ -483,6 +556,7 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
   const sortOptions: { value: SortOption; label: string }[] = useMemo(
     () => [
       { value: 'SORT_ORDER', label: 'Tri : Ordre officiel du bloc' },
+      { value: 'PURCHASE_DATE_DESC', label: 'Tri : Dernières acquisitions' },
       { value: 'PRICE_DESC', label: 'Tri : Cote la plus élevée' },
       { value: 'PRICE_ASC', label: 'Tri : Cote la plus basse' },
       { value: 'SALE_DATE_DESC', label: 'Tri : Dernière vente (Plus récente)' },
@@ -879,32 +953,78 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
 
           {/* Zone Galerie Vitrine (observée par ResizeObserver debouncé à 120ms pour garantir >= 180px par carte) */}
           <div ref={galleryRef} className="flex-1 min-w-0 space-y-4">
-            {/* Barre d'outils Mobile (< sm) : affichée uniquement lorsqu'une extension spécifique est sélectionnée */}
-            {selectedSetStats && (
-              <div className="flex sm:hidden flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-medium text-muted tabular-nums">
-                  {filteredCards.length} carte{filteredCards.length > 1 ? 's' : ''}
-                </span>
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-surface/50 backdrop-blur-md border border-border/60 text-xs whitespace-nowrap ml-auto">
-                  <span className="text-muted">Cote ext. :</span>
-                  <span className="font-mono font-semibold tabular-nums text-foreground">
-                    {selectedSetStats.formattedValue}
-                  </span>
-                </div>
+            {/* Barre d'outils Mobile (< sm) : dernière prise et/ou cote de l'extension sélectionnée */}
+            {(selectedSetStats || latestAcquisition) && (
+              <div className="flex sm:hidden flex-col gap-2">
+                {latestAcquisition && (
+                  <button
+                    type="button"
+                    onClick={() => setDetailsCardId(latestAcquisition.card.id)}
+                    title={`Ouvrir la fiche de ${latestAcquisition.card.name}`}
+                    className="w-full inline-flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-surface/50 hover:bg-surface/80 backdrop-blur-md border border-border/60 hover:border-accent/50 text-xs transition-all active:scale-[0.98]"
+                  >
+                    <span className="inline-flex items-center gap-1.5 min-w-0">
+                      <Clock className="w-3.5 h-3.5 text-accent shrink-0" />
+                      <span className="text-muted shrink-0">Dernière prise :</span>
+                      <span className="font-semibold text-foreground truncate">
+                        {latestAcquisition.card.name}
+                      </span>
+                    </span>
+                    <span className="font-mono text-[11px] text-muted tabular-nums whitespace-nowrap shrink-0">
+                      {latestAcquisition.formattedDate}
+                    </span>
+                  </button>
+                )}
+
+                {selectedSetStats && (
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-medium text-muted tabular-nums">
+                      {filteredCards.length} carte{filteredCards.length > 1 ? 's' : ''}
+                    </span>
+                    <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-surface/50 backdrop-blur-md border border-border/60 text-xs whitespace-nowrap ml-auto">
+                      <span className="text-muted">
+                        Cote ext. ({selectedSetStats.ownedCount}/{selectedSetStats.count}) :
+                      </span>
+                      <span className="font-mono font-semibold tabular-nums text-foreground">
+                        {selectedSetStats.formattedValue}
+                      </span>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 
-            {/* Barre d'outils Desktop (sm: et plus) : Cote totale d'extension (à gauche) + Sélecteur de colonnes (à droite) */}
-            {(selectedSetStats || maxAllowedCols >= 5) && (
+            {/* Barre d'outils Desktop (sm: et plus) : Dernière prise (à gauche) + Cote totale d'extension & Sélecteur de colonnes (à droite) */}
+            {(latestAcquisition || selectedSetStats || maxAllowedCols >= 5) && (
               <div
                 className={`${
-                  selectedSetStats ? 'hidden sm:flex' : 'hidden lg:flex'
+                  latestAcquisition || selectedSetStats ? 'hidden sm:flex' : 'hidden lg:flex'
                 } flex-wrap items-center justify-end gap-2.5`}
               >
+                {latestAcquisition && (
+                  <button
+                    type="button"
+                    onClick={() => setDetailsCardId(latestAcquisition.card.id)}
+                    title={`Ouvrir la fiche de ${latestAcquisition.card.name}`}
+                    className="mr-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-surface/50 hover:bg-surface/80 backdrop-blur-md border border-border/60 hover:border-accent/50 text-xs transition-all active:scale-[0.98] max-w-full group"
+                  >
+                    <Clock className="w-3.5 h-3.5 text-accent shrink-0" />
+                    <span className="text-muted whitespace-nowrap">Dernière prise :</span>
+                    <span className="font-semibold text-foreground group-hover:text-accent transition-colors truncate">
+                      {latestAcquisition.card.name}
+                    </span>
+                    <span className="text-border">·</span>
+                    <span className="font-mono text-muted tabular-nums whitespace-nowrap shrink-0">
+                      {latestAcquisition.formattedDate}
+                    </span>
+                  </button>
+                )}
+
                 {selectedSetStats && (
                   <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-surface/50 backdrop-blur-md border border-border/60 text-xs max-w-full">
                     <span className="text-muted font-medium truncate">
-                      Cote {selectedSet} ({selectedSetStats.count}) :
+                      Cote {selectedSet} ({selectedSetStats.ownedCount}/{selectedSetStats.count}{' '}
+                      possédées) :
                     </span>
                     <span className="font-mono font-semibold tabular-nums text-foreground whitespace-nowrap shrink-0">
                       {selectedSetStats.formattedValue}
@@ -1067,8 +1187,11 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
         {/* Modale de détails et graphique d'évolution de la cote (Recharts) */}
         <CardDetailsModal
           card={detailsCard}
+          partnerCard={detailsPartnerCard}
+          isPartnerOwned={detailsPartnerCard?.collection?.is_owned ?? false}
           isAdmin={isAdmin}
           onClose={() => setDetailsCardId(null)}
+          onSelectCard={(cardId) => setDetailsCardId(cardId)}
           onEditCollection={isAdmin ? (selectedCard) => setEditingCard(selectedCard) : undefined}
           onAddManualSaleForCard={
             isAdmin

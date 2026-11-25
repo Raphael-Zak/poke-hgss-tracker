@@ -31,6 +31,12 @@ export const metadata: Metadata = {
     locale: 'fr_FR',
     type: 'website',
   },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'PokéHGSS Tracker — Collection & Cotes FR (Prime & Légende)',
+    description:
+      'Suivi en temps réel de la cote française et de ma collection des 31 cartes Prime et 20 moitiés Légende du bloc HGSS.',
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

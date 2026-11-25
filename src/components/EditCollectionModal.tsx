@@ -156,6 +156,7 @@ function EditCollectionForm({
 
         {/* En-tête avec miniature flottante de la carte */}
         <div className="flex items-center gap-4 pb-5 border-b border-border/50">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={card.image_url}
             alt={card.name}
