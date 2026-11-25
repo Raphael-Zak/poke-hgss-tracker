@@ -1,6 +1,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { Card } from '@/types/database';
 import { getServiceSupabase } from '@/lib/supabase';
+import { normalizeEbayItemUrl } from '@/lib/ebay-url';
+
+export { normalizeEbayItemUrl };
 
 export type ScrapeHealthStatus = 'OK' | 'CAPTCHA' | 'ERREUR';
 
@@ -119,9 +122,9 @@ export async function writeLastScrapeHealth(
 const GRADED_REGEX =
   /\b(pca|psa|bgs|beckett|cgc|sgc|sfg|ccc|ace|collect\s*aura|grad[eé]e?s?|graded|slab|bo[iî]tier|grade\s*\d+)\b/i;
 
-// Exclusions strictes : langues étrangères
+// Exclusions strictes : langues étrangères (incluant noms d'extensions anglaises HGSS)
 const FOREIGN_LANG_REGEX =
-  /\b(us|usa|en|eng|english|anglais|anglaise|jap|jp|jpn|japonais|japonaise|japanese|ita|italien|italiano|de|deutsch|allemand|esp|espagnol|spanish|korean|cor[eé]en|1st\s*edition)\b/i;
+  /\b(us|usa|en|eng|english|anglais|anglaise|unleashed|undaunted|triumphant|jap|jp|jpn|japonais|japonaise|japanese|ita|italien|italiano|de|deutsch|allemand|esp|espagnol|spanish|korean|cor[eé]en|1st\s*edition)\b/i;
 
 // Exclusions strictes : états Poor/Played, faux produits, accessoires
 const EXCLUDED_ITEMS_REGEX =
@@ -577,7 +580,9 @@ export async function processAndImportCardListings(
       total_price: price,
       sale_date: saleDate,
       condition_label: evaluation.conditionLabel,
-      item_url: `https://www.ebay.fr/itm/${ebayItemId}`,
+      item_url:
+        normalizeEbayItemUrl(raw.itemUrl, ebayItemId) ||
+        `https://www.ebay.fr/itm/${ebayItemId}?nordt=true&orig_cvip=true`,
       image_url: raw.imageUrl || null,
       is_lot_suspected: evaluation.isLotSuspected,
       matched_card_ids: evaluation.matchedCardIds,

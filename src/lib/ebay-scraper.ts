@@ -289,7 +289,7 @@ export async function runEbayScraperForCards(
               priceText,
               dateText,
               conditionText,
-              itemUrl: `https://www.ebay.fr/itm/${ebayItemId}`,
+              itemUrl: `https://www.ebay.fr/itm/${ebayItemId}?nordt=true&orig_cvip=true`,
               imageUrl,
             });
 

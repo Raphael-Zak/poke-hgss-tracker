@@ -216,10 +216,13 @@ function extractEbayPageData(maxItems) {
     const isLegacyItemLayout = el.classList.contains('s-item');
     if (!isCardLayout && !isLegacyItemLayout) continue;
 
+    // Privilégier toujours un lien /itm/<id> en ignorant les URLs catalogue /p/...
     const linkEl =
+      el.querySelector('a.s-card__link[href*="/itm/"]') ||
+      el.querySelector('a.s-item__link[href*="/itm/"]') ||
+      el.querySelector('a[href*="/itm/"]') ||
       el.querySelector('a.s-card__link') ||
-      el.querySelector('a.s-item__link') ||
-      el.querySelector('a[href*="/itm/"]');
+      el.querySelector('a.s-item__link');
     const titleEl = el.querySelector('.s-card__title') || el.querySelector('.s-item__title');
     const priceEl = el.querySelector('.s-card__price') || el.querySelector('.s-item__price');
     const shippingEl =
@@ -242,8 +245,9 @@ function extractEbayPageData(maxItems) {
     if (!linkEl || !titleEl || !priceEl) continue;
 
     const itemHref = linkEl.href || '';
+    const isCatalogUrl = /\/p\//i.test(itemHref) && !/\/itm\//i.test(itemHref);
     const idMatch =
-      itemHref.match(/\/itm\/(\d+)/) ||
+      (!isCatalogUrl ? itemHref.match(/\/itm\/(?:[^/?#]*\/)?(\d+)/i) : null) ||
       el.getAttribute('data-listingid')?.match(/^(\d+)$/) ||
       el.getAttribute('data-view')?.match(/iid:(\d+)/);
     const listingId = idMatch ? idMatch[1] : '';
@@ -271,7 +275,7 @@ function extractEbayPageData(maxItems) {
       shippingText,
       dateText,
       conditionText,
-      itemUrl: `https://www.ebay.fr/itm/${listingId}`,
+      itemUrl: `https://www.ebay.fr/itm/${listingId}?nordt=true&orig_cvip=true`,
       imageUrl,
     });
 

@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
+import { normalizeEbayItemUrl } from '@/lib/ebay-url';
 import {
   CardWithCollection,
   PendingScrapedSale,
@@ -457,7 +458,7 @@ function SalesValidationContent({
         (weightingBreakdown.isLot
           ? `Lot de ${weightingBreakdown.items.length} carte(s) pondéré`
           : `Vente ${item.card.name}`),
-      source_url: sourceUrl.trim() !== '' ? sourceUrl.trim() : null,
+      source_url: normalizeEbayItemUrl(sourceUrl),
       lot_total_price: weightingBreakdown.isLot
         ? weightingBreakdown.totalLotPrice
         : null,
