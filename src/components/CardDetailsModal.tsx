@@ -268,8 +268,11 @@ export default function CardDetailsModal({
   const cleanCardName = card.name.replace(/\s*\([^)]*\)/g, '').trim();
   const cleanCardNumber = card.card_number.replace(/\s*\([^)]*\)/g, '').trim();
   const is30thReprint = card.set_code === '30C';
+  const is25thReprint = card.set_code === '25C';
   const ebaySearchQuery = encodeURIComponent(
-    `Pokemon ${cleanCardName} ${cleanCardNumber}${is30thReprint ? ' 30 ans' : ''}`
+    `Pokemon ${cleanCardName} ${cleanCardNumber}${
+      is30thReprint ? ' 30 ans' : is25thReprint ? ' 25 ans' : ''
+    }`
   );
   const cardmarketSearchQuery = encodeURIComponent(`${cleanCardName} ${cleanCardNumber}`);
   const externalHuntingLinks = [

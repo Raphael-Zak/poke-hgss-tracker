@@ -130,6 +130,10 @@ const FOREIGN_LANG_REGEX =
 const EXCLUDED_ITEMS_REGEX =
   /\b(poor|heavy\s*played|\bhp\b|\bmp\b|damaged|ab[iî]m[eé]e?s?|mauvais\s*[eé]tat|pli[eé]e?|d[eé]chir[eé]e?|proxy|custom|fake|fausse|repro|vide|empty|booster\s*vide|box\s*vide|jumbo|oversize|classeur|portfolio|deck\s*box|sleeve|prot[eè]ge|code\s*online|tcg\s*live)\b/i;
 
+// Marqueurs spécifiques aux rééditions 25 ans (Célébrations : Collection Classique)
+const ANNIVERSARY_25_REGEX =
+  /\b(25\s*ans|25e|25ème|25eme|25th|c[eé]l[eé]brations?|anniversaire)\b/i;
+
 // Marqueurs spécifiques aux rééditions 30 ans (Collection Classique)
 const ANNIVERSARY_30_REGEX =
   /\b(30\s*ans|30e|30ème|30eme|30th|collection\s*classique|celebrations\s*30)\b/i;
@@ -342,7 +346,7 @@ export function evaluateListingForCard(
     };
   }
 
-  // 4. Isolation stricte des rééditions 30 ans vs cartes originales du bloc Triomphe
+  // 4. Isolation stricte des rééditions 30 ans & 25 ans vs cartes originales HGSS
   const isTarget30Ans = targetCard.id.startsWith('cel30c-');
   const has30AnsKeyword = ANNIVERSARY_30_REGEX.test(title);
 
@@ -360,6 +364,30 @@ export function evaluateListingForCard(
     return {
       isValid: false,
       reason: 'Mention "30 ans" exclue pour ne pas polluer la carte originale HGSS',
+      conditionLabel: null,
+      isLotSuspected: false,
+      matchedCardIds: [],
+    };
+  }
+
+  const isTarget25AnsReprint = targetCard.id.startsWith('cel25c-');
+  const isTarget25AnsCard = isTarget25AnsReprint || targetCard.id === 'swshp-swsh132';
+  const has25AnsKeyword = ANNIVERSARY_25_REGEX.test(title);
+
+  if (isTarget25AnsReprint && !has25AnsKeyword) {
+    return {
+      isValid: false,
+      reason: 'Carte 25 ans ciblée mais annonce sans mention "25 ans / Célébrations"',
+      conditionLabel: null,
+      isLotSuspected: false,
+      matchedCardIds: [],
+    };
+  }
+
+  if (!isTarget25AnsCard && !isTarget30Ans && has25AnsKeyword) {
+    return {
+      isValid: false,
+      reason: 'Mention "25 ans / Célébrations" exclue pour ne pas polluer la carte originale HGSS',
       conditionLabel: null,
       isLotSuspected: false,
       matchedCardIds: [],
@@ -441,14 +469,20 @@ export function evaluateListingForCard(
     }
   }
 
-  // Recherche d'autres cartes des 51 présentes dans le titre (cas de lots multi-Prime ou multi-Légende)
+  // Recherche d'autres cartes des 52 présentes dans le titre (cas de lots multi-Prime ou multi-Légende)
   for (const otherCard of allCards) {
     if (otherCard.id === targetCard.id) continue;
     const otherIs30Ans = otherCard.id.startsWith('cel30c-');
     if (otherIs30Ans !== has30AnsKeyword) continue;
 
+    const otherIs25AnsReprint = otherCard.id.startsWith('cel25c-');
+    if (otherIs25AnsReprint && !has25AnsKeyword) continue;
+    if (!otherIs25AnsReprint && otherCard.id !== 'swshp-swsh132' && !otherIs30Ans && has25AnsKeyword) {
+      continue;
+    }
+
     const cleanOtherNumber = otherCard.card_number
-      .replace(/\(30 ans\)/i, '')
+      .replace(/\((?:25|30)\s*ans\)/i, '')
       .trim()
       .toLowerCase();
 

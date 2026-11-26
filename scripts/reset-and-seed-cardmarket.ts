@@ -12,11 +12,11 @@ dotenv.config();
 const INIT_SALE_DATE = '2026-11-15';
 const PROGRESS_FILE_PATH = path.join(os.tmpdir(), 'poke-hgss-cardmarket-progress.json');
 
-type SetKey = 'hgss1' | 'hgss2' | 'hgss3' | 'hgss4' | 'hsp' | 'swshp' | 'cel30c';
+type SetKey = 'hgss1' | 'hgss2' | 'hgss3' | 'hgss4' | 'hsp' | 'swshp' | 'cel25c' | 'cel30c';
 
 interface CardmarketTarget {
   setKey: SetKey;
-  setCode: string; // Code d'extension Cardmarket (HS, UL, UD, TM, HGSS, SWSH, 30C)
+  setCode: string; // Code d'extension Cardmarket (HS, UL, UD, TM, HGSS, SWSH, CEL, 30C)
   frName: string;
   enName: string;
   numToken: string;
@@ -34,6 +34,7 @@ const SET_LABELS: Record<SetKey, string> = {
   hgss4: 'Triomphe / Triumphant (TM)',
   hsp: 'HGSS Black Star Promos (HGSS)',
   swshp: 'SWSH Black Star Promos (SWSH)',
+  cel25c: 'Célébrations : Collection Classique (CEL)',
   cel30c: '30th Celebration (30C)',
 };
 
@@ -95,6 +96,7 @@ const CARDMARKET_TARGETS: Record<string, CardmarketTarget> = {
   'hsp-hgss08': { setKey: 'hsp', setCode: 'HGSS', frName: 'Meganium', enName: 'Meganium', numToken: 'HGSS08' },
   'hsp-hgss09': { setKey: 'hsp', setCode: 'HGSS', frName: 'Typhlosion', enName: 'Typhlosion', numToken: 'HGSS09' },
   'swshp-swsh132': { setKey: 'swshp', setCode: 'SWSH', frName: 'Lanssorien', enName: 'Dragapult', numToken: 'SWSH132' },
+  'cel25c-107': { setKey: 'cel25c', setCode: 'CEL', frName: 'Donphan', enName: 'Donphan', numToken: '107' },
 
   // 6. 30e Anniversaire (cel30c — code 30C)
   'cel30c-94': { setKey: 'cel30c', setCode: '30C', frName: 'Ectoplasma', enName: 'Gengar', numToken: '94' },
@@ -316,6 +318,12 @@ async function fetchExpansionIdMap(page: Page): Promise<Record<SetKey, string>> 
         (norm.includes('epee') && norm.includes('bouclier')) ||
         (norm.includes('sword') && norm.includes('shield'))) &&
       norm.includes('promo'),
+    cel25c: (norm) =>
+      norm.includes('celebration') &&
+      !norm.includes('30') &&
+      !norm.includes('chinese') &&
+      !norm.includes('chinois') &&
+      !norm.includes('promo'),
     cel30c: (norm) =>
       (norm.includes('30th') || norm.includes('30e') || /\b30\b/.test(norm)) &&
       (norm.includes('celebration') ||
@@ -822,7 +830,7 @@ async function main() {
     console.log(
       `📋 Cartes déjà complétées aujourd’hui (${progressState.date}) : ${
         Object.keys(progressState.completedCards).length
-      }/51`
+      }/${HGSS_CARDS_SEED.length}`
     );
     console.log('==================================================================');
   }
@@ -1027,7 +1035,7 @@ async function main() {
     throw new Error(`Erreur insertion price_history : ${insertHistoryErr.message}`);
   }
   console.log(
-    `✅ 51 entrées MANUAL_INIT insérées dans price_history à la date du ${INIT_SALE_DATE}.`
+    `✅ ${initialHistoryRows.length} entrées MANUAL_INIT insérées dans price_history à la date du ${INIT_SALE_DATE}.`
   );
 
   const { count: ownedAfterCount } = await supabase

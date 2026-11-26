@@ -745,6 +745,21 @@ export const HGSS_CARDS_SEED: Omit<Card, 'created_at'>[] = [
     sort_order: 48,
   },
   {
+    id: 'cel25c-107',
+    name: 'Donphan (Reprint 25 ans)',
+    category: 'PRIME',
+    legend_half: null,
+    legend_pair_id: null,
+    set_name: 'Célébrations (25 ans)',
+    set_code: '25C',
+    card_number: '107/123 (25 ans)',
+    image_url: 'https://images.pokemontcg.io/cel25c/107_A_hires.png',
+    initial_price: 2.22,
+    current_market_price: 2.22,
+    ebay_search_query: 'Donphan Prime 107/123 25 ans',
+    sort_order: 49,
+  },
+  {
     id: 'cel30c-94',
     name: 'Ectoplasma (Reprint 30 ans)',
     category: 'PRIME',
@@ -757,7 +772,7 @@ export const HGSS_CARDS_SEED: Omit<Card, 'created_at'>[] = [
     initial_price: 57.40,
     current_market_price: 57.40,
     ebay_search_query: 'Ectoplasma Prime 94/102 30 ans',
-    sort_order: 49,
+    sort_order: 50,
   },
   {
     id: 'cel30c-99',
@@ -772,7 +787,7 @@ export const HGSS_CARDS_SEED: Omit<Card, 'created_at'>[] = [
     initial_price: 19.40,
     current_market_price: 19.40,
     ebay_search_query: 'Darkrai Cresselia Legende 99/102 30 ans',
-    sort_order: 50,
+    sort_order: 51,
   },
   {
     id: 'cel30c-100',
@@ -787,6 +802,6 @@ export const HGSS_CARDS_SEED: Omit<Card, 'created_at'>[] = [
     initial_price: 20.00,
     current_market_price: 20.00,
     ebay_search_query: 'Darkrai Cresselia Legende 100/102 30 ans',
-    sort_order: 51,
+    sort_order: 52,
   },
 ];

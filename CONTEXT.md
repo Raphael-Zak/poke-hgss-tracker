@@ -1,8 +1,8 @@
 # Document d'Architecture et d'État du Projet : `poke-hgss-tracker`
 
-Ce document constitue la référence technique absolue du projet. Il décrit l'architecture d'un outil full-stack de suivi de collection et de cotation financière ciblant **51 cartes spécifiques du JCC Pokémon** : **31 cartes Prime** et **20 moitiés de Légende** gérées indépendamment (incluant les rééditions 25 ans et 30 ans Collection Classique).
+Ce document constitue la référence technique absolue du projet. Il décrit l'architecture d'un outil full-stack de suivi de collection et de cotation financière ciblant **52 cartes spécifiques du JCC Pokémon** : **32 cartes Prime** et **20 moitiés de Légende** gérées indépendamment (incluant les rééditions 25 ans et 30 ans Collection Classique).
 
-* **Statut en production :** **Déployé en production** sur `https://cartes.raphael-zakrzewski.fr` (100 % des fonctionnalités métier, BDD/RLS, scrapers eBay FR & Cardmarket 51/51 cartes et refonte UI « Vitrine Organique & Pleine Largeur » livrés, testés et validés ; `npm run build` et `npm run lint` à 0 erreur).
+* **Statut en production :** **Déployé en production** sur `https://cartes.raphael-zakrzewski.fr` (100 % des fonctionnalités métier, BDD/RLS, scrapers eBay FR & Cardmarket 52/52 cartes et refonte UI « Vitrine Organique & Pleine Largeur » livrés, testés et validés ; `npm run build` et `npm run lint` à 0 erreur).
 * **Dernier jalon livré :** **Refonte graphique complète « Vitrine Organique & Pleine Largeur »** (voir **Section 6**). Toutes les sections techniques (Sections 1 à 7) sont alignées et font foi en production.
 
 ---
@@ -50,7 +50,7 @@ Ce document constitue la référence technique absolue du projet. Il décrit l'a
 ### Schéma PostgreSQL & Sécurité (RLS)
 La sécurité est assurée par des polices **Row Level Security (RLS)** : lecture publique ouverte, écriture strictement réservée à l'administrateur authentifié.
 
-* **`cards` :** Table de référence des 51 cartes (`Prime`, `Légende Haut`, `Légende Bas`). Contient les métadonnées (nom, extension, numérotation), le lien de paire Légende (`legend_pair_id`), les requêtes de recherche pré-formatées pour eBay, la cote initiale et la cote actuelle du marché (`current_market_price`).
+* **`cards` :** Table de référence des 52 cartes (`Prime`, `Légende Haut`, `Légende Bas`). Contient les métadonnées (nom, extension, numérotation), le lien de paire Légende (`legend_pair_id`), les requêtes de recherche pré-formatées pour eBay, la cote initiale et la cote actuelle du marché (`current_market_price`).
 * **`collection_items` :** Table liée en `1:1` à `cards`. Stocke l'état de la collection personnelle (`is_owned`), le prix d'achat (`purchase_price`), la date d'acquisition, l'état de la carte (`Mint`, `Near Mint`, etc.) et les notes de provenance.
 * **`price_history` :** Stocke chaque vente unitaire réussie ou pondérée (`SINGLE`, `LOT_WEIGHTED`, `MANUAL_INIT`).
 * **`pending_scraped_sales` :** Sas de validation stockant les annonces brutes remontées par le scraper eBay (statut `PENDING`, `ebay_item_id`, `matched_card_ids`, `is_lot_suspected`) avant validation ou rejet par l'administrateur.
@@ -58,12 +58,12 @@ La sécurité est assurée par des polices **Row Level Security (RLS)** : lectur
 * **Trigger SQL (`recalculate_card_market_price()`) :** Accroché à `price_history`. À chaque insertion ou suppression d'une vente, il recalcule **instantanément** la moyenne glissante des **5 dernières ventes** (Top 5 actif) et met à jour `current_market_price` dans `cards`.
 
 ### Routes API & Commandes CLI
-* **`/api/seed` :** Route idempotente d'injection des 51 cartes. Initialise les emplacements `collection_items` sans jamais écraser les données existantes et amorce l'historique de prix initial. Exige un token `Bearer` Supabase Admin valide en production.
+* **`/api/seed` :** Route idempotente d'injection des 52 cartes. Initialise les emplacements `collection_items` sans jamais écraser les données existantes et amorce l'historique de prix initial. Exige un token `Bearer` Supabase Admin valide en production.
 * **`/api/scrape` :** Route `GET` exposant le dernier bilan de santé (`scraper_health`) à `SalesValidationModal.tsx` (la route `POST` Playwright côté serveur n'est plus utilisée en production suite au blocage Akamai).
-* **`/api/extension/cards` & `/api/extension/import` :** Routes dédiées à l'extension Brave Manifest V3, protégées par `Authorization: Bearer <EXTENSION_API_SECRET>` comparé en temps constant (`crypto.timingSafeEqual` dans `src/lib/extension-auth.ts`). `GET /api/extension/cards` retourne les 51 cartes et leurs `searchUrl` générées par `buildSearchQueryForCard()` (sans exiger le mot `Prime`). `POST /api/extension/import` traite les annonces par carte (`mode: 'card'`, filtrage métier factorisé dans `src/lib/ebay-filtering.ts`, déduplication contre `pending_scraped_sales` et `price_history`) et enregistre le bilan de santé (`mode: 'finalize'`) dans `scraper_health`.
+* **`/api/extension/cards` & `/api/extension/import` :** Routes dédiées à l'extension Brave Manifest V3, protégées par `Authorization: Bearer <EXTENSION_API_SECRET>` comparé en temps constant (`crypto.timingSafeEqual` dans `src/lib/extension-auth.ts`). `GET /api/extension/cards` retourne les 52 cartes et leurs `searchUrl` générées par `buildSearchQueryForCard()` (sans exiger le mot `Prime`). `POST /api/extension/import` traite les annonces par carte (`mode: 'card'`, filtrage métier factorisé dans `src/lib/ebay-filtering.ts`, déduplication contre `pending_scraped_sales` et `price_history`) et enregistre le bilan de santé (`mode: 'finalize'`) dans `scraper_health`.
 * **Commandes CLI :**
   * `npm run seed:cardmarket` (`scripts/reset-and-seed-cardmarket.ts`, supporte `--resume`) : initialisation/mise à jour des cotes Cardmarket FR EX+.
-  * `npm run scrape` : lance le scraping eBay FR sur les 51 cartes.
+  * `npm run scrape` : lance le scraping eBay FR sur les 52 cartes.
   * `npm run scrape:test` : lance le scraping eBay FR sur les 3 premières cartes.
   * Options CLI eBay : `--card=<id>` (cibler une carte précise) et `--limit=<n>` (limiter le nombre de cartes).
 
@@ -123,13 +123,13 @@ Le thème repose sur un moteur de variables CSS sémantiques basculant automatiq
 * **Exécution :** `npm run seed:cardmarket` via Playwright + Brave (profil navigateur persistant).
 * **Ciblage :** Cotes Cardmarket filtrées strictement en **Français et état EX+ minimum** (`?language=2&minCondition=3`).
 * **Mécaniques :** Résolution dynamique des `idExpansion`, gestion automatique du rate-limit, flag `--resume` pour reprendre sur interruption, et protection stricte de la table `collection_items` (aucune perte des données d'acquisition personnelle).
-* **Couverture :** **51/51 cartes intégralement scrapées, injectées et validées** (incluant Lanssorien `swshp-swsh132`).
+* **Couverture :** **52/52 cartes intégralement référencées** (incluant Lanssorien `swshp-swsh132` et Donphan 25 ans `cel25c-107`).
 
 #### Synchronisation eBay FR via Extension Brave MV3 (`extension/` + `src/lib/ebay-filtering.ts`)
 * **Architecture :** Extension Manifest V3 (`extension/manifest.json`, `background.js`, `popup.html/css/js`) ignorant le build Next.js (`tsconfig.json` & `eslint.config.mjs`). Utilise `chrome.alarms` (toutes les 30 min + `onStartup`) pour lancer un scan complet 1×/jour si `lastScanDate !== aujourd'hui`, dans un unique onglet en arrière-plan avec pause aléatoire de `3000` à `5500 ms` entre chaque carte.
 * **Extraction DOM & gestion Captcha :** Injection `chrome.scripting.executeScript` compatible avec `.s-card` (layout eBay actuel) et `.s-item` (fallback). En cas de page de blocage/captcha eBay, le scan se met en pause (`paused_captcha`), laisse l'onglet ouvert avec un badge rouge `!` et permet de reprendre exactement à la carte en cours depuis la popup.
 * **Filtrage anti-pollution strict (`src/lib/ebay-filtering.ts`) :** Exclusion automatique des cartes gradées (`PCA`, `PSA`, `BGS`, `CGC`, etc.), des langues étrangères (`US`, `EN`, `JAP`, etc.), des mauvais états (`Poor`, `Played`, `HP`, `MP`, `Damaged`) et des faux produits/accessoires (`Proxy`, `Custom`, `Vide`). Requêtes Prime construites sans exiger le mot `Prime` (`buildSearchQueryForCard`).
-* **Cloisonnement des rééditions 30 ans :** Séparation stricte des rééditions 30 ans (`cel30c-94`, `cel30c-99`, `cel30c-100`) par rapport aux cartes originales du bloc Triomphe (`hgss4-94`, `hgss4-99`, `hgss4-100`).
+* **Cloisonnement des rééditions 25 ans & 30 ans :** Séparation stricte de Donphan 25 ans (`cel25c-107`) par rapport à l'original HGSS (`hgss1-107`), et des rééditions 30 ans (`cel30c-94`, `cel30c-99`, `cel30c-100`) par rapport aux cartes originales du bloc Triomphe (`hgss4-94`, `hgss4-99`, `hgss4-100`).
 * **Détection des Duos Légende, Lots & Déduplication :** Identification automatique des paires complètes (`[card.id, card.legend_pair_id]`) et des lots multi-cartes (`is_lot_suspected`), déduplication contre `pending_scraped_sales` et `price_history`, puis insertion au statut `PENDING`.
 
 ---
@@ -143,7 +143,7 @@ Toute la logique métier suivante est déjà opérationnelle en production et **
 * **Affichage résilient & Effet Physique 3D (`CardItem.tsx` & `src/hooks/useCardTilt.ts`) :**
   * Balise native `<img>` (`loading="lazy"`, jamais `next/image`) s'appuyant sur le helper partagé `src/lib/card-images.ts` (`CardItem.tsx` & `CardDetailsModal.tsx`) : priorité aux scans VF locaux de `public/cards/` (`LOCAL_CARD_IMAGES` pour `hsp-hgss07`, `hsp-hgss08`, `hsp-hgss09`), sinon CDN HD **TCGdex (VF)** avec chaîne de fallback automatique (`onError`) sur **TCGdex (EN)** puis **images.pokemontcg.io**.
   * Hook `useCardTilt.ts` (Pointer Events / Touch Events + `requestAnimationFrame`) pilotant `--rx`, `--ry`, `--mx`, `--my`, `--hover` et `data-active` / `data-touch-active` sans re-render React : inclinaison max **16°** (`scale(1.04)`) + reflet **argenté sobre** (balayage blanc diagonal + halo spéculaire doux, sans irisation arc-en-ciel), **strictement identique sur toutes les cartes**, désactivé avec `prefers-reduced-motion`. Deux modes tactiles : `hold` dans la grille (`CardItem.tsx`, appui maintenu 200 ms avant d'activer `data-touch-active`, annulation immédiate si mouvement > 8 px pour un scroll natif sans lag, blocage du scroll via `touchmove` `{ passive: false }` pendant l'inspection, suppression du `click` résiduel et du menu contextuel) et `immediate` sur la carte dans `CardDetailsModal.tsx` (`touch-action: none` uniquement sur le conteneur de la carte + `data-touch-tilt="true"`, capture de pointeur, mise en cache de `getBoundingClientRect()` au `onPointerDown` et synchronisation `requestAnimationFrame`). Les handlers restent attachés au conteneur fixe du visuel ; seul le calque interne pivote.
-* **Logique financière (`DashboardStats.tsx`) :** Calcul de la valeur marchande du Master Set (51 cartes), de la valeur de la collection personnelle, du coût investi et du PNL latent en € et % (calculés strictement sur les cartes possédées ayant un `purchase_price` renseigné), ainsi que les 3 progressions (Globale, Prime, Légende). L'ensemble de ce tableau de bord est désormais visible en **mode Public (lecture seule)** comme en **mode Admin** (`collection_items` chargé côté serveur dans `src/app/page.tsx` via `getServiceSupabase()` en lecture seule).
+* **Logique financière (`DashboardStats.tsx`) :** Calcul de la valeur marchande du Master Set (52 cartes), de la valeur de la collection personnelle, du coût investi et du PNL latent en € et % (calculés strictement sur les cartes possédées ayant un `purchase_price` renseigné), ainsi que les 3 progressions (Globale, Prime, Légende). L'ensemble de ce tableau de bord est désormais visible en **mode Public (lecture seule)** comme en **mode Admin** (`collection_items` chargé côté serveur dans `src/app/page.tsx` via `getServiceSupabase()` en lecture seule).
 * **Les 4 Modales Métier (logique inchangée) :**
   * `AdminLoginModal.tsx` : authentification Supabase Auth.
   * `EditCollectionModal.tsx` : édition d'une carte (`is_owned`, prix et date d'achat, état, notes) avec calcul en direct du PNL latent et mise à jour instantanée du catalogue (strictement réservée à `isAdmin === true`).
@@ -174,18 +174,18 @@ Toute la logique métier suivante est déjà opérationnelle en production et **
 
 ### 6.3 Tableau de Bord Organique & Sous-totaux Prime / Légende (`DashboardStats.tsx`)
 * **Suppression des boîtes lourdes :** Bandeau supérieur organique pleine largeur (`w-full max-w-none`) structuré par des **séparateurs verticaux fins (*hairlines*)** et de légers halos d'ambiance.
-* **Bloc Hero « Valeur Totale Estimée » (Master Set des 51 cartes) :**
+* **Bloc Hero « Valeur Totale Estimée » (Master Set des 52 cartes) :**
   * Chiffre principal grand format animé via `AnimatedCounter`.
   * Accompagné juste en dessous de **deux sous-totaux séparés et colorés** (pills) :
-    * **Prime (31)** stylisé avec les tokens `prime` (ambre) et son sous-total financier dédié.
+    * **Prime (32)** stylisé avec les tokens `prime` (ambre) et son sous-total financier dédié.
     * **Légende (20)** stylisé avec les tokens `legend` (violet) et son sous-total financier dédié.
 * **KPIs Collection & PNL (Public & Admin) :**
   * Tableau de bord complet identique en mode Public (lecture seule) et en mode Admin, sans icône cadenas : « Valeur de ma Collection », « Coût Total Investi », « PNL Latent » (coloration dynamique `accent` / `negative`) et « Reste à acquérir » présentés en 4 colonnes équilibrées séparées par des *hairlines*.
   * **Sous-lignes discrètes de répartition `Prime : X,XX € · Légende : Y,YY €`** (en `text-prime` et `text-legend`) présentes à la fois sous **« Valeur de ma Collection »** (cotes des cartes possédées) et sous **« Coût Total Investi »** (somme des `purchase_price` saisis par catégorie).
 * **Jauges Master Set (Public & Admin) :** Bande horizontale légère regroupant les 3 barres de progression fines et lumineuses : **Progression Globale** (`accent`), **Cartes Prime** (`prime`) et **Moitiés Légende** (`legend`).
 * **Ergonomie & Compacité Mobile (`< md`) :**
-  * **Bandeau marché compact « 1 + 2 » (Public & Admin) :** Paddings réduits (`px-4 py-3.5 md:px-8 md:py-7`), Ligne 1 pleine largeur (`Valeur Totale · Master Set (51)` en `text-2xl sm:text-3xl` + moyenne par carte) suivie d'une Ligne 2 en `grid-cols-2` avec séparateur vertical discret (`Prime (31)` en `text-prime` à gauche, `Légende (20)` en `text-legend` à droite, montants en `text-base sm:text-lg` et sous-texte compact `% · Moy.`).
-  * **Accordéon dépliable (`Ma collection & PNL (X / 51)`) sur `< md` (Public & Admin) :** Seul le bandeau « 1 + 2 » est affiché par défaut au chargement, suivi d'un bouton pleine largeur avec chevron `rotate-180` dépliant en douceur via grille CSS (`grid-rows-[0fr]` → `grid-rows-[1fr]`, `duration-300 ease-out`) les KPIs (`Ma Collection` & `Coût Investi` en `grid-cols-2`, `PNL Latent`, `Reste à acquérir` et les 3 barres de progression). Toujours déplié sur `md:` et plus.
+  * **Bandeau marché compact « 1 + 2 » (Public & Admin) :** Paddings réduits (`px-4 py-3.5 md:px-8 md:py-7`), Ligne 1 pleine largeur (`Valeur Totale · Master Set (52)` en `text-2xl sm:text-3xl` + moyenne par carte) suivie d'une Ligne 2 en `grid-cols-2` avec séparateur vertical discret (`Prime (32)` en `text-prime` à gauche, `Légende (20)` en `text-legend` à droite, montants en `text-base sm:text-lg` et sous-texte compact `% · Moy.`).
+  * **Accordéon dépliable (`Ma collection & PNL (X / 52)`) sur `< md` (Public & Admin) :** Seul le bandeau « 1 + 2 » est affiché par défaut au chargement, suivi d'un bouton pleine largeur avec chevron `rotate-180` dépliant en douceur via grille CSS (`grid-rows-[0fr]` → `grid-rows-[1fr]`, `duration-300 ease-out`) les KPIs (`Ma Collection` & `Coût Investi` en `grid-cols-2`, `PNL Latent`, `Reste à acquérir` et les 3 barres de progression). Toujours déplié sur `md:` et plus.
 
 ### 6.4 Galerie de Cartes « Vitrine » (`CardItem.tsx` & `CatalogClient.tsx`)
 * **Grille 3 colonnes sur Mobile (`< sm`), Densité Desktop 6 colonnes (`5 | 6 | 7 | 8`) & Plafonnement Responsive Dynamique :**

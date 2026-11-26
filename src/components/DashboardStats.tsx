@@ -31,7 +31,7 @@ export default function DashboardStats({ cards }: DashboardStatsProps) {
     const missingCount = missingCards.length;
     const globalPercent = totalCards > 0 ? Math.round((ownedCount / totalCards) * 100) : 0;
 
-    // Progression & sous-totaux Prime (31 cartes)
+    // Progression & sous-totaux Prime (32 cartes)
     const primeCards = cards.filter((c) => c.category === 'PRIME');
     const primeTotal = primeCards.length;
     const primeOwnedCards = primeCards.filter((c) => c.collection?.is_owned);
@@ -153,7 +153,7 @@ export default function DashboardStats({ cards }: DashboardStatsProps) {
   // Bandeau marché compact « 1 + 2 » dédié au mobile (< md), partagé entre les modes Public et Admin
   const mobileMarketBanner = (
     <div className="space-y-2.5">
-      {/* Ligne 1 (pleine largeur) : Valeur Totale · Master Set (51) + moyenne par carte */}
+      {/* Ligne 1 (pleine largeur) : Valeur Totale · Master Set (52) + moyenne par carte */}
       <div className="pb-2.5 border-b border-border/60">
         <div className="flex items-center justify-between gap-2">
           <span className="text-[10px] font-bold uppercase tracking-wider text-accent truncate">
@@ -175,7 +175,7 @@ export default function DashboardStats({ cards }: DashboardStatsProps) {
         </div>
       </div>
 
-      {/* Ligne 2 : Prime (31) et Légende (20) côte à côte avec séparateur vertical discret */}
+      {/* Ligne 2 : Prime (32) et Légende (20) côte à côte avec séparateur vertical discret */}
       <div className="grid grid-cols-2 divide-x divide-border/60">
         <div className="pr-3 min-w-0 space-y-0.5">
           <div className="flex items-center gap-1 text-prime">
@@ -451,7 +451,7 @@ export default function DashboardStats({ cards }: DashboardStatsProps) {
                 </div>
               </div>
 
-              {/* Deux sous-totaux séparés et colorés en texte simple : Prime (31) et Légende (20) */}
+              {/* Deux sous-totaux séparés et colorés en texte simple : Prime (32) et Légende (20) */}
               <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs">
                 <span className="inline-flex items-center gap-1 text-prime font-medium whitespace-nowrap">
                   <Sparkles className="w-3 h-3 shrink-0" />

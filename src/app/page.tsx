@@ -12,7 +12,7 @@ async function getCardsWithCollection(): Promise<CardWithCollection[]> {
     ? getServiceSupabase()
     : supabase;
 
-  // Récupération parallèle des 51 cartes, des informations de la collection et de l'historique des prix
+  // Récupération parallèle des 52 cartes, des informations de la collection et de l'historique des prix
   const [cardsResult, collectionResult, historyResult] = await Promise.all([
     supabase.from('cards').select('*').order('sort_order', { ascending: true }),
     collectionClient.from('collection_items').select('*'),

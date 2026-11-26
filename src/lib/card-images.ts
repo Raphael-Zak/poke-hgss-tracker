@@ -3,6 +3,7 @@ export const LOCAL_CARD_IMAGES: Record<string, string> = {
   'hsp-hgss07': '/cards/hgssp-hgss07.png',
   'hsp-hgss08': '/cards/hgssp-hgss08.png',
   'hsp-hgss09': '/cards/hgssp-hgss09.png',
+  'cel25c-107': '/cards/donphan-25ans.webp',
   'cel30c-94': '/cards/ectoplasma-30ans.png',
   'cel30c-99': '/cards/darkrai-cresselia-haut-30ans.png',
   'cel30c-100': '/cards/darkrai-cresselia-bas-30ans.png',
@@ -23,6 +24,7 @@ export function getLocalCardImageUrl(cardId: string, cardNumber?: string): strin
 
 // URL haute résolution de secours si un scan FR/EN n'est pas encore sur TCGdex
 export function getFallbackImageUrl(cardId: string): string {
+  if (cardId === 'cel25c-107') return 'https://images.pokemontcg.io/cel25c/107_A_hires.png';
   if (cardId === 'cel30c-94') return 'https://images.pokemontcg.io/hgss4/94_hires.png';
   if (cardId === 'cel30c-99') return 'https://images.pokemontcg.io/hgss4/99_hires.png';
   if (cardId === 'cel30c-100') return 'https://images.pokemontcg.io/hgss4/100_hires.png';

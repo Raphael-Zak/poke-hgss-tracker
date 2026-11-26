@@ -1,7 +1,7 @@
 import { ImageResponse } from 'next/og';
 
 export const alt =
-  'PokéHGSS Tracker — 31 Prime & 20 Moitiés Légende · Suivi de collection & cotes FR';
+  'PokéHGSS Tracker — 32 Prime & 20 Moitiés Légende · Suivi de collection & cotes FR';
 
 export const size = {
   width: 1200,
@@ -112,7 +112,7 @@ export default function Image() {
               lineHeight: 1.35,
             }}
           >
-            31 Prime &amp; 20 Moitiés Légende · Suivi de collection &amp; cotes FR
+            32 Prime &amp; 20 Moitiés Légende · Suivi de collection &amp; cotes FR
           </div>
         </div>
 
@@ -138,7 +138,7 @@ export default function Image() {
               fontWeight: 700,
             }}
           >
-            <span>31 Cartes Prime</span>
+            <span>32 Cartes Prime</span>
           </div>
 
           <div
@@ -172,7 +172,7 @@ export default function Image() {
               fontWeight: 700,
             }}
           >
-            <span>Master Set · 51 Cartes</span>
+            <span>Master Set · 52 Cartes</span>
           </div>
         </div>
       </div>

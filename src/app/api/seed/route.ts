@@ -36,7 +36,7 @@ export async function GET(req: NextRequest) {
 
     const supabase = getServiceSupabase();
 
-    // 1. Insérer ou mettre à jour les 51 cartes de référence
+    // 1. Insérer ou mettre à jour les 52 cartes de référence
     const { error: cardsError } = await supabase
       .from('cards')
       .upsert(HGSS_CARDS_SEED, { onConflict: 'id' });

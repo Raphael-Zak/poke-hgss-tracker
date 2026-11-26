@@ -837,7 +837,9 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
                 PokéHGSS <span className="text-accent">Tracker</span>
               </h1>
               <p className="text-[11px] text-muted hidden sm:block truncate">
-                Collection & Cotes FR • 31 Prime & 20 Moitiés Légende
+                Collection & Cotes FR •{' '}
+                {cards.filter((c) => c.category === 'PRIME').length} Prime &{' '}
+                {cards.filter((c) => c.category === 'LEGENDE').length} Moitiés Légende
               </p>
             </div>
           </div>

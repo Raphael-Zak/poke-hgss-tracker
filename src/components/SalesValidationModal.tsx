@@ -1015,7 +1015,7 @@ function SalesValidationContent({
                       <div className="p-3.5 rounded-xl bg-surface border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div>
                           <p className="text-xs font-semibold text-foreground">
-                            Ce lot contient-il d&apos;autres cartes hors des 51 cartes suivies ?
+                            Ce lot contient-il d&apos;autres cartes hors des {cards.length} cartes suivies ?
                           </p>
                           <p className="text-[11px] text-muted">
                             Indique la valeur marchande estimée des cartes hors-tracker pour qu&apos;elles

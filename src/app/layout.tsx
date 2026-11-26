@@ -18,14 +18,14 @@ export const metadata: Metadata = {
   metadataBase: new URL('https://cartes.raphael-zakrzewski.fr'),
   title: 'PokéHGSS Tracker',
   description:
-    'Référencement, suivi de cote financière FR et gestion de ma collection personnelle des 31 cartes Pokémon Prime et 20 cartes Légende.',
+    'Référencement, suivi de cote financière FR et gestion de ma collection personnelle des 32 cartes Pokémon Prime et 20 cartes Légende.',
   verification: {
     google: 'xFLcMklCqJ-x7Er60z7sa0Eddbiy39NviHj7xNr3T1g',
   },
   openGraph: {
     title: 'PokéHGSS Tracker — Collection & Cotes FR (Prime & Légende)',
     description:
-      'Suivi en temps réel de la cote française et de ma collection des 31 cartes Prime et 20 moitiés Légende du bloc HGSS.',
+      'Suivi en temps réel de la cote française et de ma collection des 32 cartes Prime et 20 moitiés Légende du bloc HGSS.',
     url: 'https://cartes.raphael-zakrzewski.fr',
     siteName: 'PokéHGSS Tracker',
     locale: 'fr_FR',
@@ -35,7 +35,7 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     title: 'PokéHGSS Tracker — Collection & Cotes FR (Prime & Légende)',
     description:
-      'Suivi en temps réel de la cote française et de ma collection des 31 cartes Prime et 20 moitiés Légende du bloc HGSS.',
+      'Suivi en temps réel de la cote française et de ma collection des 32 cartes Prime et 20 moitiés Légende du bloc HGSS.',
   },
 };
 
