@@ -96,6 +96,7 @@ Le thème repose sur un moteur de variables CSS sémantiques basculant automatiq
   * `body::after` (1100 px, ~20 points), `html::before` (1300 px) et `html::after` (1000 px), rayons contenus entre `1,1` et `1,6 px` : fondu doux et désynchronisé (`dots-twinkle`, cycles de `4 s`, `5 s` et `6 s`).
 * **Parallaxe au scroll :** Animations pilotées par le défilement (`animation-timeline: scroll(root)` sous `@supports`) déplaçant `mask-position` de `1000` à `2800 px` selon le calque, sans aucune bordure visible.
 * **Accessibilité :** Toutes les animations de fond sont désactivées si `prefers-reduced-motion` est actif. Les conteneurs principaux n'ont pas de fond uni opaque afin de laisser transparaître les étoiles.
+* **Mode léger CPU (`src/components/GpuModeDetector.tsx` → `html[data-low-gpu="true"]`) :** Détecte au montage côté client un rendu logiciel WebGL (`failIfMajorPerformanceCaveat: true` ou renderer `swiftshader`/`llvmpipe`/`softpipe`/`microsoft basic render driver`/`mesa offscreen`/`software`, avec libération immédiate via `WEBGL_lose_context`). Lorsque actif, désactive `backdrop-filter`, les grands halos `blur-3xl`, les animations de fond et le tilt/holo (court-circuité aussi dans `useCardTilt.ts`), remplace le survol carte par une bordure émeraude simple et active `content-visibility: auto` sur `.card-grid-item`. Zéro impact lorsque le GPU est actif.
 
 ### Classes d'UI, Glassmorphism & Micro-interactions
 * `.glass-panel` & `.glass-tooltip` : habillage verre dépoli appuyé sur `--surface-glass` (opacité 94 %).

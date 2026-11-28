@@ -487,3 +487,75 @@ button:disabled {
   transform-origin: top center;
   animation: dropdown-in 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
+
+/* ===== Mode léger CPU (accélération matérielle désactivée : data-low-gpu="true") ===== */
+html[data-low-gpu="true"] .glass-panel,
+html[data-low-gpu="true"] .glass-tooltip,
+html[data-low-gpu="true"] [class*="backdrop-blur"] {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+/* Fonds 100 % opaques sur le header sticky, les panneaux et les modales */
+html[data-low-gpu="true"] .glass-panel,
+html[data-low-gpu="true"] .glass-tooltip,
+html[data-low-gpu="true"] header[class*="backdrop-blur"],
+html[data-low-gpu="true"] nav[class*="backdrop-blur"] {
+  background-color: var(--background) !important;
+}
+
+html[data-low-gpu="true"] section[class*="backdrop-blur"],
+html[data-low-gpu="true"] aside [class*="backdrop-blur"] {
+  background-color: var(--background) !important;
+}
+
+/* Masquer tous les halos décoratifs floutés et le fond étoilé animé */
+html[data-low-gpu="true"] .decorative-glow,
+html[data-low-gpu="true"] [class*="blur-"]:not([class*="backdrop-blur"]) {
+  display: none !important;
+}
+
+html[data-low-gpu="true"] .starfield-layer {
+  display: none !important;
+  animation: none !important;
+}
+
+/* Suppression des ombres portées, filtres et effets 3D/holo sur les cartes de la grille */
+html[data-low-gpu="true"] .card-scan-float {
+  box-shadow: none !important;
+  transition: none !important;
+}
+
+html[data-low-gpu="true"] .card-grid-item img {
+  filter: none !important;
+}
+
+html[data-low-gpu="true"] .card-grid-item img[data-missing="true"] {
+  opacity: 0.45 !important;
+}
+
+html[data-low-gpu="true"] .card-grid-item:hover img[data-missing="true"] {
+  opacity: 1 !important;
+}
+
+html[data-low-gpu="true"] .card-tilt,
+html[data-low-gpu="true"] .card-tilt[data-active="true"],
+html[data-low-gpu="true"] .card-tilt[data-touch-active="true"] {
+  transform: none !important;
+  transition: none !important;
+}
+
+html[data-low-gpu="true"] .card-holo::before,
+html[data-low-gpu="true"] .card-holo::after {
+  display: none !important;
+  mix-blend-mode: normal !important;
+}
+
+html[data-low-gpu="true"] .card-grid-item:hover .card-scan-float {
+  outline: 1.5px solid var(--accent-primary);
+}
+
+html[data-low-gpu="true"] .card-grid-item {
+  content-visibility: auto;
+  contain-intrinsic-size: 200px 330px;
+}

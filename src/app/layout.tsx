@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { StarfieldBackground } from "@/components/StarfieldBackground";
+import { GpuModeDetector } from "@/components/GpuModeDetector";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -55,6 +56,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           enableSystem
           disableTransitionOnChange
         >
+          <GpuModeDetector />
           <StarfieldBackground />
           <div className="relative z-10 flex-1 flex flex-col bg-transparent">
             {children}

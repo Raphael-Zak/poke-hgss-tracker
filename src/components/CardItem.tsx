@@ -122,6 +122,7 @@ export default function CardItem({
                 preload={priority}
                 fetchPriority={priority ? 'high' : undefined}
                 draggable={false}
+                data-missing={!isOwned ? 'true' : undefined}
                 onError={handleImageError}
                 className={`object-cover rounded-[4.5%/3.2%] transition-[opacity,filter] duration-300 ${
                   !isOwned

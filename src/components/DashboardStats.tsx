@@ -230,15 +230,15 @@ export default function DashboardStats({ cards }: DashboardStatsProps) {
       {/* Halos d'ambiance organiques subtils */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -top-24 -left-24 w-72 h-72 rounded-full bg-accent/10 blur-3xl"
+        className="decorative-glow pointer-events-none absolute -top-24 -left-24 w-72 h-72 rounded-full bg-accent/10 blur-3xl"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -bottom-28 right-1/4 w-72 h-72 rounded-full bg-prime/10 blur-3xl"
+        className="decorative-glow pointer-events-none absolute -bottom-28 right-1/4 w-72 h-72 rounded-full bg-prime/10 blur-3xl"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -top-24 -right-20 w-72 h-72 rounded-full bg-legend/10 blur-3xl"
+        className="decorative-glow pointer-events-none absolute -top-24 -right-20 w-72 h-72 rounded-full bg-legend/10 blur-3xl"
       />
 
       {/* Mobile (< md) : Bandeau marché compact « 1 + 2 » + Accordéon dépliable pour la collection & PNL */}

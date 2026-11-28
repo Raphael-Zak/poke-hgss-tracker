@@ -215,6 +215,7 @@ export function useCardTilt<
   // Modes 'press' & 'immediate' : Pointer Events (sans capture en 'press' pour laisser touch-pan-y scroller)
   const onPointerDown = useCallback(
     (e: PointerEvent<HTMLElement>) => {
+      if (document.documentElement.dataset.lowGpu === 'true') return;
       if (e.pointerType === 'mouse') return;
       activePointerId.current = e.pointerId;
       const rect = e.currentTarget.getBoundingClientRect();
@@ -233,6 +234,7 @@ export function useCardTilt<
 
   const onPointerMove = useCallback(
     (e: PointerEvent<HTMLElement>) => {
+      if (document.documentElement.dataset.lowGpu === 'true') return;
       if (e.pointerType === 'mouse') {
         scheduleTilt(e.currentTarget.getBoundingClientRect(), e.clientX, e.clientY, false);
         return;
