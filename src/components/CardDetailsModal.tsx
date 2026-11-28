@@ -115,12 +115,14 @@ export default function CardDetailsModal({
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showAssembledDuo, setShowAssembledDuo] = useState(false);
+  const [inspectedChartKey, setInspectedChartKey] = useState<string | null>(null);
   const { targetRef: tiltRef, handlers: tiltHandlers } = useCardTilt<HTMLDivElement>({
     touchMode: 'immediate',
   });
 
   const handleClose = () => {
     setShowAssembledDuo(false);
+    setInspectedChartKey(null);
     onClose();
   };
 
@@ -201,6 +203,34 @@ export default function CardDetailsModal({
     () => new Map(chartData.map((point) => [point.chartKey, point.dateLabel])),
     [chartData]
   );
+
+  const inspectedPoint = useMemo(() => {
+    if (chartData.length === 0) return null;
+    if (inspectedChartKey) {
+      const match = chartData.find((p) => p.chartKey === inspectedChartKey);
+      if (match) return match;
+    }
+    return chartData[chartData.length - 1];
+  }, [chartData, inspectedChartKey]);
+
+  const handleChartInteract = (state: {
+    activeLabel?: string | number;
+    activeTooltipIndex?: number | string | null;
+  }) => {
+    if (typeof state.activeLabel === 'string' && chartDateLabelByKey.has(state.activeLabel)) {
+      setInspectedChartKey(state.activeLabel);
+      return;
+    }
+    const idx =
+      typeof state.activeTooltipIndex === 'number'
+        ? state.activeTooltipIndex
+        : typeof state.activeTooltipIndex === 'string'
+          ? Number(state.activeTooltipIndex)
+          : -1;
+    if (idx >= 0 && idx < chartData.length) {
+      setInspectedChartKey(chartData[idx].chartKey);
+    }
+  };
 
   if (!card) return null;
 
@@ -889,12 +919,74 @@ export default function CardDetailsModal({
                 Aucune donnée d&apos;historique disponible pour cette carte.
               </div>
             ) : (
-              <div className="h-64 sm:h-72 w-full pt-2">
-                <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart
-                    data={chartData}
-                    margin={{ top: 10, right: 12, left: -12, bottom: 0 }}
-                  >
+              <>
+                {/* Bandeau d'inspection dédié sur mobile (< sm) : évite l'infobulle flottante bloquante */}
+                {inspectedPoint && (
+                  <div className="sm:hidden p-2.5 rounded-2xl bg-surface/65 border border-border/70 space-y-1.5 text-[11px]">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-foreground truncate">
+                        {inspectedPoint.fullDate}
+                      </span>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0 whitespace-nowrap ${
+                          inspectedPoint.saleType === 'LOT_WEIGHTED'
+                            ? 'bg-lot/20 text-lot border-lot/35'
+                            : inspectedPoint.saleType === 'SINGLE'
+                              ? 'bg-accent/20 text-accent border-accent/35'
+                              : 'bg-foreground/10 text-foreground border-border'
+                        }`}
+                      >
+                        {inspectedPoint.saleType === 'LOT_WEIGHTED'
+                          ? 'Lot pondéré'
+                          : inspectedPoint.saleType === 'SINGLE'
+                            ? 'Vente unitaire'
+                            : 'Cote initiale'}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <span className="inline-flex items-center gap-1 font-mono tabular-nums font-extrabold text-accent">
+                        <span className="w-1.5 h-1.5 rounded-full bg-accent shrink-0" />
+                        {inspectedPoint.salePrice.toLocaleString('fr-FR', {
+                          minimumFractionDigits: 2,
+                          maximumFractionDigits: 2,
+                        })}
+                        &nbsp;€
+                      </span>
+                      <span className="inline-flex items-center gap-1 font-mono tabular-nums font-bold text-average">
+                        <span className="w-1.5 h-1.5 rounded-full bg-average shrink-0" />
+                        Moy.{' '}
+                        {inspectedPoint.rollingAverage.toLocaleString('fr-FR', {
+                          minimumFractionDigits: 2,
+                          maximumFractionDigits: 2,
+                        })}
+                        &nbsp;€
+                      </span>
+                      {inspectedPoint.condition && (
+                        <span className="text-[10px] font-semibold text-foreground bg-background/60 px-1.5 py-0.5 rounded border border-border/60">
+                          {inspectedPoint.condition}
+                        </span>
+                      )}
+                    </div>
+
+                    <p className="text-muted truncate">{inspectedPoint.title}</p>
+
+                    {!inspectedChartKey && chartData.length > 1 && (
+                      <p className="text-[10px] text-muted/80 italic">
+                        Touche ou glisse sur la courbe pour inspecter une vente
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                <div className="h-60 sm:h-72 w-full pt-2 [&_.recharts-wrapper]:outline-none [&_.recharts-surface]:outline-none [&_*:focus:not(:focus-visible)]:outline-none">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <AreaChart
+                      data={chartData}
+                      margin={{ top: 10, right: 12, left: -12, bottom: 0 }}
+                      onMouseMove={handleChartInteract}
+                      onClick={handleChartInteract}
+                    >
                     <defs>
                       <linearGradient id="colorSalePrice" x1="0" y1="0" x2="0" y2="1">
                         <stop offset="5%" stopColor="var(--accent-primary)" stopOpacity={0.35} />
@@ -944,7 +1036,7 @@ export default function CardDetailsModal({
                         return (
                           <div
                             style={{ backgroundColor: 'var(--surface-glass)' }}
-                            className="glass-tooltip dropdown-enter max-w-[230px] sm:max-w-xs rounded-2xl bg-background/95 backdrop-blur-2xl border border-border shadow-2xl p-2.5 sm:p-3 text-[11px] sm:text-xs space-y-2 break-words"
+                            className="hidden sm:block glass-tooltip dropdown-enter max-w-xs rounded-2xl bg-background/95 backdrop-blur-2xl border border-border shadow-2xl p-3 text-xs space-y-2 break-words"
                           >
                             <div className="flex items-center justify-between gap-2 border-b border-border pb-1.5 sm:pb-2">
                               <span className="font-bold text-foreground min-w-0 break-words">
@@ -1069,9 +1161,10 @@ export default function CardDetailsModal({
                       fillOpacity={0}
                       activeDot={{ r: 4, fill: 'var(--accent-average)' }}
                     />
-                  </AreaChart>
-                </ResponsiveContainer>
-              </div>
+                    </AreaChart>
+                  </ResponsiveContainer>
+                </div>
+              </>
             )}
           </div>
 
@@ -1090,92 +1183,175 @@ export default function CardDetailsModal({
             <div className="space-y-2">
               {reversedHistory.map((item, idx) => {
                 const isIncludedInMovingAvg = idx < 5;
+                const saleTypeText =
+                  item.sale_type === 'SINGLE'
+                    ? 'Vente unitaire'
+                    : item.sale_type === 'LOT_WEIGHTED'
+                      ? item.lot_total_price
+                        ? `Lot pondéré (${Number(item.lot_total_price).toFixed(2)} €)`
+                        : 'Lot pondéré'
+                      : 'Cote initiale';
+                const mobileMetaParts = [
+                  item.platform,
+                  saleTypeText,
+                  item.condition_detected,
+                ].filter(Boolean);
+
                 return (
                   <div
                     key={item.id}
-                    className={`p-3.5 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors ${
+                    className={`p-3 sm:p-3.5 rounded-xl border transition-colors ${
                       isIncludedInMovingAvg
                         ? 'bg-foreground/5 border-border'
                         : 'bg-foreground/5 border-border opacity-75'
                     }`}
                   >
-                    <div className="space-y-1 min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        {item.sale_type === 'SINGLE' && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-accent/15 text-accent border border-accent/30">
-                            <Tag className="w-3 h-3" />
-                            Vente unitaire
-                          </span>
-                        )}
-                        {item.sale_type === 'LOT_WEIGHTED' && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-lot/15 text-lot border border-lot/30">
-                            <Layers className="w-3 h-3" />
-                            Lot pondéré
-                            {item.lot_total_price
-                              ? ` (Lot à ${Number(item.lot_total_price).toFixed(2)} €)`
-                              : ''}
-                          </span>
-                        )}
-                        {item.sale_type === 'MANUAL_INIT' && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-foreground/10 text-foreground border border-border">
-                            <ShieldCheck className="w-3 h-3 text-accent" />
-                            Cote initiale
-                          </span>
-                        )}
-
-                        {isIncludedInMovingAvg && (
-                          <span className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded bg-accent/10 text-accent border border-accent/20">
-                            Top 5 actif
-                          </span>
-                        )}
-
-                        <span className="text-xs text-muted flex items-center gap-1">
-                          <Calendar className="w-3 h-3" />
-                          {new Date(item.sale_date).toLocaleDateString('fr-FR')}
+                    {/* Layout Mobile (< sm) en 3 lignes propres */}
+                    <div className="flex flex-col gap-2 sm:hidden">
+                      {/* Ligne 1 : Prix à gauche + date & badge TOP 5 à droite */}
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-base font-extrabold font-mono tabular-nums text-accent">
+                          {Number(item.price).toLocaleString('fr-FR', {
+                            minimumFractionDigits: 2,
+                            maximumFractionDigits: 2,
+                          })}
+                          &nbsp;€
                         </span>
-
-                        {item.condition_detected && (
-                          <span className="text-xs text-foreground bg-surface px-2 py-0.5 rounded border border-border">
-                            {item.condition_detected}
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <span className="text-[11px] text-muted inline-flex items-center gap-1 whitespace-nowrap">
+                            <Calendar className="w-3 h-3 shrink-0" aria-hidden="true" />
+                            {formatDateDDMMYYYY(item.sale_date)}
                           </span>
-                        )}
+                          {isIncludedInMovingAvg && (
+                            <span className="text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-accent/10 text-accent border border-accent/20 whitespace-nowrap">
+                              TOP 5
+                            </span>
+                          )}
+                        </div>
                       </div>
 
-                      <p className="text-xs sm:text-sm text-foreground font-medium truncate">
+                      {/* Ligne 2 : Titre de l'annonce */}
+                      <p className="text-xs text-foreground font-medium line-clamp-2 leading-snug">
                         {item.source_title || item.platform}
                       </p>
+
+                      {/* Ligne 3 : Métadonnées discrètes à gauche + 2 boutons regroupés à droite */}
+                      <div className="flex items-center justify-between gap-2 pt-0.5">
+                        <span className="text-[11px] text-muted truncate min-w-0">
+                          {mobileMetaParts.join(' · ')}
+                        </span>
+
+                        {(item.source_url || (isAdmin && sortedHistory.length > 1)) && (
+                          <div className="flex items-center gap-2 shrink-0">
+                            {item.source_url && (
+                              <a
+                                href={item.source_url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                aria-label="Voir l'annonce source"
+                                className="min-w-8 min-h-8 inline-flex items-center justify-center rounded-lg bg-surface hover:bg-foreground/10 text-foreground hover:text-accent border border-border transition-colors"
+                              >
+                                <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                              </a>
+                            )}
+
+                            {isAdmin && sortedHistory.length > 1 && (
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteSale(item)}
+                                disabled={deletingId === item.id}
+                                aria-label="Supprimer cette entrée de l'historique"
+                                className="min-w-8 min-h-8 inline-flex items-center justify-center rounded-lg bg-surface hover:bg-negative/15 text-muted hover:text-negative border border-border hover:border-negative/40 active:scale-95 transition-all disabled:opacity-50"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </div>
                     </div>
 
-                    <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
-                      <div className="text-right">
-                        <span className="text-base font-extrabold text-accent">
-                          {Number(item.price).toFixed(2)} €
-                        </span>
-                        <span className="block text-[10px] text-muted">{item.platform}</span>
+                    {/* Layout Desktop (sm: et plus) intact */}
+                    <div className="hidden sm:flex sm:items-center justify-between gap-3">
+                      <div className="space-y-1 min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          {item.sale_type === 'SINGLE' && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-accent/15 text-accent border border-accent/30">
+                              <Tag className="w-3 h-3" aria-hidden="true" />
+                              Vente unitaire
+                            </span>
+                          )}
+                          {item.sale_type === 'LOT_WEIGHTED' && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-lot/15 text-lot border border-lot/30">
+                              <Layers className="w-3 h-3" aria-hidden="true" />
+                              Lot pondéré
+                              {item.lot_total_price
+                                ? ` (Lot à ${Number(item.lot_total_price).toFixed(2)} €)`
+                                : ''}
+                            </span>
+                          )}
+                          {item.sale_type === 'MANUAL_INIT' && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-foreground/10 text-foreground border border-border">
+                              <ShieldCheck className="w-3 h-3 text-accent" aria-hidden="true" />
+                              Cote initiale
+                            </span>
+                          )}
+
+                          {isIncludedInMovingAvg && (
+                            <span className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded bg-accent/10 text-accent border border-accent/20">
+                              Top 5 actif
+                            </span>
+                          )}
+
+                          <span className="text-xs text-muted flex items-center gap-1">
+                            <Calendar className="w-3 h-3" aria-hidden="true" />
+                            {new Date(item.sale_date).toLocaleDateString('fr-FR')}
+                          </span>
+
+                          {item.condition_detected && (
+                            <span className="text-xs text-foreground bg-surface px-2 py-0.5 rounded border border-border">
+                              {item.condition_detected}
+                            </span>
+                          )}
+                        </div>
+
+                        <p className="text-sm text-foreground font-medium truncate">
+                          {item.source_title || item.platform}
+                        </p>
                       </div>
 
-                      {item.source_url && (
-                        <a
-                          href={item.source_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="p-2 rounded-lg bg-surface hover:bg-foreground/10 text-foreground hover:text-accent border border-border transition-colors"
-                          title="Voir l'annonce source"
-                        >
-                          <ExternalLink className="w-4 h-4" />
-                        </a>
-                      )}
+                      <div className="flex items-center justify-end gap-3 shrink-0">
+                        <div className="text-right">
+                          <span className="text-base font-extrabold text-accent">
+                            {Number(item.price).toFixed(2)} €
+                          </span>
+                          <span className="block text-[10px] text-muted">{item.platform}</span>
+                        </div>
 
-                      {isAdmin && sortedHistory.length > 1 && (
-                        <button
-                          onClick={() => handleDeleteSale(item)}
-                          disabled={deletingId === item.id}
-                          className="p-2 rounded-lg bg-surface hover:bg-negative/15 text-muted hover:text-negative border border-border hover:border-negative/40 active:scale-95 transition-all disabled:opacity-50"
-                          title="Supprimer cette entrée de l'historique"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      )}
+                        {item.source_url && (
+                          <a
+                            href={item.source_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label="Voir l'annonce source"
+                            className="p-2 rounded-lg bg-surface hover:bg-foreground/10 text-foreground hover:text-accent border border-border transition-colors"
+                          >
+                            <ExternalLink className="w-4 h-4" aria-hidden="true" />
+                          </a>
+                        )}
+
+                        {isAdmin && sortedHistory.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteSale(item)}
+                            disabled={deletingId === item.id}
+                            aria-label="Supprimer cette entrée de l'historique"
+                            className="p-2 rounded-lg bg-surface hover:bg-negative/15 text-muted hover:text-negative border border-border hover:border-negative/40 active:scale-95 transition-all disabled:opacity-50"
+                          >
+                            <Trash2 className="w-4 h-4" aria-hidden="true" />
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </div>
                 );

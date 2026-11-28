@@ -295,46 +295,18 @@ button:disabled {
 }
 
 /* ===== Étape 2 : effet "carte physique" (tilt 3D + reflet holographique argenté) ===== */
-.card-grid-item {
-  isolation: isolate;
-}
-
-.card-grid-item:has(.card-tilt[data-touch-active="true"]) {
-  position: relative;
-  z-index: 20;
-}
-
-@media (hover: hover) {
-  .card-grid-item:hover {
-    position: relative;
-    z-index: 20;
-  }
-}
-
+/* Sur mobile/tactile, aucune promotion GPU permanente (évite la saturation mémoire Android au scroll rapide) */
 .card-tilt {
   position: relative;
-  -webkit-backface-visibility: hidden;
-  backface-visibility: hidden;
-}
-
-.card-tilt img {
-  -webkit-backface-visibility: hidden;
-  backface-visibility: hidden;
-}
-
-.card-tilt[data-touch-active="true"] {
-  position: relative;
-  z-index: 20;
 }
 
 .card-holo {
   position: relative;
   border-radius: 4.5% / 3.2%;
   overflow: hidden;
-  clip-path: inset(0 round 4.5% / 3.2%);
 }
 
-/* Vitrine organique : box-shadow homogène (sans filter: drop-shadow pour préserver le stacking de .card-holo) */
+/* Vitrine organique : box-shadow homogène */
 .card-scan-float {
   box-shadow: 0 4px 12px -4px rgba(0, 0, 0, 0.08);
   transition: box-shadow 320ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -347,7 +319,23 @@ button:disabled {
     0 0 0 1px rgba(134, 239, 172, 0);
 }
 
-@media (hover: hover) {
+.card-no-callout {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Effet 3D / holographique et promotion de calque GPU activés uniquement sur pointeur précis (desktop) */
+@media (hover: hover) and (pointer: fine) {
+  .card-grid-item {
+    isolation: isolate;
+  }
+
+  .card-grid-item:hover {
+    position: relative;
+    z-index: 20;
+  }
+
   .group:hover .card-scan-float {
     box-shadow: 0 12px 22px -6px rgba(0, 0, 0, 0.16);
   }
@@ -360,33 +348,14 @@ button:disabled {
   }
 }
 
-.card-tilt[data-touch-active="true"] .card-scan-float {
-  box-shadow: 0 12px 22px -6px rgba(0, 0, 0, 0.16);
-}
-
-.dark .card-tilt[data-touch-active="true"] .card-scan-float {
-  box-shadow:
-    0 18px 34px -6px rgba(0, 0, 0, 0.9),
-    0 0 26px -2px rgba(74, 222, 128, 0.3),
-    0 0 0 1px rgba(134, 239, 172, 0.18);
-}
-
-.card-no-callout {
-  -webkit-touch-callout: none;
-  -webkit-user-select: none;
-  user-select: none;
-}
-
-/* Couche 3D stable sans bascule dynamique de will-change (évite le clignotement GPU Blink Android) */
-@media (prefers-reduced-motion: no-preference) {
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   .card-tilt {
-    transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg))
-      scale(calc(1 + var(--hover, 0) * 0.04)) translate3d(0, 0, 0);
     transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
 
-  .card-tilt[data-active="true"],
-  .card-tilt[data-touch-active="true"] {
+  .card-tilt[data-active="true"] {
+    transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg))
+      scale(calc(1 + var(--hover, 0) * 0.04));
     transition: transform 0.08s linear;
   }
 
@@ -402,7 +371,7 @@ button:disabled {
     transition: opacity 0.3s ease;
   }
 
-  /* Balayage argenté : bande lumineuse diagonale qui glisse avec le curseur ou le doigt */
+  /* Balayage argenté : bande lumineuse diagonale qui glisse avec le curseur */
   .card-holo::before {
     background: linear-gradient(
       110deg,
@@ -417,7 +386,7 @@ button:disabled {
     opacity: calc(var(--hover, 0) * 0.9);
   }
 
-  /* Reflet spéculaire doux centré sur le curseur ou le doigt (effet verre) */
+  /* Reflet spéculaire doux centré sur le curseur (effet verre) */
   .card-holo::after {
     background: radial-gradient(
       circle at var(--mx, 50%) var(--my, 50%),
@@ -427,14 +396,6 @@ button:disabled {
     );
     mix-blend-mode: soft-light;
     opacity: calc(var(--hover, 0) * 1);
-  }
-
-  .card-tilt[data-touch-active="true"] .card-holo::before {
-    opacity: 0.9;
-  }
-
-  .card-tilt[data-touch-active="true"] .card-holo::after {
-    opacity: 1;
   }
 }
 

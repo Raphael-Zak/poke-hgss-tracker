@@ -76,7 +76,7 @@ export default function CardItem({
     containerRef: tiltContainerRef,
     targetRef: tiltRef,
     handlers: tiltHandlers,
-  } = useCardTilt<HTMLDivElement>({ touchMode: 'hold' });
+  } = useCardTilt<HTMLDivElement>({ touchMode: 'none' });
   const purchasePrice = card.collection?.purchase_price ?? null;
   const salesCount = card.price_history?.length ?? 1;
   const imageSources = useMemo(() => getCardImageFallbackChain(card), [card]);
