@@ -896,10 +896,14 @@ function SalesValidationContent({
 
                   <div className="grid grid-cols-1 sm:grid-cols-12 gap-4">
                     <div className="sm:col-span-8">
-                      <label className="block text-xs font-medium text-foreground mb-1">
+                      <label
+                        htmlFor="sale-title"
+                        className="block text-xs font-medium text-foreground mb-1"
+                      >
                         Titre / Description de l&apos;annonce
                       </label>
                       <input
+                        id="sale-title"
                         type="text"
                         required
                         value={saleTitle}
@@ -910,12 +914,19 @@ function SalesValidationContent({
                     </div>
 
                     <div className="sm:col-span-4">
-                      <label className="block text-xs font-medium text-foreground mb-1">
+                      <label
+                        htmlFor="sale-total-price"
+                        className="block text-xs font-medium text-foreground mb-1"
+                      >
                         Prix Total Vendu (€)
                       </label>
                       <div className="relative">
-                        <Euro className="w-3.5 h-3.5 text-accent absolute left-3 top-1/2 -translate-y-1/2" />
+                        <Euro
+                          className="w-3.5 h-3.5 text-accent absolute left-3 top-1/2 -translate-y-1/2"
+                          aria-hidden="true"
+                        />
                         <input
+                          id="sale-total-price"
                           type="number"
                           step="0.01"
                           min="0.01"
@@ -929,9 +940,9 @@ function SalesValidationContent({
                     </div>
 
                     <div className="sm:col-span-4">
-                      <label className="block text-xs font-medium text-foreground mb-1">
+                      <span className="block text-xs font-medium text-foreground mb-1">
                         Date de vente
-                      </label>
+                      </span>
                       <DatePicker
                         value={saleDate}
                         onChange={(d) =>
@@ -943,9 +954,9 @@ function SalesValidationContent({
                     </div>
 
                     <div className="sm:col-span-4">
-                      <label className="block text-xs font-medium text-foreground mb-1">
+                      <span className="block text-xs font-medium text-foreground mb-1">
                         État détecté
-                      </label>
+                      </span>
                       <FilterSelect
                         value={conditionLabel}
                         options={CONDITIONS_LIST.map((c) => ({ value: c, label: c }))}
@@ -956,9 +967,9 @@ function SalesValidationContent({
                     </div>
 
                     <div className="sm:col-span-4">
-                      <label className="block text-xs font-medium text-foreground mb-1">
+                      <span className="block text-xs font-medium text-foreground mb-1">
                         Plateforme
-                      </label>
+                      </span>
                       <FilterSelect
                         value={platform}
                         options={PLATFORMS_LIST.map((p) => ({ value: p, label: p }))}
@@ -970,10 +981,14 @@ function SalesValidationContent({
 
                     {activeTab === 'MANUAL_ENTRY' && (
                       <div className="sm:col-span-12">
-                        <label className="block text-xs font-medium text-foreground mb-1">
+                        <label
+                          htmlFor="sale-source-url"
+                          className="block text-xs font-medium text-foreground mb-1"
+                        >
                           Lien URL de l&apos;annonce (optionnel)
                         </label>
                         <input
+                          id="sale-source-url"
                           type="url"
                           value={sourceUrl}
                           onChange={(e) => setSourceUrl(e.target.value)}
@@ -1016,6 +1031,7 @@ function SalesValidationContent({
                       <Search className="w-4 h-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2" />
                       <input
                         type="text"
+                        aria-label="Rechercher une carte à ajouter à cette vente"
                         value={cardSearchQuery}
                         onChange={(e) => setCardSearchQuery(e.target.value)}
                         placeholder="Rechercher une carte à ajouter à cette vente (ex: Lugia, 113/123, Ectoplasma...)"
@@ -1098,10 +1114,14 @@ function SalesValidationContent({
 
                             <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
                               <div className="text-right">
-                                <label className="block text-[10px] text-muted">
+                                <label
+                                  htmlFor={`sale-card-price-${item.card.id}`}
+                                  className="block text-[10px] text-muted"
+                                >
                                   Prix attribué (€)
                                 </label>
                                 <input
+                                  id={`sale-card-price-${item.card.id}`}
                                   type="number"
                                   step="0.01"
                                   min="0"
@@ -1147,6 +1167,7 @@ function SalesValidationContent({
                         <div className="flex items-center gap-2 shrink-0">
                           <input
                             type="number"
+                            aria-label="Cote hors-tracker en euros"
                             step="0.5"
                             min="0"
                             value={externalCardsRefValueStr}

@@ -598,7 +598,6 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
           <button
             type="button"
             onClick={handleCollapseSidebar}
-            title="Replier la barre latérale"
             aria-label="Replier la barre latérale"
             className="p-1.5 rounded-xl text-muted hover:text-accent hover:bg-foreground/10 active:scale-95 transition-all"
           >
@@ -609,12 +608,19 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
 
       {/* Recherche textuelle */}
       <div className="space-y-1">
-        <label className="block text-[10px] font-bold uppercase tracking-wider text-muted">
+        <label
+          htmlFor={isMobile ? 'card-search-mobile' : 'card-search'}
+          className="block text-[10px] font-bold uppercase tracking-wider text-muted"
+        >
           Recherche
         </label>
         <div className="relative">
-          <Search className="w-4 h-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Search
+            className="w-4 h-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+            aria-hidden="true"
+          />
           <input
+            id={isMobile ? 'card-search-mobile' : 'card-search'}
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}

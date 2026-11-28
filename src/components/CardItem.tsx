@@ -133,7 +133,6 @@ export default function CardItem({
         <h3
           onClick={() => onViewDetails?.(card)}
           className="text-[11px] font-medium text-foreground group-hover:text-accent transition-colors truncate cursor-pointer"
-          title={card.name}
         >
           {card.name}
         </h3>
@@ -148,11 +147,6 @@ export default function CardItem({
             <button
               type="button"
               onClick={() => onEdit(card)}
-              title={
-                isOwned
-                  ? 'Possédée — Modifier ma fiche collection'
-                  : 'Manquante — Ajouter à ma collection'
-              }
               aria-label={
                 isOwned
                   ? `Modifier la fiche collection de ${card.name}`
@@ -171,10 +165,7 @@ export default function CardItem({
               )}
             </button>
           ) : isOwned ? (
-            <span
-              title="Carte possédée"
-              className="inline-flex items-center justify-center text-accent shrink-0"
-            >
+            <span className="inline-flex items-center justify-center text-accent shrink-0">
               <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
               <span className="sr-only">Carte possédée</span>
             </span>
@@ -189,7 +180,6 @@ export default function CardItem({
           <h3
             onClick={() => onViewDetails?.(card)}
             className="font-bold text-sm text-foreground group-hover:text-accent transition-colors truncate min-w-0 flex-1 cursor-pointer"
-            title={card.name}
           >
             {card.name}
           </h3>
@@ -199,7 +189,6 @@ export default function CardItem({
             </span>
             {priceTrend && (
               <span
-                title={priceTrend.formattedDiff}
                 className={`inline-flex items-center shrink-0 ${
                   priceTrend.diff > 0 ? 'text-accent' : 'text-negative'
                 }`}
@@ -243,10 +232,7 @@ export default function CardItem({
               </span>
             )}
 
-            <span
-              className="text-[11px] text-muted truncate min-w-0"
-              title={`${card.set_name} • ${card.card_number}`}
-            >
+            <span className="text-[11px] text-muted truncate min-w-0">
               <span className="font-mono font-semibold text-foreground/80 whitespace-nowrap">
                 {card.card_number}
               </span>{' '}
@@ -272,11 +258,6 @@ export default function CardItem({
               <button
                 type="button"
                 onClick={() => onEdit(card)}
-                title={
-                  isOwned
-                    ? 'Possédée — Modifier ma fiche collection'
-                    : 'Manquante — Ajouter à ma collection'
-                }
                 aria-label={
                   isOwned
                     ? `Modifier la fiche collection de ${card.name}`
@@ -298,18 +279,12 @@ export default function CardItem({
                 )}
               </button>
             ) : isOwned ? (
-              <span
-                title="Carte possédée"
-                className="inline-flex items-center justify-center p-1 rounded-full text-accent shrink-0"
-              >
+              <span className="inline-flex items-center justify-center p-1 rounded-full text-accent shrink-0">
                 <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
                 <span className="sr-only">Carte possédée</span>
               </span>
             ) : (
-              <span
-                title="Carte manquante"
-                className="inline-flex items-center justify-center p-1 rounded-full text-muted/50 shrink-0"
-              >
+              <span className="inline-flex items-center justify-center p-1 rounded-full text-muted/50 shrink-0">
                 <CircleDashed className="w-3.5 h-3.5" aria-hidden="true" />
                 <span className="sr-only">Carte manquante</span>
               </span>

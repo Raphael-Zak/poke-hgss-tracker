@@ -95,10 +95,14 @@ export default function AdminLoginModal({ isOpen, onClose, onSuccess }: AdminLog
 
         <form onSubmit={handleLogin} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-foreground mb-1.5">
+            <label
+              htmlFor="admin-email"
+              className="block text-xs font-semibold text-foreground mb-1.5"
+            >
               Email administrateur
             </label>
             <input
+              id="admin-email"
               type="email"
               required
               value={email}
@@ -109,10 +113,14 @@ export default function AdminLoginModal({ isOpen, onClose, onSuccess }: AdminLog
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-foreground mb-1.5">
+            <label
+              htmlFor="admin-password"
+              className="block text-xs font-semibold text-foreground mb-1.5"
+            >
               Mot de passe
             </label>
             <input
+              id="admin-password"
               type="password"
               required
               value={password}

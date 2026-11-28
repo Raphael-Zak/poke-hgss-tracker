@@ -229,11 +229,15 @@ function EditCollectionForm({
               {/* Prix d'achat & Date d'achat */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="flex items-center gap-1.5 text-xs font-medium text-foreground mb-1.5">
-                    <Euro className="w-3.5 h-3.5 text-accent" />
+                  <label
+                    htmlFor="collection-purchase-price"
+                    className="flex items-center gap-1.5 text-xs font-medium text-foreground mb-1.5"
+                  >
+                    <Euro className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
                     Prix d&apos;achat (€)
                   </label>
                   <input
+                    id="collection-purchase-price"
                     type="number"
                     step="0.01"
                     min="0"
@@ -253,10 +257,10 @@ function EditCollectionForm({
                 </div>
 
                 <div>
-                  <label className="flex items-center gap-1.5 text-xs font-medium text-foreground mb-1.5">
-                    <Calendar className="w-3.5 h-3.5 text-accent" />
+                  <span className="flex items-center gap-1.5 text-xs font-medium text-foreground mb-1.5">
+                    <Calendar className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
                     Date d&apos;achat
-                  </label>
+                  </span>
                   <DatePicker
                     value={purchaseDate}
                     onChange={setPurchaseDate}
@@ -268,10 +272,10 @@ function EditCollectionForm({
 
               {/* État précis de mon exemplaire */}
               <div>
-                <label className="flex items-center gap-1.5 text-xs font-medium text-foreground mb-2">
-                  <Shield className="w-3.5 h-3.5 text-accent" />
+                <span className="flex items-center gap-1.5 text-xs font-medium text-foreground mb-2">
+                  <Shield className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
                   État précis de mon exemplaire
-                </label>
+                </span>
                 <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
                   {CONDITIONS.map((cond) => (
                     <button
@@ -292,11 +296,15 @@ function EditCollectionForm({
 
               {/* Provenance / Notes */}
               <div>
-                <label className="flex items-center gap-1.5 text-xs font-medium text-foreground mb-1.5">
-                  <FileText className="w-3.5 h-3.5 text-accent" />
+                <label
+                  htmlFor="collection-source-notes"
+                  className="flex items-center gap-1.5 text-xs font-medium text-foreground mb-1.5"
+                >
+                  <FileText className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
                   Provenance / Notes d&apos;acquisition
                 </label>
                 <input
+                  id="collection-source-notes"
                   type="text"
                   value={sourceNotes}
                   onChange={(e) => setSourceNotes(e.target.value)}
