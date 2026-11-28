@@ -136,11 +136,7 @@ interface ScrapeHealthSnapshot {
   status: ScrapeHealthStatus;
   cardsScanned: number;
   rawListingsFound: number;
-  filteredOutCount: number;
-  alreadyExistingCount: number;
   insertedCount: number;
-  captchaDetected?: boolean;
-  errorCount?: number;
 }
 
 const LAST_SCRAPE_HEALTH_STORAGE_KEY = 'poke-hgss-last-scrape-health';

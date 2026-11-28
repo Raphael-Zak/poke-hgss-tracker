@@ -326,23 +326,38 @@ export default function CardDetailsModal({
       onClick={(e) => {
         if (e.target === e.currentTarget) handleClose();
       }}
-      className="modal-backdrop-enter fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-background/70 backdrop-blur-md overflow-y-auto overscroll-contain"
+      className="modal-backdrop-enter fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-background/70 backdrop-blur-md overflow-y-auto overscroll-contain"
     >
       <div
         role="dialog"
         aria-modal="true"
-        className="modal-panel-enter glass-panel relative w-full max-w-4xl rounded-3xl border border-border/60 my-auto max-h-[92vh] flex flex-col overflow-hidden"
+        className="modal-panel-enter glass-panel relative w-full max-w-4xl rounded-2xl sm:rounded-3xl border border-border/60 my-auto max-h-[94dvh] sm:max-h-[92vh] flex flex-col overflow-hidden"
       >
-        {/* En-tête de la modale */}
-        <div className="flex items-start justify-between gap-3 sm:gap-4 p-3.5 sm:p-7 border-b border-border/50 bg-surface/40 shrink-0">
-          <div className="flex items-start sm:items-center gap-3.5 sm:gap-5 min-w-0">
+        {/* Barre supérieure ultra-fine fixe sur mobile (< sm) : titre + bouton fermer */}
+        <div className="flex sm:hidden items-center justify-between gap-2 px-3.5 py-2.5 border-b border-border/50 bg-surface/60 shrink-0">
+          <h2 className="text-sm font-extrabold text-foreground truncate min-w-0">
+            {card.name}
+          </h2>
+          <button
+            type="button"
+            onClick={handleClose}
+            aria-label="Fermer"
+            className="min-w-8 min-h-8 inline-flex items-center justify-center rounded-xl text-muted hover:text-foreground hover:bg-foreground/10 active:scale-95 transition-all shrink-0"
+          >
+            <X className="w-4 h-4" aria-hidden="true" />
+          </button>
+        </div>
+
+        {/* En-tête fixe Desktop (sm: et plus) */}
+        <div className="hidden sm:flex items-start justify-between gap-4 p-7 border-b border-border/50 bg-surface/40 shrink-0">
+          <div className="flex items-center gap-5 min-w-0">
             <div className="flex flex-col items-center gap-2 shrink-0">
               <div
                 {...tiltHandlers}
                 className="card-no-callout relative shrink-0 touch-none select-none cursor-grab active:cursor-grabbing"
                 title="Inclinez la carte au survol ou au doigt"
               >
-                <div ref={tiltRef} data-touch-tilt="true" className="card-tilt w-16 sm:w-24">
+                <div ref={tiltRef} data-touch-tilt="true" className="card-tilt w-24">
                   <div className="card-scan-float rounded-[4.5%/3.2%] w-full">
                     <div className="card-holo relative w-full aspect-[2.5/3.5]">
                       <ModalCardImage
@@ -360,25 +375,22 @@ export default function CardDetailsModal({
                 <button
                   type="button"
                   onClick={() => setShowAssembledDuo((prev) => !prev)}
-                  className={`inline-flex items-center justify-center gap-1 px-2 py-1 rounded-xl text-[10px] sm:text-[11px] font-bold border transition-all active:scale-[0.97] whitespace-nowrap ${
+                  className={`inline-flex items-center justify-center gap-1 px-2 py-1 rounded-xl text-[11px] font-bold border transition-all active:scale-[0.97] whitespace-nowrap ${
                     isDuoMode
                       ? 'bg-legend text-accent-foreground border-legend shadow-sm'
                       : 'bg-legend/10 hover:bg-legend/20 text-legend border-legend/35'
                   }`}
                 >
-                  <BookOpen className="w-3 h-3 shrink-0" />
-                  <span className="sm:hidden">{isDuoMode ? 'Individuelle' : 'Duo'}</span>
-                  <span className="hidden sm:inline">
-                    {isDuoMode ? 'Vue individuelle' : 'Voir le duo assemblé'}
-                  </span>
+                  <BookOpen className="w-3 h-3 shrink-0" aria-hidden="true" />
+                  <span>{isDuoMode ? 'Vue individuelle' : 'Voir le duo assemblé'}</span>
                 </button>
               )}
             </div>
-            <div className="space-y-1 sm:space-y-1.5 min-w-0">
+            <div className="space-y-1.5 min-w-0">
               <div className="flex flex-wrap items-center gap-1.5">
                 {card.category === 'PRIME' ? (
                   <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-prime/15 text-prime border border-prime/30">
-                    <Sparkles className="w-3 h-3" />
+                    <Sparkles className="w-3 h-3" aria-hidden="true" />
                     PRIME
                   </span>
                 ) : (
@@ -389,14 +401,14 @@ export default function CardDetailsModal({
 
                 {card.legend_half === 'HAUT' && (
                   <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[11px] font-bold bg-accent-tertiary/15 text-accent-tertiary border border-accent-tertiary/30">
-                    <ArrowUp className="w-3 h-3" />
+                    <ArrowUp className="w-3 h-3" aria-hidden="true" />
                     HAUT
                   </span>
                 )}
 
                 {card.legend_half === 'BAS' && (
                   <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[11px] font-bold bg-accent-secondary/15 text-accent-secondary border border-accent-secondary/30">
-                    <ArrowDown className="w-3 h-3" />
+                    <ArrowDown className="w-3 h-3" aria-hidden="true" />
                     BAS
                   </span>
                 )}
@@ -407,22 +419,22 @@ export default function CardDetailsModal({
 
                 {isOwned && (
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-accent/15 text-accent border border-accent/30">
-                    <CheckCircle2 className="w-3 h-3" />
+                    <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
                     Possédée
                   </span>
                 )}
               </div>
 
-              <h2 className="text-lg sm:text-2xl font-extrabold text-foreground leading-tight">
+              <h2 className="text-2xl font-extrabold text-foreground leading-tight">
                 {card.name}
               </h2>
 
-              <div className="flex flex-wrap items-start gap-3 sm:gap-4 pt-0.5 sm:pt-1">
+              <div className="flex flex-wrap items-start gap-4 pt-1">
                 <div>
-                  <span className="text-[10px] sm:text-[11px] uppercase tracking-wider text-muted block">
+                  <span className="text-[11px] uppercase tracking-wider text-muted block">
                     Cote actuelle (Moy. 5 ventes)
                   </span>
-                  <span className="text-lg sm:text-xl font-black font-mono tabular-nums text-accent block leading-tight">
+                  <span className="text-xl font-black font-mono tabular-nums text-accent block leading-tight">
                     {currentPrice.toFixed(2)} €
                   </span>
                   <span className="text-[11px] text-muted block mt-0.5">
@@ -430,7 +442,7 @@ export default function CardDetailsModal({
                   </span>
                 </div>
 
-                <div className="h-7 w-px bg-border/60 hidden sm:block mt-1" />
+                <div className="h-7 w-px bg-border/60 mt-1" />
 
                 <div>
                   <span className="text-[11px] uppercase tracking-wider text-muted block">
@@ -442,9 +454,9 @@ export default function CardDetailsModal({
                     }`}
                   >
                     {marketEvolutionEuro >= 0 ? (
-                      <TrendingUp className="w-3.5 h-3.5" />
+                      <TrendingUp className="w-3.5 h-3.5" aria-hidden="true" />
                     ) : (
-                      <TrendingDown className="w-3.5 h-3.5" />
+                      <TrendingDown className="w-3.5 h-3.5" aria-hidden="true" />
                     )}
                     {marketEvolutionEuro >= 0
                       ? `+${marketEvolutionEuro.toFixed(2)} € (+${marketEvolutionPct}%)`
@@ -454,7 +466,7 @@ export default function CardDetailsModal({
 
                 {isOwned && (purchasePrice !== null || purchaseCondition || formattedPurchaseDate) && (
                   <>
-                    <div className="h-7 w-px bg-border/60 hidden sm:block mt-1" />
+                    <div className="h-7 w-px bg-border/60 mt-1" />
                     <div>
                       <span className="text-[11px] uppercase tracking-wider text-accent/80 block">
                         Prix d&apos;achat
@@ -482,7 +494,7 @@ export default function CardDetailsModal({
                         )}
                         {formattedPurchaseDate && (
                           <span className="text-[11px] text-muted inline-flex items-center gap-1 whitespace-nowrap">
-                            <Calendar className="w-3 h-3 shrink-0" />
+                            <Calendar className="w-3 h-3 shrink-0" aria-hidden="true" />
                             {formattedPurchaseDate}
                           </span>
                         )}
@@ -492,7 +504,7 @@ export default function CardDetailsModal({
                 )}
               </div>
 
-              {/* Raccourcis de chasse externes (Public & Admin) */}
+              {/* Raccourcis de chasse externes (Desktop) */}
               <div className="flex flex-wrap items-center gap-1.5 pt-1">
                 {externalHuntingLinks.map((link) => (
                   <a
@@ -504,7 +516,7 @@ export default function CardDetailsModal({
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-surface/65 hover:bg-accent/15 text-muted hover:text-accent border border-border/70 hover:border-accent/40 transition-all active:scale-[0.97] whitespace-nowrap"
                   >
                     <span>{link.label}</span>
-                    <ExternalLink className="w-3 h-3 shrink-0" />
+                    <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
                   </a>
                 ))}
               </div>
@@ -512,16 +524,179 @@ export default function CardDetailsModal({
           </div>
 
           <button
+            type="button"
             onClick={handleClose}
             aria-label="Fermer"
             className="p-2 rounded-2xl text-muted hover:text-foreground hover:bg-foreground/10 active:scale-95 transition-all shrink-0"
           >
-            <X className="w-5 h-5" />
+            <X className="w-5 h-5" aria-hidden="true" />
           </button>
         </div>
 
-        {/* Corps scrollable */}
-        <div className="p-3.5 sm:p-7 overflow-y-auto overflow-x-hidden overscroll-contain space-y-5 sm:space-y-6">
+        {/* Corps scrollable (inclut le header compact sur mobile < sm) */}
+        <div className="p-3 sm:p-7 overflow-y-auto overflow-x-hidden overscroll-contain space-y-4 sm:space-y-6">
+          {/* Header compact scrollable sur mobile (< sm) */}
+          <div className="sm:hidden p-3 rounded-2xl bg-surface/45 border border-border/50 space-y-3">
+            {/* Ligne 1 : miniature + badges + titre */}
+            <div className="flex items-start gap-3 min-w-0">
+              <div className="flex flex-col items-center gap-1.5 shrink-0">
+                <div className="w-16 card-scan-float rounded-[4.5%/3.2%]">
+                  <div className="card-holo relative w-full aspect-[2.5/3.5]">
+                    <ModalCardImage
+                      key={`mobile-${card.id}`}
+                      card={card}
+                      sizes="160px"
+                      className="object-cover rounded-[4.5%/3.2%]"
+                    />
+                  </div>
+                </div>
+                {canShowLegendDuo && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAssembledDuo((prev) => !prev)}
+                    className={`min-h-6 inline-flex items-center justify-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold border transition-all active:scale-[0.97] whitespace-nowrap ${
+                      isDuoMode
+                        ? 'bg-legend text-accent-foreground border-legend shadow-sm'
+                        : 'bg-legend/10 hover:bg-legend/20 text-legend border-legend/35'
+                    }`}
+                  >
+                    <BookOpen className="w-3 h-3 shrink-0" aria-hidden="true" />
+                    <span>{isDuoMode ? 'Individuelle' : 'Duo'}</span>
+                  </button>
+                )}
+              </div>
+
+              <div className="space-y-1.5 min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-1">
+                  {card.category === 'PRIME' ? (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-prime/15 text-prime border border-prime/30">
+                      <Sparkles className="w-2.5 h-2.5" aria-hidden="true" />
+                      PRIME
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-legend/15 text-legend border border-legend/30">
+                      LÉGENDE
+                    </span>
+                  )}
+
+                  {card.legend_half === 'HAUT' && (
+                    <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-accent-tertiary/15 text-accent-tertiary border border-accent-tertiary/30">
+                      <ArrowUp className="w-2.5 h-2.5" aria-hidden="true" />
+                      HAUT
+                    </span>
+                  )}
+
+                  {card.legend_half === 'BAS' && (
+                    <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-accent-secondary/15 text-accent-secondary border border-accent-secondary/30">
+                      <ArrowDown className="w-2.5 h-2.5" aria-hidden="true" />
+                      BAS
+                    </span>
+                  )}
+
+                  {isOwned && (
+                    <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-accent/15 text-accent border border-accent/30">
+                      <CheckCircle2 className="w-2.5 h-2.5" aria-hidden="true" />
+                      Possédée
+                    </span>
+                  )}
+                </div>
+
+                <p className="text-base font-extrabold text-foreground leading-tight">
+                  {card.name}
+                </p>
+
+                <span className="inline-block text-[11px] font-mono font-semibold text-foreground bg-foreground/10 px-2 py-0.5 rounded-md">
+                  {card.set_name} • {card.card_number}
+                </span>
+              </div>
+            </div>
+
+            {/* Ligne 2 : Cote actuelle et Évolution côte à côte */}
+            <div className="grid grid-cols-2 gap-3 pt-2 border-t border-border/40">
+              <div className="min-w-0">
+                <span className="text-[10px] uppercase tracking-wider text-muted block">
+                  Cote actuelle
+                </span>
+                <span className="text-base font-black font-mono tabular-nums text-accent block leading-tight">
+                  {currentPrice.toFixed(2)} €
+                </span>
+                <span className="text-[10px] text-muted block mt-0.5 leading-snug">
+                  {priceReliabilityLabel}
+                </span>
+              </div>
+
+              <div className="min-w-0">
+                <span className="text-[10px] uppercase tracking-wider text-muted block">
+                  Évolution ({initialPrice.toFixed(2)} €)
+                </span>
+                <span
+                  className={`text-xs font-bold font-mono tabular-nums inline-flex items-center gap-1 mt-0.5 ${
+                    marketEvolutionEuro >= 0 ? 'text-accent' : 'text-negative'
+                  }`}
+                >
+                  {marketEvolutionEuro >= 0 ? (
+                    <TrendingUp className="w-3 h-3 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <TrendingDown className="w-3 h-3 shrink-0" aria-hidden="true" />
+                  )}
+                  <span className="truncate">
+                    {marketEvolutionEuro >= 0
+                      ? `+${marketEvolutionEuro.toFixed(2)} € (${marketEvolutionPct}%)`
+                      : `${marketEvolutionEuro.toFixed(2)} € (${marketEvolutionPct}%)`}
+                  </span>
+                </span>
+              </div>
+            </div>
+
+            {isOwned && (purchasePrice !== null || purchaseCondition || formattedPurchaseDate) && (
+              <div className="pt-2 border-t border-border/40 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px]">
+                <span className="text-[10px] uppercase tracking-wider text-accent/80 font-semibold">
+                  Achat :
+                </span>
+                {purchasePrice !== null && (
+                  <span className="font-bold font-mono tabular-nums text-foreground">
+                    {purchasePrice.toFixed(2)} €{' '}
+                    <span
+                      className={
+                        currentPrice - purchasePrice >= 0 ? 'text-accent' : 'text-negative'
+                      }
+                    >
+                      ({currentPrice - purchasePrice >= 0 ? '+' : ''}
+                      {(currentPrice - purchasePrice).toFixed(2)} €)
+                    </span>
+                  </span>
+                )}
+                {purchaseCondition && (
+                  <span className="text-[10px] font-semibold text-foreground bg-surface px-1.5 py-0.5 rounded border border-border">
+                    {purchaseCondition}
+                  </span>
+                )}
+                {formattedPurchaseDate && (
+                  <span className="text-[10px] text-muted inline-flex items-center gap-1 whitespace-nowrap">
+                    <Calendar className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
+                    {formattedPurchaseDate}
+                  </span>
+                )}
+              </div>
+            )}
+
+            {/* Ligne 3 : 3 liens externes sur une seule ligne horizontale compacte */}
+            <div className="grid grid-cols-3 gap-1.5 pt-1">
+              {externalHuntingLinks.map((link) => (
+                <a
+                  key={link.label}
+                  href={link.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title={link.title}
+                  className="min-h-8 inline-flex items-center justify-center gap-1 px-1.5 py-1.5 rounded-xl text-[10px] font-semibold bg-surface/75 hover:bg-accent/15 text-muted hover:text-accent border border-border/70 hover:border-accent/40 transition-all active:scale-[0.97] whitespace-nowrap truncate"
+                >
+                  <span className="truncate">{link.label}</span>
+                  <ExternalLink className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
+                </a>
+              ))}
+            </div>
+          </div>
           {error && (
             <div className="p-3.5 rounded-2xl bg-negative/15 border border-negative/35 text-xs text-negative">
               {error}
@@ -718,7 +893,7 @@ export default function CardDetailsModal({
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart
                     data={chartData}
-                    margin={{ top: 10, right: 16, left: 0, bottom: 0 }}
+                    margin={{ top: 10, right: 12, left: -12, bottom: 0 }}
                   >
                     <defs>
                       <linearGradient id="colorSalePrice" x1="0" y1="0" x2="0" y2="1">
@@ -733,12 +908,13 @@ export default function CardDetailsModal({
                         chartDateLabelByKey.get(value) ?? value
                       }
                       stroke="var(--muted)"
-                      fontSize={11}
+                      fontSize={10}
                       tickLine={false}
                     />
                     <YAxis
+                      width={46}
                       stroke="var(--muted)"
-                      fontSize={11}
+                      fontSize={10}
                       tickLine={false}
                       tickFormatter={(val) => `${val}€`}
                       domain={
@@ -759,7 +935,7 @@ export default function CardDetailsModal({
                       }}
                       wrapperStyle={{
                         outline: 'none',
-                        maxWidth: 'calc(100% - 16px)',
+                        maxWidth: 'calc(100% - 12px)',
                         zIndex: 20,
                       }}
                       content={({ active, payload }) => {
@@ -768,7 +944,7 @@ export default function CardDetailsModal({
                         return (
                           <div
                             style={{ backgroundColor: 'var(--surface-glass)' }}
-                            className="glass-tooltip dropdown-enter w-[215px] sm:w-auto sm:min-w-[260px] sm:max-w-[300px] rounded-2xl bg-background/95 backdrop-blur-2xl border border-border shadow-2xl p-2.5 sm:p-3 text-[11px] sm:text-xs space-y-2 sm:space-y-2.5 break-words"
+                            className="glass-tooltip dropdown-enter max-w-[230px] sm:max-w-xs rounded-2xl bg-background/95 backdrop-blur-2xl border border-border shadow-2xl p-2.5 sm:p-3 text-[11px] sm:text-xs space-y-2 break-words"
                           >
                             <div className="flex items-center justify-between gap-2 border-b border-border pb-1.5 sm:pb-2">
                               <span className="font-bold text-foreground min-w-0 break-words">
@@ -901,9 +1077,9 @@ export default function CardDetailsModal({
 
           {/* Section 2 : Historique détaillé des ventes */}
           <div className="space-y-3">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
               <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
-                <History className="w-4 h-4 text-accent" />
+                <History className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
                 Historique des ventes validées ({reversedHistory.length})
               </h3>
               <span className="text-[11px] text-muted">

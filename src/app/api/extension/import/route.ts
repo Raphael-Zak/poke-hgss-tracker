@@ -74,22 +74,13 @@ export async function POST(req: NextRequest) {
       const status = VALID_STATUSES.includes(body.status)
         ? (body.status as ScrapeHealthStatus)
         : 'ERREUR';
-      const errorMessage =
-        typeof body.errorMessage === 'string' && body.errorMessage.trim()
-          ? body.errorMessage.trim()
-          : null;
 
       const snapshot = {
         completedAt: new Date().toISOString(),
         status,
         cardsScanned: Math.max(0, Number(body.cardsScanned) || 0),
         rawListingsFound: Math.max(0, Number(body.rawListingsFound) || 0),
-        filteredOutCount: Math.max(0, Number(body.filteredOutCount) || 0),
-        alreadyExistingCount: Math.max(0, Number(body.alreadyExistingCount) || 0),
         insertedCount: Math.max(0, Number(body.insertedCount) || 0),
-        captchaDetected: status === 'CAPTCHA',
-        errorCount: errorMessage ? 1 : 0,
-        errors: errorMessage ? [errorMessage] : [],
       };
 
       await writeLastScrapeHealth(snapshot, supabase);

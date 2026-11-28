@@ -57,6 +57,24 @@ type SortOption =
 type DesktopCols = 5 | 6 | 7 | 8;
 type EffectiveCols = 2 | 3 | 4 | 5 | 6 | 7 | 8;
 
+const VALID_CATEGORY_FILTERS = new Set<CategoryFilter>([
+  'ALL',
+  'PRIME',
+  'LEGENDE',
+  'LEGENDE_HAUT',
+  'LEGENDE_BAS',
+]);
+const VALID_OWNERSHIP_FILTERS = new Set<OwnershipFilter>(['ALL', 'OWNED', 'MISSING']);
+const VALID_SORT_OPTIONS = new Set<SortOption>([
+  'SORT_ORDER',
+  'PURCHASE_DATE_DESC',
+  'PRICE_DESC',
+  'PRICE_ASC',
+  'NAME_ASC',
+  'SALE_DATE_DESC',
+  'SALE_DATE_ASC',
+]);
+
 const DESKTOP_COLS_STORAGE_KEY = 'poke-hgss-desktop-cols';
 const MIN_CARD_WIDTH_PX = 180;
 const GRID_GAP_X_PX = 28;
@@ -122,12 +140,61 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
   // État local des cartes (permet une mise à jour instantanée sans recharger la page)
   const [cards, setCards] = useState<CardWithCollection[]>(initialCards);
 
-  // États des filtres
+  // États des filtres (synchronisés avec l'URL via searchParams)
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('ALL');
   const [ownershipFilter, setOwnershipFilter] = useState<OwnershipFilter>('ALL');
   const [selectedSet, setSelectedSet] = useState<string>('ALL');
   const [sortBy, setSortBy] = useState<SortOption>('SORT_ORDER');
+  const [isUrlHydrated, setIsUrlHydrated] = useState(false);
+
+  // Initialisation hydratation-safe des filtres depuis les paramètres d'URL (?q=&ext=&cat=&owned=&sort=)
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const validSetNames = new Set(initialCards.map((c) => c.set_name));
+
+    const qParam = params.get('q') ?? '';
+    const extParam = params.get('ext');
+    const catParam = params.get('cat') as CategoryFilter | null;
+    const ownedParam = params.get('owned') as OwnershipFilter | null;
+    const sortParam = params.get('sort') as SortOption | null;
+
+    const nextExt = extParam && validSetNames.has(extParam) ? extParam : 'ALL';
+    const nextCat = catParam && VALID_CATEGORY_FILTERS.has(catParam) ? catParam : 'ALL';
+    const nextOwned = ownedParam && VALID_OWNERSHIP_FILTERS.has(ownedParam) ? ownedParam : 'ALL';
+    const nextSort = sortParam && VALID_SORT_OPTIONS.has(sortParam) ? sortParam : 'SORT_ORDER';
+
+    const rafId = requestAnimationFrame(() => {
+      if (qParam) setSearchQuery(qParam);
+      if (nextExt !== 'ALL') setSelectedSet(nextExt);
+      if (nextCat !== 'ALL') setCategoryFilter(nextCat);
+      if (nextOwned !== 'ALL') setOwnershipFilter(nextOwned);
+      if (nextSort !== 'SORT_ORDER') setSortBy(nextSort);
+      setIsUrlHydrated(true);
+    });
+
+    return () => cancelAnimationFrame(rafId);
+  }, [initialCards]);
+
+  // Synchronisation silencieuse de l'URL (omission des valeurs par défaut, sans polluer l'historique)
+  useEffect(() => {
+    if (!isUrlHydrated) return;
+
+    const params = new URLSearchParams();
+    const trimmedQ = searchQuery.trim();
+    if (trimmedQ) params.set('q', trimmedQ);
+    if (selectedSet !== 'ALL') params.set('ext', selectedSet);
+    if (categoryFilter !== 'ALL') params.set('cat', categoryFilter);
+    if (ownershipFilter !== 'ALL') params.set('owned', ownershipFilter);
+    if (sortBy !== 'SORT_ORDER') params.set('sort', sortBy);
+
+    const query = params.toString();
+    const nextUrl = query ? `${window.location.pathname}?${query}` : window.location.pathname;
+    const currentUrl = `${window.location.pathname}${window.location.search}`;
+    if (nextUrl !== currentUrl) {
+      window.history.replaceState(null, '', nextUrl);
+    }
+  }, [isUrlHydrated, searchQuery, selectedSet, categoryFilter, ownershipFilter, sortBy]);
 
   // États Layout : Sidebar rétractable Desktop, Tiroir Mobile & Densité de colonnes Desktop (6 par défaut)
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
