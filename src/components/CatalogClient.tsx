@@ -100,6 +100,14 @@ function computeMaxAllowedCols(galleryWidth: number): EffectiveCols {
   return clamped as EffectiveCols;
 }
 
+function normalizeSearchText(str: string): string {
+  return str
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
+
 function getLatestValidatedSaleTimestamp(card: CardWithCollection): number | null {
   const history = card.price_history || [];
   if (history.length === 0) return null;
@@ -148,7 +156,17 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
   const [sortBy, setSortBy] = useState<SortOption>('SORT_ORDER');
   const [isUrlHydrated, setIsUrlHydrated] = useState(false);
 
-  // Initialisation hydratation-safe des filtres depuis les paramètres d'URL (?q=&ext=&cat=&owned=&sort=)
+  // États Administrateur & Modales
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [adminEmail, setAdminEmail] = useState<string | null>(null);
+  const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
+  const [editingCard, setEditingCard] = useState<CardWithCollection | null>(null);
+  const [detailsCardId, setDetailsCardId] = useState<string | null>(null);
+  const [isSalesModalOpen, setIsSalesModalOpen] = useState(false);
+  const [manualSaleCard, setManualSaleCard] = useState<CardWithCollection | null>(null);
+  const [pendingSalesCount, setPendingSalesCount] = useState<number>(0);
+
+  // Initialisation hydratation-safe des filtres et de la carte ouverte depuis l'URL (?q=&ext=&cat=&owned=&sort=&card=)
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const validSetNames = new Set(initialCards.map((c) => c.set_name));
@@ -158,11 +176,13 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
     const catParam = params.get('cat') as CategoryFilter | null;
     const ownedParam = params.get('owned') as OwnershipFilter | null;
     const sortParam = params.get('sort') as SortOption | null;
+    const cardParam = params.get('card');
 
     const nextExt = extParam && validSetNames.has(extParam) ? extParam : 'ALL';
     const nextCat = catParam && VALID_CATEGORY_FILTERS.has(catParam) ? catParam : 'ALL';
     const nextOwned = ownedParam && VALID_OWNERSHIP_FILTERS.has(ownedParam) ? ownedParam : 'ALL';
     const nextSort = sortParam && VALID_SORT_OPTIONS.has(sortParam) ? sortParam : 'SORT_ORDER';
+    const matchedCard = cardParam ? initialCards.find((c) => c.id === cardParam) : null;
 
     const rafId = requestAnimationFrame(() => {
       if (qParam) setSearchQuery(qParam);
@@ -170,6 +190,7 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
       if (nextCat !== 'ALL') setCategoryFilter(nextCat);
       if (nextOwned !== 'ALL') setOwnershipFilter(nextOwned);
       if (nextSort !== 'SORT_ORDER') setSortBy(nextSort);
+      if (matchedCard) setDetailsCardId(matchedCard.id);
       setIsUrlHydrated(true);
     });
 
@@ -187,6 +208,7 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
     if (categoryFilter !== 'ALL') params.set('cat', categoryFilter);
     if (ownershipFilter !== 'ALL') params.set('owned', ownershipFilter);
     if (sortBy !== 'SORT_ORDER') params.set('sort', sortBy);
+    if (detailsCardId) params.set('card', detailsCardId);
 
     const query = params.toString();
     const nextUrl = query ? `${window.location.pathname}?${query}` : window.location.pathname;
@@ -194,7 +216,7 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
     if (nextUrl !== currentUrl) {
       window.history.replaceState(null, '', nextUrl);
     }
-  }, [isUrlHydrated, searchQuery, selectedSet, categoryFilter, ownershipFilter, sortBy]);
+  }, [isUrlHydrated, searchQuery, selectedSet, categoryFilter, ownershipFilter, sortBy, detailsCardId]);
 
   // États Layout : Sidebar rétractable Desktop, Tiroir Mobile & Densité de colonnes Desktop (6 par défaut)
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
@@ -233,16 +255,6 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
     setIsSidebarOverflowVisible(false);
     setIsSidebarCollapsed(false);
   }, []);
-
-  // États Administrateur & Modales
-  const [isAdmin, setIsAdmin] = useState(false);
-  const [adminEmail, setAdminEmail] = useState<string | null>(null);
-  const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
-  const [editingCard, setEditingCard] = useState<CardWithCollection | null>(null);
-  const [detailsCardId, setDetailsCardId] = useState<string | null>(null);
-  const [isSalesModalOpen, setIsSalesModalOpen] = useState(false);
-  const [manualSaleCard, setManualSaleCard] = useState<CardWithCollection | null>(null);
-  const [pendingSalesCount, setPendingSalesCount] = useState<number>(0);
 
   const detailsCard = useMemo(
     () => (detailsCardId ? cards.find((c) => c.id === detailsCardId) || null : null),
@@ -555,14 +567,16 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
   };
 
   const filteredCards = useMemo(() => {
+    const normalizedQuery = normalizeSearchText(searchQuery);
     return cards
       .filter((card) => {
-        if (searchQuery.trim() !== '') {
-          const q = searchQuery.toLowerCase();
-          const matchName = card.name.toLowerCase().includes(q);
-          const matchNumber = card.card_number.toLowerCase().includes(q);
-          const matchSet = card.set_name.toLowerCase().includes(q);
-          if (!matchName && !matchNumber && !matchSet) return false;
+        if (normalizedQuery !== '') {
+          const matchName = normalizeSearchText(card.name).includes(normalizedQuery);
+          const matchNumber = normalizeSearchText(card.card_number).includes(normalizedQuery);
+          const matchSet = normalizeSearchText(card.set_name).includes(normalizedQuery);
+          const matchCode = normalizeSearchText(card.set_code).includes(normalizedQuery);
+          const matchId = normalizeSearchText(card.id).includes(normalizedQuery);
+          if (!matchName && !matchNumber && !matchSet && !matchCode && !matchId) return false;
         }
 
         if (categoryFilter === 'PRIME' && card.category !== 'PRIME') return false;
@@ -1152,7 +1166,7 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
               </div>
             )}
 
-            {/* Grille fluide haute densité plafonnée dynamiquement pour qu'une carte ne descende jamais sous ~180px */}
+            {/* Grille fluide haute densité (regroupée par extension si tri officiel sans filtre d'extension) */}
             {filteredCards.length === 0 ? (
               <div className="p-12 text-center rounded-3xl bg-surface/40 backdrop-blur-md border border-border/60 text-muted space-y-3">
                 <p className="text-sm">Aucune carte ne correspond à tes critères de recherche.</p>
@@ -1165,6 +1179,70 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
                     Réinitialiser tous les filtres
                   </button>
                 )}
+              </div>
+            ) : sortBy === 'SORT_ORDER' && selectedSet === 'ALL' ? (
+              <div className="space-y-8 sm:space-y-10">
+                {(() => {
+                  const setGroups: {
+                    setName: string;
+                    cards: CardWithCollection[];
+                    startIndex: number;
+                  }[] = [];
+                  const groupIndexMap = new Map<string, number>();
+
+                  filteredCards.forEach((card, idx) => {
+                    const existingIdx = groupIndexMap.get(card.set_name);
+                    if (existingIdx === undefined) {
+                      groupIndexMap.set(card.set_name, setGroups.length);
+                      setGroups.push({
+                        setName: card.set_name,
+                        cards: [card],
+                        startIndex: idx,
+                      });
+                    } else {
+                      setGroups[existingIdx].cards.push(card);
+                    }
+                  });
+
+                  return setGroups.map((group) => {
+                    const allInSet = cards.filter((c) => c.set_name === group.setName);
+                    const ownedInSet = allInSet.filter((c) => c.collection?.is_owned).length;
+                    const countLabel = hasFilterCriteria
+                      ? `${group.cards.length} carte${group.cards.length > 1 ? 's' : ''} · ${ownedInSet}/${allInSet.length}`
+                      : `${ownedInSet}/${allInSet.length}`;
+
+                    return (
+                      <section key={group.setName} className="space-y-3.5 sm:space-y-4">
+                        <div className="flex items-center gap-3">
+                          <h2 className="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-foreground whitespace-nowrap">
+                            {group.setName}
+                          </h2>
+                          <span className="text-[11px] font-mono font-semibold tabular-nums text-muted px-2 py-0.5 rounded-full bg-surface/60 border border-border/60 whitespace-nowrap">
+                            {countLabel}
+                          </span>
+                          <div className="h-px flex-1 bg-border/60" aria-hidden="true" />
+                        </div>
+
+                        <div
+                          className={`grid ${EFFECTIVE_GRID_COLS_CLASSES[effectiveCols]} gap-x-2.5 gap-y-4 sm:gap-x-6 sm:gap-y-7 lg:gap-x-7 lg:gap-y-8 xl:gap-x-8 xl:gap-y-9 items-start transition-all duration-300`}
+                        >
+                          {group.cards.map((card, localIdx) => (
+                            <CardItem
+                              key={card.id}
+                              card={card}
+                              priority={group.startIndex + localIdx < 6}
+                              isAdmin={isAdmin}
+                              onEdit={
+                                isAdmin ? (selectedCard) => setEditingCard(selectedCard) : undefined
+                              }
+                              onViewDetails={(selectedCard) => setDetailsCardId(selectedCard.id)}
+                            />
+                          ))}
+                        </div>
+                      </section>
+                    );
+                  });
+                })()}
               </div>
             ) : (
               <div
@@ -1271,6 +1349,7 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
             card={detailsCard}
             partnerCard={detailsPartnerCard}
             isPartnerOwned={detailsPartnerCard?.collection?.is_owned ?? false}
+            visibleCards={filteredCards}
             isAdmin={isAdmin}
             onClose={() => setDetailsCardId(null)}
             onSelectCard={(cardId) => setDetailsCardId(cardId)}

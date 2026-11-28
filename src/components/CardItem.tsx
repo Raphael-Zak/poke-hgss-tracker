@@ -94,6 +94,12 @@ export default function CardItem({
 
   const priceTrend = useMemo(() => computePriceTrend(card.price_history), [card.price_history]);
 
+  const isLegendWithHalf =
+    card.category === 'LEGENDE' && (card.legend_half === 'HAUT' || card.legend_half === 'BAS');
+  const mobileDisplayName = isLegendWithHalf
+    ? card.name.replace(/\s*L[ée]gende\s*(?:\((?:Haut|Bas)\))?\s*$/i, '').trim() || card.name
+    : card.name;
+
   return (
     <article className="card-grid-item group relative isolate flex flex-col min-w-0">
       {/* Scan flottant librement au-dessus du fond "poussière d'étoiles" */}
@@ -130,12 +136,29 @@ export default function CardItem({
 
       {/* Footer mobile compact (< sm) calibré pour 3 colonnes (~110 px de large) */}
       <div className="sm:hidden pt-1.5 px-0.5 flex flex-col gap-0.5 min-w-0">
-        {/* Ligne 1 : Nom de la carte */}
+        {/* Ligne 1 : Nom de la carte (épuré pour les Légendes sur mobile 3 colonnes) */}
         <h3
           onClick={() => onViewDetails?.(card)}
-          className="text-[11px] font-medium text-foreground group-hover:text-accent transition-colors truncate cursor-pointer"
+          className="text-[11px] font-medium text-foreground group-hover:text-accent transition-colors cursor-pointer flex items-center gap-1 min-w-0"
         >
-          {card.name}
+          <span className="truncate" aria-hidden={isLegendWithHalf ? true : undefined}>
+            {mobileDisplayName}
+          </span>
+          {isLegendWithHalf && (
+            <>
+              <span
+                aria-hidden="true"
+                className={`inline-flex items-center justify-center px-1 py-px rounded text-[9px] font-bold leading-none shrink-0 border ${
+                  card.legend_half === 'HAUT'
+                    ? 'bg-accent-tertiary/15 text-accent-tertiary border-accent-tertiary/30'
+                    : 'bg-accent-secondary/15 text-accent-secondary border-accent-secondary/30'
+                }`}
+              >
+                {card.legend_half === 'HAUT' ? '↑' : '↓'}
+              </span>
+              <span className="sr-only">{card.name}</span>
+            </>
+          )}
         </h3>
 
         {/* Ligne 2 : Prix à gauche + bouton rapide Admin (+ / ✓) ou indicateur lecture seule Possédée à droite */}

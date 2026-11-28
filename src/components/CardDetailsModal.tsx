@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
 import { supabase } from '@/lib/supabase';
 import { CardWithCollection, PriceHistoryItem } from '@/types/database';
@@ -34,12 +34,15 @@ import {
   ShieldCheck,
   CheckCircle2,
   BookOpen,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 
 interface CardDetailsModalProps {
   card: CardWithCollection | null;
   partnerCard?: CardWithCollection | null;
   isPartnerOwned?: boolean;
+  visibleCards?: CardWithCollection[];
   isAdmin: boolean;
   onClose: () => void;
   onSelectCard?: (cardId: string) => void;
@@ -87,10 +90,19 @@ function ModalCardImage({ card, sizes, className }: ModalCardImageProps) {
   );
 }
 
+type ChartRange = '3M' | '6M' | 'ALL';
+
+const CHART_RANGE_OPTIONS: { value: ChartRange; label: string }[] = [
+  { value: '3M', label: '3M' },
+  { value: '6M', label: '6M' },
+  { value: 'ALL', label: 'Tout' },
+];
+
 interface ChartPoint {
   index: number;
   id: string;
   chartKey: string;
+  timestamp: number | null;
   dateLabel: string;
   fullDate: string;
   salePrice: number;
@@ -105,6 +117,7 @@ export default function CardDetailsModal({
   card,
   partnerCard = null,
   isPartnerOwned = false,
+  visibleCards,
   isAdmin,
   onClose,
   onSelectCard,
@@ -116,6 +129,8 @@ export default function CardDetailsModal({
   const [error, setError] = useState<string | null>(null);
   const [showAssembledDuo, setShowAssembledDuo] = useState(false);
   const [inspectedChartKey, setInspectedChartKey] = useState<string | null>(null);
+  const [chartRange, setChartRange] = useState<ChartRange>('ALL');
+  const swipeStartRef = useRef<{ x: number; y: number; ignored: boolean } | null>(null);
   const { targetRef: tiltRef, handlers: tiltHandlers } = useCardTilt<HTMLDivElement>({
     touchMode: 'immediate',
   });
@@ -126,17 +141,68 @@ export default function CardDetailsModal({
     onClose();
   };
 
+  const currentVisibleIndex = useMemo(() => {
+    if (!card || !visibleCards || visibleCards.length === 0) return -1;
+    return visibleCards.findIndex((c) => c.id === card.id);
+  }, [card, visibleCards]);
+
+  const prevCard =
+    currentVisibleIndex > 0 && visibleCards ? visibleCards[currentVisibleIndex - 1] : null;
+  const nextCard =
+    currentVisibleIndex >= 0 && visibleCards && currentVisibleIndex < visibleCards.length - 1
+      ? visibleCards[currentVisibleIndex + 1]
+      : null;
+  const hasPrev = Boolean(prevCard && onSelectCard);
+  const hasNext = Boolean(nextCard && onSelectCard);
+
+  const handleNavigatePrev = () => {
+    if (!prevCard || !onSelectCard) return;
+    setShowAssembledDuo(false);
+    setInspectedChartKey(null);
+    onSelectCard(prevCard.id);
+  };
+
+  const handleNavigateNext = () => {
+    if (!nextCard || !onSelectCard) return;
+    setShowAssembledDuo(false);
+    setInspectedChartKey(null);
+    onSelectCard(nextCard.id);
+  };
+
   useEffect(() => {
     if (!card) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setShowAssembledDuo(false);
+        setInspectedChartKey(null);
         onClose();
+        return;
+      }
+
+      const target = e.target as HTMLElement | null;
+      const isEditable =
+        !!target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable);
+      if (isEditable) return;
+
+      if (e.key === 'ArrowLeft' && prevCard && onSelectCard) {
+        e.preventDefault();
+        setShowAssembledDuo(false);
+        setInspectedChartKey(null);
+        onSelectCard(prevCard.id);
+      } else if (e.key === 'ArrowRight' && nextCard && onSelectCard) {
+        e.preventDefault();
+        setShowAssembledDuo(false);
+        setInspectedChartKey(null);
+        onSelectCard(nextCard.id);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [card, onClose]);
+  }, [card, onClose, prevCard, nextCard, onSelectCard]);
 
   useEffect(() => {
     if (!card) return;
@@ -162,18 +228,19 @@ export default function CardDetailsModal({
     });
   }, [card]);
 
-  const chartData: ChartPoint[] = useMemo(() => {
+  const fullChartData: ChartPoint[] = useMemo(() => {
     const points: ChartPoint[] = sortedHistory.map((item, idx) => {
-      // Moyenne glissante sur les 5 dernières ventes jusqu'à cet index
+      // Moyenne glissante sur les 5 dernières ventes jusqu'à cet index (toujours calculée sur l'historique complet)
       const windowItems = sortedHistory.slice(Math.max(0, idx - 4), idx + 1);
       const avg =
         windowItems.reduce((sum, w) => sum + Number(w.price), 0) / windowItems.length;
 
       const dateObj = new Date(item.sale_date);
-      const dateLabel = isNaN(dateObj.getTime())
+      const isValidDate = !isNaN(dateObj.getTime());
+      const dateLabel = !isValidDate
         ? item.sale_date
         : dateObj.toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' });
-      const fullDate = isNaN(dateObj.getTime())
+      const fullDate = !isValidDate
         ? item.sale_date
         : dateObj.toLocaleDateString('fr-FR', {
             day: '2-digit',
@@ -185,6 +252,7 @@ export default function CardDetailsModal({
         index: idx + 1,
         id: item.id,
         chartKey: `${idx}-${item.id}`,
+        timestamp: isValidDate ? dateObj.getTime() : null,
         dateLabel,
         fullDate,
         salePrice: Number(Number(item.price).toFixed(2)),
@@ -198,6 +266,15 @@ export default function CardDetailsModal({
 
     return points;
   }, [sortedHistory]);
+
+  const chartData: ChartPoint[] = useMemo(() => {
+    if (chartRange === 'ALL') return fullChartData;
+    const cutoff = new Date();
+    cutoff.setHours(0, 0, 0, 0);
+    cutoff.setMonth(cutoff.getMonth() - (chartRange === '3M' ? 3 : 6));
+    const cutoffMs = cutoff.getTime();
+    return fullChartData.filter((point) => point.timestamp !== null && point.timestamp >= cutoffMs);
+  }, [fullChartData, chartRange]);
 
   const chartDateLabelByKey = useMemo(
     () => new Map(chartData.map((point) => [point.chartKey, point.dateLabel])),
@@ -361,21 +438,76 @@ export default function CardDetailsModal({
       <div
         role="dialog"
         aria-modal="true"
+        onTouchStart={(e) => {
+          if (e.touches.length !== 1) {
+            swipeStartRef.current = null;
+            return;
+          }
+          const targetEl = e.target as HTMLElement | null;
+          const ignored = Boolean(targetEl?.closest('[data-no-swipe="true"]'));
+          swipeStartRef.current = {
+            x: e.touches[0].clientX,
+            y: e.touches[0].clientY,
+            ignored,
+          };
+        }}
+        onTouchEnd={(e) => {
+          const start = swipeStartRef.current;
+          swipeStartRef.current = null;
+          if (!start || start.ignored || e.changedTouches.length !== 1) return;
+          const deltaX = e.changedTouches[0].clientX - start.x;
+          const deltaY = e.changedTouches[0].clientY - start.y;
+          if (Math.abs(deltaX) > 60 && Math.abs(deltaX) > Math.abs(deltaY) * 1.5) {
+            if (deltaX < 0) {
+              handleNavigateNext();
+            } else {
+              handleNavigatePrev();
+            }
+          }
+        }}
         className="modal-panel-enter glass-panel relative w-full max-w-4xl rounded-2xl sm:rounded-3xl border border-border/60 my-auto max-h-[94dvh] sm:max-h-[92vh] flex flex-col overflow-hidden"
       >
-        {/* Barre supérieure ultra-fine fixe sur mobile (< sm) : titre + bouton fermer */}
-        <div className="flex sm:hidden items-center justify-between gap-2 px-3.5 py-2.5 border-b border-border/50 bg-surface/60 shrink-0">
-          <h2 className="text-sm font-extrabold text-foreground truncate min-w-0">
+        {/* Barre supérieure ultra-fine fixe sur mobile (< sm) : navigation ← / titre / → / fermer */}
+        <div className="flex sm:hidden items-center justify-between gap-1.5 px-2.5 py-2 border-b border-border/50 bg-surface/60 shrink-0">
+          {visibleCards && visibleCards.length > 1 ? (
+            <button
+              type="button"
+              onClick={handleNavigatePrev}
+              disabled={!hasPrev}
+              aria-label="Carte précédente"
+              className="min-w-8 min-h-8 inline-flex items-center justify-center rounded-xl text-muted hover:text-foreground hover:bg-foreground/10 disabled:opacity-30 disabled:pointer-events-none active:scale-95 transition-all shrink-0"
+            >
+              <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+            </button>
+          ) : (
+            <span className="w-2 shrink-0" />
+          )}
+
+          <h2 className="text-sm font-extrabold text-foreground truncate min-w-0 flex-1 text-center">
             {card.name}
           </h2>
-          <button
-            type="button"
-            onClick={handleClose}
-            aria-label="Fermer"
-            className="min-w-8 min-h-8 inline-flex items-center justify-center rounded-xl text-muted hover:text-foreground hover:bg-foreground/10 active:scale-95 transition-all shrink-0"
-          >
-            <X className="w-4 h-4" aria-hidden="true" />
-          </button>
+
+          <div className="flex items-center gap-1 shrink-0">
+            {visibleCards && visibleCards.length > 1 && (
+              <button
+                type="button"
+                onClick={handleNavigateNext}
+                disabled={!hasNext}
+                aria-label="Carte suivante"
+                className="min-w-8 min-h-8 inline-flex items-center justify-center rounded-xl text-muted hover:text-foreground hover:bg-foreground/10 disabled:opacity-30 disabled:pointer-events-none active:scale-95 transition-all shrink-0"
+              >
+                <ChevronRight className="w-4 h-4" aria-hidden="true" />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={handleClose}
+              aria-label="Fermer"
+              className="min-w-8 min-h-8 inline-flex items-center justify-center rounded-xl text-muted hover:text-foreground hover:bg-foreground/10 active:scale-95 transition-all shrink-0"
+            >
+              <X className="w-4 h-4" aria-hidden="true" />
+            </button>
+          </div>
         </div>
 
         {/* En-tête fixe Desktop (sm: et plus) */}
@@ -553,14 +685,39 @@ export default function CardDetailsModal({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={handleClose}
-            aria-label="Fermer"
-            className="p-2 rounded-2xl text-muted hover:text-foreground hover:bg-foreground/10 active:scale-95 transition-all shrink-0"
-          >
-            <X className="w-5 h-5" aria-hidden="true" />
-          </button>
+          <div className="flex items-center gap-1 shrink-0">
+            {visibleCards && visibleCards.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  onClick={handleNavigatePrev}
+                  disabled={!hasPrev}
+                  aria-label="Carte précédente"
+                  className="min-w-9 min-h-9 inline-flex items-center justify-center rounded-2xl text-muted hover:text-foreground hover:bg-foreground/10 disabled:opacity-30 disabled:pointer-events-none active:scale-95 transition-all shrink-0"
+                >
+                  <ChevronLeft className="w-5 h-5" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleNavigateNext}
+                  disabled={!hasNext}
+                  aria-label="Carte suivante"
+                  className="min-w-9 min-h-9 inline-flex items-center justify-center rounded-2xl text-muted hover:text-foreground hover:bg-foreground/10 disabled:opacity-30 disabled:pointer-events-none active:scale-95 transition-all shrink-0"
+                >
+                  <ChevronRight className="w-5 h-5" aria-hidden="true" />
+                </button>
+                <div className="w-px h-5 bg-border/60 mx-1" aria-hidden="true" />
+              </>
+            )}
+            <button
+              type="button"
+              onClick={handleClose}
+              aria-label="Fermer"
+              className="min-w-9 min-h-9 inline-flex items-center justify-center rounded-2xl text-muted hover:text-foreground hover:bg-foreground/10 active:scale-95 transition-all shrink-0"
+            >
+              <X className="w-5 h-5" aria-hidden="true" />
+            </button>
+          </div>
         </div>
 
         {/* Corps scrollable (inclut le header compact sur mobile < sm) */}
@@ -884,39 +1041,86 @@ export default function CardDetailsModal({
                 </p>
               </div>
 
-              {isAdmin && (
-                <div className="flex items-center gap-2">
-                  {onAddManualSaleForCard && (
-                    <button
-                      onClick={() => {
-                        onClose();
-                        onAddManualSaleForCard(card);
-                      }}
-                      className="px-3 py-1.5 rounded-xl text-xs font-bold bg-accent/15 hover:bg-accent active:scale-[0.97] text-accent hover:text-accent-foreground border border-accent/30 transition-all flex items-center gap-1.5"
-                    >
-                      <PlusCircle className="w-3.5 h-3.5" />
-                      Ajouter une vente
-                    </button>
-                  )}
-                  {onEditCollection && (
-                    <button
-                      onClick={() => {
-                        onClose();
-                        onEditCollection(card);
-                      }}
-                      className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-foreground/10 hover:bg-foreground/15 active:scale-[0.97] text-foreground border border-border transition-all flex items-center gap-1.5"
-                    >
-                      <Edit3 className="w-3.5 h-3.5" />
-                      Ma fiche
-                    </button>
-                  )}
-                </div>
-              )}
+              <div className="flex flex-wrap items-center gap-2">
+                {fullChartData.length > 0 && (
+                  <div
+                    role="group"
+                    aria-label="Période du graphique"
+                    className="inline-flex items-center gap-0.5 p-0.5 rounded-xl bg-surface/70 border border-border/70"
+                  >
+                    {CHART_RANGE_OPTIONS.map((opt) => {
+                      const isActive = chartRange === opt.value;
+                      return (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          aria-pressed={isActive}
+                          onClick={() => {
+                            setChartRange(opt.value);
+                            setInspectedChartKey(null);
+                          }}
+                          className={`min-h-7 px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all active:scale-95 ${
+                            isActive
+                              ? 'bg-accent text-accent-foreground shadow-sm'
+                              : 'text-muted hover:text-foreground hover:bg-foreground/5'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {isAdmin && (
+                  <div className="flex items-center gap-2">
+                    {onAddManualSaleForCard && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onClose();
+                          onAddManualSaleForCard(card);
+                        }}
+                        className="px-3 py-1.5 rounded-xl text-xs font-bold bg-accent/15 hover:bg-accent active:scale-[0.97] text-accent hover:text-accent-foreground border border-accent/30 transition-all flex items-center gap-1.5"
+                      >
+                        <PlusCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                        Ajouter une vente
+                      </button>
+                    )}
+                    {onEditCollection && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onClose();
+                          onEditCollection(card);
+                        }}
+                        className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-foreground/10 hover:bg-foreground/15 active:scale-[0.97] text-foreground border border-border transition-all flex items-center gap-1.5"
+                      >
+                        <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
+                        Ma fiche
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
 
-            {chartData.length === 0 ? (
+            {fullChartData.length === 0 ? (
               <div className="h-56 flex items-center justify-center text-xs text-muted">
                 Aucune donnée d&apos;historique disponible pour cette carte.
+              </div>
+            ) : chartData.length === 0 ? (
+              <div className="h-44 flex flex-col items-center justify-center gap-2.5 text-center px-4">
+                <p className="text-xs text-muted">
+                  Aucune vente enregistrée sur les {chartRange === '3M' ? '3' : '6'} derniers mois.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setChartRange('ALL')}
+                  className="min-h-8 px-3 py-1.5 rounded-xl text-xs font-semibold bg-accent/15 hover:bg-accent text-accent hover:text-accent-foreground border border-accent/30 transition-all active:scale-[0.97]"
+                >
+                  Afficher tout l&apos;historique
+                </button>
               </div>
             ) : (
               <>
@@ -979,7 +1183,10 @@ export default function CardDetailsModal({
                   </div>
                 )}
 
-                <div className="h-60 sm:h-72 w-full pt-2 [&_.recharts-wrapper]:outline-none [&_.recharts-surface]:outline-none [&_*:focus:not(:focus-visible)]:outline-none">
+                <div
+                  data-no-swipe="true"
+                  className="h-60 sm:h-72 w-full pt-2 [&_.recharts-wrapper]:outline-none [&_.recharts-surface]:outline-none [&_*:focus:not(:focus-visible)]:outline-none"
+                >
                   <ResponsiveContainer width="100%" height="100%">
                     <AreaChart
                       data={chartData}

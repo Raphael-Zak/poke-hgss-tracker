@@ -15,9 +15,6 @@
   --negative: #be123c; /* perte / moins-value */
   --accent-prime: #d35e05; /* ambre */
   --accent-legend: #7e22ce; /* violet */
-  --dust-color: #15803d; /* vert moyen / sapin */
-  --dust-opacity: 0.4;
-  --dust-peak: 0.92;
   --star-color: #059669; /* vert émeraude soutenu : aligné sur les accents du mode clair */
   --star-core: var(--star-color);
   --star-aura-1: color-mix(in srgb, var(--star-color) 38%, transparent);
@@ -30,7 +27,6 @@
   --accent-average: #1e3a8a; /* bleu foncé : moyenne glissante */
   color-scheme: light;
   --accent-foreground: #ffffff;
-  --glow-1: rgba(22, 101, 52, 0.18);
   --scrollbar-thumb: #6b8274; /* gris-vert ardoise contrasté sur fond clair */
   --scrollbar-track: transparent;
 }
@@ -48,9 +44,6 @@
   --negative: #fb7185;
   --accent-prime: #fbbf24;
   --accent-legend: #c084fc;
-  --dust-color: #86efac; /* vert néon clair */
-  --dust-opacity: 0.28;
-  --dust-peak: 0.92;
   --star-color: var(--accent-primary);
   --star-core: color-mix(in srgb, var(--star-color) 94%, white 6%);
   --star-aura-1: color-mix(in srgb, var(--star-color) 18%, transparent);
@@ -63,7 +56,6 @@
   --accent-average: #38bdf8;
   color-scheme: dark;
   --accent-foreground: #04120a;
-  --glow-1: rgba(74, 222, 128, 0.22);
   --scrollbar-thumb: #4f6b5a; /* vert-gris lisible sur fond sombre */
   --scrollbar-track: transparent;
 }

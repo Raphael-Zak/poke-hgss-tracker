@@ -3,8 +3,6 @@ import { Card } from '@/types/database';
 import { getServiceSupabase } from '@/lib/supabase';
 import { normalizeEbayItemUrl } from '@/lib/ebay-url';
 
-export { normalizeEbayItemUrl };
-
 export type ScrapeHealthStatus = 'OK' | 'CAPTCHA' | 'ERREUR';
 
 export interface ScrapeHealthSnapshot {
@@ -105,7 +103,7 @@ const FRENCH_MONTHS: Record<string, string> = {
   decembre: '12',
 };
 
-export function normalizeText(str: string): string {
+function normalizeText(str: string): string {
   return str
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
@@ -138,7 +136,7 @@ export function buildEbaySoldSearchUrl(query: string): string {
   return `https://www.ebay.fr/sch/i.html?${params.toString()}`;
 }
 
-export function parseFrenchEbayPrice(priceText: string): number | null {
+function parseFrenchEbayPrice(priceText: string): number | null {
   if (!priceText) return null;
   // Ignorer les fourchettes de prix ("15,00 EUR à 45,00 EUR")
   if (/\b(à|a|to)\b/i.test(priceText)) return null;
@@ -153,7 +151,7 @@ export function parseFrenchEbayPrice(priceText: string): number | null {
   return Number(parsed.toFixed(2));
 }
 
-export function parseFrenchEbayDate(dateText: string): string {
+function parseFrenchEbayDate(dateText: string): string {
   if (!dateText) return new Date().toISOString().split('T')[0];
 
   // Ex: "Vendu le 10 nov. 2026" ou "10 novembre 2026"
@@ -180,7 +178,7 @@ function excludeConditionCheck(text: string): boolean {
   );
 }
 
-export function detectConditionLabel(
+function detectConditionLabel(
   title: string,
   rawCondition: string | null
 ): string | null {
@@ -215,7 +213,7 @@ export function detectConditionLabel(
 /**
  * Vérifie si une annonce eBay est valide pour la carte ciblée et détecte les lots éventuels
  */
-export function evaluateListingForCard(
+function evaluateListingForCard(
   title: string,
   conditionText: string | null,
   targetCard: Card,
@@ -439,7 +437,7 @@ export function evaluateListingForCard(
   };
 }
 
-export function extractEbayItemId(
+function extractEbayItemId(
   listing: Pick<RawScrapedListingInput, 'ebayItemId' | 'listingId' | 'itemUrl'>
 ): string | null {
   const direct = (listing.ebayItemId || listing.listingId || '').trim();
