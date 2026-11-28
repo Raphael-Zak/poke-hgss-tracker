@@ -70,7 +70,6 @@ interface ChartPoint {
   title: string;
   condition: string | null;
   lotTotalPrice: number | null;
-  isToday?: boolean;
 }
 
 export default function CardDetailsModal({
@@ -164,30 +163,6 @@ export default function CardDetailsModal({
         lotTotalPrice: item.lot_total_price ? Number(item.lot_total_price) : null,
       };
     });
-
-    if (points.length > 0) {
-      const lastPoint = points[points.length - 1];
-      const now = new Date();
-      const todayFullDate = `Aujourd'hui (${now.toLocaleDateString('fr-FR', {
-        day: '2-digit',
-        month: 'long',
-        year: 'numeric',
-      })})`;
-
-      points.push({
-        index: points.length + 1,
-        id: 'today-projection',
-        dateLabel: "Aujourd'hui",
-        fullDate: todayFullDate,
-        salePrice: lastPoint.salePrice,
-        rollingAverage: lastPoint.rollingAverage,
-        saleType: lastPoint.saleType,
-        title: 'Prolongation de la cote actuelle jusqu’à aujourd’hui',
-        condition: null,
-        lotTotalPrice: null,
-        isToday: true,
-      });
-    }
 
     return points;
   }, [sortedHistory]);
@@ -524,35 +499,26 @@ export default function CardDetailsModal({
           {/* Aperçu du duo Légende assemblé (Haut au-dessus de Bas, bord à bord) */}
           {isDuoMode && duoHalves && (
             <div className="p-4 sm:p-6 rounded-3xl bg-background/40 border border-legend/30 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="space-y-0.5">
-                  <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
-                    <BookOpen className="w-4 h-4 text-legend shrink-0" />
-                    Duo Légende assemblé · {card.set_name}
-                  </h3>
-                  <p className="text-xs text-muted">
-                    Clique sur l&apos;autre moitié pour consulter sa fiche et son historique.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setShowAssembledDuo(false)}
-                  className="px-2.5 py-1 rounded-xl text-[11px] font-semibold bg-surface/70 hover:bg-foreground/10 text-muted hover:text-foreground border border-border/70 transition-all active:scale-[0.97]"
-                >
-                  Vue individuelle
-                </button>
+              <div className="space-y-0.5">
+                <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
+                  <BookOpen className="w-4 h-4 text-legend shrink-0" />
+                  Duo Légende assemblé · {card.set_name}
+                </h3>
+                <p className="text-xs text-muted">
+                  Clique sur l&apos;autre moitié pour consulter sa fiche et son historique.
+                </p>
               </div>
 
-              <div className="flex flex-col sm:flex-row items-center justify-center gap-5 sm:gap-8">
-                {/* Empilement bord à bord Haut + Bas */}
-                <div className="w-44 sm:w-52 shrink-0 card-scan-float rounded-[10px] overflow-hidden flex flex-col gap-0 border border-border/40">
+              <div className="flex flex-col md:flex-row items-center justify-center gap-5 md:gap-8">
+                {/* Empilement bord à bord Haut + Bas au format paysage (rotation 90° horaire) */}
+                <div className="w-full max-w-[340px] sm:max-w-[380px] shrink-0 card-scan-float rounded-xl overflow-hidden flex flex-col gap-0 border border-border/40">
                   {[duoHalves.top, duoHalves.bottom].map((half, idx) => {
                     const isTop = idx === 0;
-                    const roundingClass = isTop
-                      ? 'rounded-t-[10px] rounded-b-none'
-                      : 'rounded-b-[10px] rounded-t-none';
+                    const roundingClass = isTop ? 'rounded-t-xl' : 'rounded-b-xl';
                     const imageEl = (
-                      <div className="relative w-full">
+                      <div
+                        className={`relative w-full aspect-[88/63] overflow-hidden ${roundingClass}`}
+                      >
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={
@@ -563,12 +529,16 @@ export default function CardDetailsModal({
                           loading="lazy"
                           draggable={false}
                           onError={(e) => handleCardImageError(e.currentTarget, half.card)}
-                          className={`block w-full aspect-[2.5/3.5] object-cover ${roundingClass} transition-all duration-300 ${
+                          style={{
+                            width: 'calc(100% * 63 / 88)',
+                            height: 'calc(100% * 88 / 63)',
+                          }}
+                          className={`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rotate-90 max-w-none object-cover transition-all duration-300 ${
                             half.owned ? 'opacity-100' : 'opacity-50 grayscale-[40%]'
                           }`}
                         />
                         {!half.owned && (
-                          <span className="pointer-events-none absolute top-2 right-2 px-2 py-0.5 rounded-full text-[10px] font-bold bg-background/85 text-foreground border border-border/70 backdrop-blur-sm">
+                          <span className="pointer-events-none absolute top-2 right-2 z-10 px-2 py-0.5 rounded-full text-[10px] font-bold bg-background/85 text-foreground border border-border/70 backdrop-blur-sm">
                             Manquante
                           </span>
                         )}
@@ -582,7 +552,7 @@ export default function CardDetailsModal({
                           type="button"
                           onClick={() => onSelectCard(half.card.id)}
                           title={`Basculer vers la fiche de ${half.card.name}`}
-                          className="block w-full p-0 border-0 bg-transparent text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-legend group"
+                          className="block w-full p-0 m-0 border-0 bg-transparent text-left leading-none focus:outline-none focus-visible:ring-2 focus-visible:ring-legend group"
                         >
                           {imageEl}
                         </button>
@@ -590,7 +560,7 @@ export default function CardDetailsModal({
                     }
 
                     return (
-                      <div key={half.card.id} className="w-full">
+                      <div key={half.card.id} className="w-full leading-none">
                         {imageEl}
                       </div>
                     );
@@ -598,7 +568,7 @@ export default function CardDetailsModal({
                 </div>
 
                 {/* Légende & accès rapide aux deux moitiés */}
-                <div className="w-full sm:max-w-xs space-y-2.5">
+                <div className="w-full max-w-[340px] sm:max-w-[380px] md:max-w-xs space-y-2.5">
                   {[duoHalves.top, duoHalves.bottom].map((half, idx) => {
                     const isTop = idx === 0;
                     return (
@@ -674,7 +644,7 @@ export default function CardDetailsModal({
                   {chartData.length > 1 ? 's' : ''})
                 </h3>
                 <p className="text-xs text-muted">
-                  La courbe ambrée représente la vente enregistrée et la ligne pointillée la moyenne
+                  La courbe émeraude représente la vente enregistrée et la ligne pointillée la moyenne
                   glissante.
                 </p>
               </div>
@@ -738,7 +708,14 @@ export default function CardDetailsModal({
                       fontSize={11}
                       tickLine={false}
                       tickFormatter={(val) => `${val}€`}
-                      domain={['auto', 'auto']}
+                      domain={
+                        chartData.length === 1
+                          ? [
+                              (dataMin: number) => Math.max(0, Math.floor(dataMin * 0.85)),
+                              (dataMax: number) => Math.ceil(dataMax * 1.15) || 10,
+                            ]
+                          : ['auto', 'auto']
+                      }
                     />
                     <Tooltip
                       allowEscapeViewBox={{ x: false, y: false }}
@@ -766,18 +743,14 @@ export default function CardDetailsModal({
                               </span>
                               <span
                                 className={`px-1.5 sm:px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0 whitespace-nowrap ${
-                                  point.isToday
-                                    ? 'bg-average/20 text-average border-average/35'
-                                    : point.saleType === 'LOT_WEIGHTED'
+                                  point.saleType === 'LOT_WEIGHTED'
                                     ? 'bg-lot/20 text-lot border-lot/35'
                                     : point.saleType === 'SINGLE'
                                     ? 'bg-accent/20 text-accent border-accent/35'
                                     : 'bg-foreground/10 text-foreground border-border'
                                 }`}
                               >
-                                {point.isToday
-                                  ? 'Aujourd’hui'
-                                  : point.saleType === 'LOT_WEIGHTED'
+                                {point.saleType === 'LOT_WEIGHTED'
                                   ? 'Lot pondéré'
                                   : point.saleType === 'SINGLE'
                                   ? 'Vente unitaire'
@@ -790,35 +763,19 @@ export default function CardDetailsModal({
                             </p>
 
                             <div className="pt-1 space-y-1.5 border-t border-border/60">
-                              {point.isToday ? (
-                                <div className="flex items-center justify-between gap-2 sm:gap-4">
-                                  <span className="text-muted flex items-center gap-1.5 min-w-0 break-words">
-                                    <span className="w-2 h-2 rounded-full bg-accent inline-block shrink-0" />
-                                    Dernière cote connue
-                                  </span>
-                                  <span className="font-extrabold font-mono tabular-nums text-accent text-right shrink-0 whitespace-nowrap">
-                                    {currentPrice.toLocaleString('fr-FR', {
-                                      minimumFractionDigits: 2,
-                                      maximumFractionDigits: 2,
-                                    })}
-                                    &nbsp;€
-                                  </span>
-                                </div>
-                              ) : (
-                                <div className="flex items-center justify-between gap-2 sm:gap-4">
-                                  <span className="text-muted flex items-center gap-1.5 min-w-0 break-words">
-                                    <span className="w-2 h-2 rounded-full bg-accent inline-block shrink-0" />
-                                    Prix retenu
-                                  </span>
-                                  <span className="font-extrabold font-mono tabular-nums text-accent text-right shrink-0 whitespace-nowrap">
-                                    {point.salePrice.toLocaleString('fr-FR', {
-                                      minimumFractionDigits: 2,
-                                      maximumFractionDigits: 2,
-                                    })}
-                                    &nbsp;€
-                                  </span>
-                                </div>
-                              )}
+                              <div className="flex items-center justify-between gap-2 sm:gap-4">
+                                <span className="text-muted flex items-center gap-1.5 min-w-0 break-words">
+                                  <span className="w-2 h-2 rounded-full bg-accent inline-block shrink-0" />
+                                  Prix retenu
+                                </span>
+                                <span className="font-extrabold font-mono tabular-nums text-accent text-right shrink-0 whitespace-nowrap">
+                                  {point.salePrice.toLocaleString('fr-FR', {
+                                    minimumFractionDigits: 2,
+                                    maximumFractionDigits: 2,
+                                  })}
+                                  &nbsp;€
+                                </span>
+                              </div>
 
                               <div className="flex items-center justify-between gap-2 sm:gap-4">
                                 <span className="text-muted flex items-center gap-1.5 min-w-0 break-words">
@@ -881,18 +838,17 @@ export default function CardDetailsModal({
                       strokeWidth={2.5}
                       fillOpacity={1}
                       fill="url(#colorSalePrice)"
-                      activeDot={(props: { cx?: number; cy?: number; payload?: ChartPoint }) =>
-                        props.payload?.isToday || props.cx == null || props.cy == null ? (
-                          <g />
-                        ) : (
-                          <circle
-                            cx={props.cx}
-                            cy={props.cy}
-                            r={5}
-                            fill="var(--accent-primary)"
-                          />
-                        )
+                      dot={
+                        chartData.length === 1
+                          ? {
+                              r: 5,
+                              fill: 'var(--accent-primary)',
+                              stroke: 'var(--background)',
+                              strokeWidth: 2,
+                            }
+                          : false
                       }
+                      activeDot={{ r: 5, fill: 'var(--accent-primary)' }}
                     />
                     <Area
                       type="monotone"

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
 import { normalizeEbayItemUrl } from '@/lib/ebay-url';
 import {
@@ -26,6 +26,7 @@ import {
   AlertCircle,
   Inbox,
   PlusCircle,
+  ArrowUpDown,
 } from 'lucide-react';
 
 interface SalesValidationModalProps {
@@ -38,6 +39,97 @@ interface SalesValidationModalProps {
 
 type ActiveTab = 'PENDING_QUEUE' | 'MANUAL_ENTRY';
 type ScrapeHealthStatus = 'OK' | 'CAPTCHA' | 'ERREUR';
+type PendingSaleSortMode = 'DATE_ASC' | 'DATE_DESC' | 'CARD_ASC';
+
+const PENDING_SORT_OPTIONS: { value: PendingSaleSortMode; label: string }[] = [
+  { value: 'DATE_ASC', label: 'Plus ancienne → Plus récente' },
+  { value: 'DATE_DESC', label: 'Plus récente → Plus ancienne' },
+  { value: 'CARD_ASC', label: 'Par carte (puis plus ancienne)' },
+];
+
+function parseTimestamp(value?: string | null): number | null {
+  if (!value || typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  const ts = Date.parse(trimmed);
+  return Number.isNaN(ts) ? null : ts;
+}
+
+function compareNullableTimestamps(
+  a: number | null,
+  b: number | null,
+  direction: 'asc' | 'desc'
+): number {
+  if (a === null && b === null) return 0;
+  if (a === null) return 1;
+  if (b === null) return -1;
+  return direction === 'asc' ? a - b : b - a;
+}
+
+function comparePendingSalesByDate(
+  a: PendingScrapedSale,
+  b: PendingScrapedSale,
+  direction: 'asc' | 'desc'
+): number {
+  const aCreated = parseTimestamp(a.created_at);
+  const bCreated = parseTimestamp(b.created_at);
+  const aPrimary = parseTimestamp(a.sale_date) ?? aCreated;
+  const bPrimary = parseTimestamp(b.sale_date) ?? bCreated;
+
+  const primaryDiff = compareNullableTimestamps(aPrimary, bPrimary, direction);
+  if (primaryDiff !== 0) return primaryDiff;
+
+  const createdDiff = compareNullableTimestamps(aCreated, bCreated, direction);
+  if (createdDiff !== 0) return createdDiff;
+
+  return a.id.localeCompare(b.id);
+}
+
+function getSaleCatalogSortOrder(
+  sale: PendingScrapedSale,
+  cardsMap: Map<string, CardWithCollection>
+): number {
+  const matchedIds = sale.matched_card_ids || [];
+  let minSortOrder = Number.POSITIVE_INFINITY;
+  for (const id of matchedIds) {
+    const card = cardsMap.get(id);
+    if (card && typeof card.sort_order === 'number' && card.sort_order < minSortOrder) {
+      minSortOrder = card.sort_order;
+    }
+  }
+  return minSortOrder;
+}
+
+function sortPendingSales(
+  sales: PendingScrapedSale[],
+  sortMode: PendingSaleSortMode,
+  cardsMap: Map<string, CardWithCollection>
+): PendingScrapedSale[] {
+  return [...sales].sort((a, b) => {
+    if (sortMode === 'DATE_ASC') {
+      return comparePendingSalesByDate(a, b, 'asc');
+    }
+    if (sortMode === 'DATE_DESC') {
+      return comparePendingSalesByDate(a, b, 'desc');
+    }
+    const aOrder = getSaleCatalogSortOrder(a, cardsMap);
+    const bOrder = getSaleCatalogSortOrder(b, cardsMap);
+    if (aOrder !== bOrder) return aOrder - bOrder;
+    return comparePendingSalesByDate(a, b, 'asc');
+  });
+}
+
+function formatPendingSaleDate(sale: PendingScrapedSale): string {
+  const saleTs = parseTimestamp(sale.sale_date);
+  if (saleTs !== null) {
+    return new Date(saleTs).toLocaleDateString('fr-FR');
+  }
+  const createdTs = parseTimestamp(sale.created_at);
+  if (createdTs !== null) {
+    return new Date(createdTs).toLocaleDateString('fr-FR');
+  }
+  return 'Date inconnue';
+}
 
 interface ScrapeHealthSnapshot {
   completedAt: string;
@@ -118,8 +210,10 @@ function SalesValidationContent({
 
   // États du sas pending_scraped_sales
   const [pendingSales, setPendingSales] = useState<PendingScrapedSale[]>([]);
+  const [pendingSort, setPendingSort] = useState<PendingSaleSortMode>('DATE_ASC');
   const [loadingPending, setLoadingPending] = useState(true);
   const [selectedSaleId, setSelectedSaleId] = useState<string | null>(null);
+  const hasLoadedInitialRef = useRef(false);
 
   // États d'édition de la vente sélectionnée (ou manuelle)
   const [saleTitle, setSaleTitle] = useState(() =>
@@ -196,15 +290,24 @@ function SalesValidationContent({
     [cardsMap]
   );
 
+  const sortedPendingSales = useMemo(
+    () => sortPendingSales(pendingSales, pendingSort, cardsMap),
+    [pendingSales, pendingSort, cardsMap]
+  );
+
   const fetchPendingSales = useCallback(
-    async (syncFormWithFirst = true) => {
+    async (syncFormWithFirst = true, removedSaleId?: string) => {
+      const previousIndex = removedSaleId
+        ? sortedPendingSales.findIndex((s) => s.id === removedSaleId)
+        : -1;
+
       setLoadingPending(true);
       const { data, error: fetchErr } = await supabase
         .from('pending_scraped_sales')
         .select('*')
         .eq('status', 'PENDING')
-        .order('sale_date', { ascending: false })
-        .order('created_at', { ascending: false });
+        .order('sale_date', { ascending: true, nullsFirst: false })
+        .order('created_at', { ascending: true, nullsFirst: false });
 
       setLoadingPending(false);
 
@@ -214,10 +317,15 @@ function SalesValidationContent({
       }
 
       const list = (data || []) as PendingScrapedSale[];
+      const nextSorted = sortPendingSales(list, pendingSort, cardsMap);
       setPendingSales(list);
 
-      if (list.length > 0) {
-        const nextSale = list[0];
+      if (nextSorted.length > 0) {
+        const nextIndex =
+          previousIndex >= 0
+            ? Math.min(previousIndex, nextSorted.length - 1)
+            : 0;
+        const nextSale = nextSorted[nextIndex];
         setSelectedSaleId(nextSale.id);
         if (syncFormWithFirst) {
           applyPendingSaleToForm(nextSale);
@@ -229,7 +337,7 @@ function SalesValidationContent({
         }
       }
     },
-    [applyPendingSaleToForm]
+    [applyPendingSaleToForm, cardsMap, pendingSort, sortedPendingSales]
   );
 
   useEffect(() => {
@@ -257,26 +365,30 @@ function SalesValidationContent({
   }, []);
 
   useEffect(() => {
+    if (hasLoadedInitialRef.current) return;
+
     let isMounted = true;
     supabase
       .from('pending_scraped_sales')
       .select('*')
       .eq('status', 'PENDING')
-      .order('sale_date', { ascending: false })
-      .order('created_at', { ascending: false })
+      .order('sale_date', { ascending: true, nullsFirst: false })
+      .order('created_at', { ascending: true, nullsFirst: false })
       .then(({ data, error: fetchErr }) => {
         if (!isMounted) return;
+        hasLoadedInitialRef.current = true;
         setLoadingPending(false);
         if (fetchErr) {
           setError(`Erreur lors du chargement du sas : ${fetchErr.message}`);
           return;
         }
         const list = (data || []) as PendingScrapedSale[];
+        const initialSorted = sortPendingSales(list, 'DATE_ASC', cardsMap);
         setPendingSales(list);
-        if (list.length > 0) {
-          setSelectedSaleId(list[0].id);
+        if (initialSorted.length > 0) {
+          setSelectedSaleId(initialSorted[0].id);
           if (!initialManualCard) {
-            applyPendingSaleToForm(list[0]);
+            applyPendingSaleToForm(initialSorted[0]);
           }
         }
       });
@@ -284,7 +396,7 @@ function SalesValidationContent({
     return () => {
       isMounted = false;
     };
-  }, [initialManualCard, applyPendingSaleToForm]);
+  }, [initialManualCard, applyPendingSaleToForm, cardsMap]);
 
   const selectedPendingSale = useMemo(
     () => pendingSales.find((s) => s.id === selectedSaleId) || null,
@@ -494,7 +606,7 @@ function SalesValidationContent({
         return;
       }
 
-      await fetchPendingSales(true);
+      await fetchPendingSales(true, selectedPendingSale.id);
     } else {
       // Réinitialisation du formulaire manuel
       setSaleTitle('');
@@ -531,7 +643,7 @@ function SalesValidationContent({
     }
 
     setSuccessMsg('Annonce rejetée et retirée du sas.');
-    await fetchPendingSales(true);
+    await fetchPendingSales(true, saleId);
     await onSalesUpdated();
   };
 
@@ -691,14 +803,24 @@ function SalesValidationContent({
               {/* Colonne gauche (uniquement visible pour le Sas eBay) : Liste des ventes en attente */}
               {activeTab === 'PENDING_QUEUE' && (
                 <div className="lg:col-span-4 flex flex-col min-h-0 space-y-3">
-                  <div className="flex items-center justify-between shrink-0">
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-muted">
-                      Annonces à vérifier ({pendingSales.length})
-                    </h3>
+                  <div className="space-y-2 shrink-0 pr-1">
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-xs font-bold uppercase tracking-wider text-muted">
+                        Annonces à vérifier ({sortedPendingSales.length})
+                      </h3>
+                    </div>
+                    <FilterSelect
+                      value={pendingSort}
+                      options={PENDING_SORT_OPTIONS}
+                      onChange={setPendingSort}
+                      icon={<ArrowUpDown className="w-3.5 h-3.5" />}
+                      ariaLabel="Trier les annonces en attente"
+                      buttonClassName="py-2 rounded-xl bg-surface text-xs"
+                    />
                   </div>
 
                   <div className="space-y-2.5 max-h-[60vh] lg:max-h-none lg:flex-1 overflow-y-auto overscroll-contain min-h-0 pr-1">
-                    {pendingSales.map((sale) => {
+                    {sortedPendingSales.map((sale) => {
                       const isSelected = sale.id === selectedSaleId;
                       return (
                         <div
@@ -734,7 +856,7 @@ function SalesValidationContent({
                           </p>
 
                           <div className="flex items-center justify-between text-[11px] text-muted">
-                            <span>{new Date(sale.sale_date).toLocaleDateString('fr-FR')}</span>
+                            <span>{formatPendingSaleDate(sale)}</span>
                             <span>{sale.condition_label || 'État non précisé'}</span>
                           </div>
                         </div>

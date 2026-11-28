@@ -47,14 +47,24 @@ export default function FilterSelect<T extends string>({
   );
   const selected = options[selectedIndex];
 
-  // Fermeture au clic extérieur
+  // Fermeture au clic extérieur ou à la touche Escape
   useEffect(() => {
     if (!open) return;
-    const handler = (e: MouseEvent) => {
+    const handleMouseDown = (e: MouseEvent) => {
       if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
     };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
+    const handleEscape = (e: globalThis.KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopImmediatePropagation();
+        setOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleMouseDown);
+    window.addEventListener('keydown', handleEscape, true);
+    return () => {
+      document.removeEventListener('mousedown', handleMouseDown);
+      window.removeEventListener('keydown', handleEscape, true);
+    };
   }, [open]);
 
   const toggle = () => {
@@ -99,6 +109,7 @@ export default function FilterSelect<T extends string>({
       <button
         type="button"
         role="combobox"
+        aria-haspopup="listbox"
         aria-label={ariaLabel}
         aria-expanded={open}
         aria-controls={listId}

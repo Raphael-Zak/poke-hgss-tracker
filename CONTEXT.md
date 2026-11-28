@@ -29,15 +29,15 @@ Ce document constitue la référence technique absolue du projet. Il décrit l'a
 * **Icônes :** Lucide React
 * **Graphiques :** Recharts (courbes d'évolution, moyenne glissante et repère d'achat)
 * **Base de données & Auth :** Supabase (PostgreSQL Cloud + Row Level Security + Supabase Auth)
-* **Scraping & CLI :** Playwright + `tsx`
-  * **eBay FR :** Chromium headless (`ebay-scraper.ts`, `scrape-ebay.ts`)
-  * **Cardmarket :** Brave avec profil persistant (`scripts/reset-and-seed-cardmarket.ts`)
+* **Scraping & CLI :**
+  * **eBay FR :** Extension Brave / Chrome Manifest V3 (`extension/`) + filtrage/import serveur (`src/lib/ebay-filtering.ts`, `/api/extension/*`)
+  * **Cardmarket (local) :** Playwright (`devDependencies`) + `tsx` + Brave avec profil persistant (`scripts/reset-and-seed-cardmarket.ts`)
 * **Workflow Multi-PC :** Dépôt Git configuré pour la synchronisation sans conflit entre deux postes de travail Windows.
 
 ### Infrastructure de Production & SEO
 * **Hébergement :** Vercel (Serverless, déployé depuis la branche `main` GitHub, avec les 3 variables d'environnement Supabase configurées).
 * **Domaine & DNS :** `cartes.raphael-zakrzewski.fr` rattaché dans Vercel, entrée DNS `CNAME` `cartes` pointant vers `cname.vercel-dns.com.`.
-* **Automatisation eBay FR :** **Extension Brave / Chrome Manifest V3** (`extension/`) exécutant un scan quotidien automatique en arrière-plan (`chrome.alarms`, 1×/jour) dans un unique onglet dédié et poussant les annonces vers les routes `/api/extension/*` protégées par `EXTENSION_API_SECRET`. (Le workflow GitHub Actions Playwright reste archivé mais bloqué côté serveur par le WAF Akamai d'eBay).
+* **Automatisation eBay FR :** **Extension Brave / Chrome Manifest V3** (`extension/`) exécutant un scan quotidien automatique en arrière-plan (`chrome.alarms`, 1×/jour) dans un unique onglet dédié et poussant les annonces vers les routes `/api/extension/*` protégées par `EXTENSION_API_SECRET`.
 * **Supabase Auth :** **Site URL** configurée sur `https://cartes.raphael-zakrzewski.fr` (Supabase Dashboard → Authentication → URL Configuration).
 * **SEO & Indexation (`src/app/layout.tsx` & `src/app/opengraph-image.tsx`) :**
   * `metadataBase` pointant vers `https://cartes.raphael-zakrzewski.fr`, balise `<html lang="fr">`, métadonnées OpenGraph (`fr_FR`, `website`), carte Twitter (`summary_large_image`) et image dynamique `opengraph-image.tsx` (1200×630 via `next/og`).
@@ -54,18 +54,15 @@ La sécurité est assurée par des polices **Row Level Security (RLS)** : lectur
 * **`collection_items` :** Table liée en `1:1` à `cards`. Stocke l'état de la collection personnelle (`is_owned`), le prix d'achat (`purchase_price`), la date d'acquisition, l'état de la carte (`Mint`, `Near Mint`, etc.) et les notes de provenance.
 * **`price_history` :** Stocke chaque vente unitaire réussie ou pondérée (`SINGLE`, `LOT_WEIGHTED`, `MANUAL_INIT`).
 * **`pending_scraped_sales` :** Sas de validation stockant les annonces brutes remontées par le scraper eBay (statut `PENDING`, `ebay_item_id`, `matched_card_ids`, `is_lot_suspected`) avant validation ou rejet par l'administrateur.
-* **`scraper_health` (`supabase/migrations/003_scraper_health.sql`) :** Table singleton (`id = 'ebay'`) stockant le bilan de santé du dernier scan eBay (`status` `OK`/`CAPTCHA`/`ERREUR`, `captcha_detected`, compteurs d'annonces analysées/filtrées/insérées, `errors`, `completed_at`), partagée entre GitHub Actions et Vercel (RLS activé : lecture aux utilisateurs authentifiés, écriture via `service_role` et exposée par `GET /api/scrape`).
+* **`scraper_health` (`supabase/migrations/003_scraper_health.sql`) :** Table singleton (`id = 'ebay'`) stockant le bilan de santé du dernier scan eBay (`status` `OK`/`CAPTCHA`/`ERREUR`, `captcha_detected`, compteurs d'annonces analysées/filtrées/insérées, `errors`, `completed_at`), alimentée par l'extension Brave via `POST /api/extension/import` (`mode: 'finalize'`) et exposée en lecture par `GET /api/scrape` (RLS activé : lecture aux utilisateurs authentifiés, écriture via `service_role`).
 * **Trigger SQL (`recalculate_card_market_price()`) :** Accroché à `price_history`. À chaque insertion ou suppression d'une vente, il recalcule **instantanément** la moyenne glissante des **5 dernières ventes** (Top 5 actif) et met à jour `current_market_price` dans `cards`.
 
 ### Routes API & Commandes CLI
 * **`/api/seed` :** Route idempotente d'injection des 52 cartes. Initialise les emplacements `collection_items` sans jamais écraser les données existantes et amorce l'historique de prix initial. Exige un token `Bearer` Supabase Admin valide en production.
-* **`/api/scrape` :** Route `GET` exposant le dernier bilan de santé (`scraper_health`) à `SalesValidationModal.tsx` (la route `POST` Playwright côté serveur n'est plus utilisée en production suite au blocage Akamai).
+* **`/api/scrape` :** Route `GET` en lecture seule exposant le dernier bilan de santé (`scraper_health`) à `SalesValidationModal.tsx`.
 * **`/api/extension/cards` & `/api/extension/import` :** Routes dédiées à l'extension Brave Manifest V3, protégées par `Authorization: Bearer <EXTENSION_API_SECRET>` comparé en temps constant (`crypto.timingSafeEqual` dans `src/lib/extension-auth.ts`). `GET /api/extension/cards` retourne les 52 cartes et leurs `searchUrl` générées par `buildSearchQueryForCard()` (sans exiger le mot `Prime`). `POST /api/extension/import` traite les annonces par carte (`mode: 'card'`, filtrage métier factorisé dans `src/lib/ebay-filtering.ts`, déduplication contre `pending_scraped_sales` et `price_history`) et enregistre le bilan de santé (`mode: 'finalize'`) dans `scraper_health`.
 * **Commandes CLI :**
-  * `npm run seed:cardmarket` (`scripts/reset-and-seed-cardmarket.ts`, supporte `--resume`) : initialisation/mise à jour des cotes Cardmarket FR EX+.
-  * `npm run scrape` : lance le scraping eBay FR sur les 52 cartes.
-  * `npm run scrape:test` : lance le scraping eBay FR sur les 3 premières cartes.
-  * Options CLI eBay : `--card=<id>` (cibler une carte précise) et `--limit=<n>` (limiter le nombre de cartes).
+  * `npm run seed:cardmarket` (`scripts/reset-and-seed-cardmarket.ts`, supporte `--resume`) : initialisation/mise à jour locale des cotes Cardmarket FR EX+ via Playwright + Brave.
 
 ---
 
@@ -148,7 +145,7 @@ Toute la logique métier suivante est déjà opérationnelle en production et **
   * `AdminLoginModal.tsx` : authentification Supabase Auth.
   * `EditCollectionModal.tsx` : édition d'une carte (`is_owned`, prix et date d'achat, état, notes) avec calcul en direct du PNL latent et mise à jour instantanée du catalogue (strictement réservée à `isAdmin === true`).
   * `CardDetailsModal.tsx` : consultation publique complète (incluant badge « Possédée », prix d'achat, PNL, état et date d'acquisition en lecture seule) avec verrouillage du scroll en arrière-plan (`overflow: hidden` + `overscrollBehavior: none` + `overscroll-contain`), **indicateur de fiabilité de la cote** sous le prix estimé (`Basé sur N vente(s) validée(s) · dernière le JJ/MM/AAAA` ou `Aucune vente validée enregistrée`), **raccourcis de chasse externes** (`eBay En cours`, `eBay Vendues`, `Cardmarket` via `encodeURIComponent`, accessibles en Public et Admin), **aperçu du duo Légende assemblé** (`Voir le duo assemblé` / `Vue individuelle` empilant `Haut` + `Bas` bord à bord avec atténuation `opacity-50 grayscale-[40%]` et badge `Manquante` sur les moitiés absentes, et bascule directe vers la fiche partenaire), graphique `Recharts` (ventes unitaires en `var(--accent-primary)`, moyenne glissante 5 ventes en `var(--accent-average)`, repère d'achat en `var(--accent-secondary)`), `.glass-tooltip dropdown-enter` bornée au graphique (`allowEscapeViewBox={{ x: false, y: false }}`, opacité 94 %, `font-mono tabular-nums`, pastilles `bg-accent` / `bg-average`), historique chronologique (`SINGLE`, `LOT_WEIGHTED` en `text-lot bg-lot/15`, `MANUAL_INIT`, badge « Top 5 actif ») et actions d'écriture / purge strictement réservées à l'Admin (`isAdmin === true`).
-  * `SalesValidationModal.tsx` : validation/rejet des annonces eBay `PENDING` (`matched_card_ids`), saisie manuelle unitaire ou lot, **algorithme de pondération des lots** au prorata des `current_market_price` avec part optionnelle « hors-tracker / autres cartes » et surcharges manuelles, bilan de santé du dernier scan (`scraper_health`) et déclenchement local de `/api/scrape` (strictement réservée à `isAdmin === true`).
+  * `SalesValidationModal.tsx` : validation/rejet des annonces eBay `PENDING` (`matched_card_ids`), saisie manuelle unitaire ou lot, **algorithme de pondération des lots** au prorata des `current_market_price` avec part optionnelle « hors-tracker / autres cartes » et surcharges manuelles, tri chronologique / par carte, et affichage du bilan de santé du dernier scan (`GET /api/scrape` → `scraper_health`) (strictement réservée à `isAdmin === true`).
 
 ---
 

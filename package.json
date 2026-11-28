@@ -7,8 +7,6 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "scrape": "tsx scripts/scrape-ebay.ts",
-    "scrape:test": "tsx scripts/scrape-ebay.ts --limit=3",
     "seed:cardmarket": "tsx scripts/reset-and-seed-cardmarket.ts"
   },
   "dependencies": {
