@@ -49,7 +49,7 @@ Ce document constitue la référence technique absolue du projet. Il décrit l'a
 ## 3. Architecture Base de Données (Supabase) & Routes API
 
 ### Schéma PostgreSQL & Sécurité (RLS)
-La sécurité est assurée par des polices **Row Level Security (RLS)** : lecture publique ouverte, écriture strictement réservée à l'administrateur authentifié.
+La sécurité est assurée par des polices **Row Level Security (RLS)** durcies (`supabase/migrations/004_security_hardening_rls.sql`) : lecture publique (`SELECT`) ouverte sur `cards`, `collection_items` et `price_history`, lecture et écriture de `pending_scraped_sales` ainsi que toutes les opérations d'écriture (`INSERT`/`UPDATE`/`DELETE`) strictement restreintes au compte administrateur unique via `lower((select auth.jwt() ->> 'email')) = lower(<admin_email>)` (aucune politique d'écriture `USING (true)` / `WITH CHECK (true)`). Le trigger `public.recalculate_card_market_price()` a son `search_path` figé à `public, pg_temp`. Les routes serveur (`/api/extension/*`, `/api/scrape`, `/api/seed`) utilisent `service_role`.
 
 * **`cards` :** Table de référence des 52 cartes (`Prime`, `Légende Haut`, `Légende Bas`). Contient les métadonnées (nom, extension, numérotation), le lien de paire Légende (`legend_pair_id`), les requêtes de recherche pré-formatées pour eBay, la cote initiale et la cote actuelle du marché (`current_market_price`).
 * **`collection_items` :** Table liée en `1:1` à `cards`. Stocke l'état de la collection personnelle (`is_owned`), le prix d'achat (`purchase_price`), la date d'acquisition, l'état de la carte (`Mint`, `Near Mint`, etc.) et les notes de provenance.
