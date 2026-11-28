@@ -76,7 +76,7 @@ export default function CardItem({
     containerRef: tiltContainerRef,
     targetRef: tiltRef,
     handlers: tiltHandlers,
-  } = useCardTilt<HTMLDivElement>({ touchMode: 'none' });
+  } = useCardTilt<HTMLDivElement>({ touchMode: 'press' });
   const purchasePrice = card.collection?.purchase_price ?? null;
   const salesCount = card.price_history?.length ?? 1;
   const imageSources = useMemo(() => getCardImageFallbackChain(card), [card]);
@@ -101,7 +101,7 @@ export default function CardItem({
         ref={tiltContainerRef}
         onClick={() => onViewDetails?.(card)}
         {...tiltHandlers}
-        className="card-no-callout relative flex items-center justify-center p-0.5 sm:p-1.5 cursor-pointer select-none"
+        className="card-no-callout touch-pan-y relative flex items-center justify-center p-0.5 sm:p-1.5 cursor-pointer select-none"
         title={`${card.name} (${card.card_number}) — Voir la courbe de cote et les ${salesCount} vente(s)`}
       >
         <div ref={tiltRef} className="card-tilt w-full">

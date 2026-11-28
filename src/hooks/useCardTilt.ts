@@ -16,13 +16,16 @@ const MOVE_CANCEL_THRESHOLD_SQ = 8 * 8;
 export interface UseCardTiltOptions {
   /**
    * - 'none' : souris uniquement (aucun listener tactile).
-   * - 'hold' (grille catalogue) : appui maintenu ~200 ms avant d'activer le tilt tactile ;
-   *   un mouvement > 8 px avant les 200 ms annule le timer pour laisser le scroll natif 100 % fluide.
+   * - 'press' (grille catalogue) : activation tactile légère via Pointer Events uniquement
+   *   (`onPointerDown` / `onPointerMove` / `onPointerUp` / `onPointerCancel`), sans capture de pointeur
+   *   ni listener `touchmove` non-passif — couplé à `touch-pan-y`, un scroll vertical déclenche
+   *   immédiatement `pointercancel` et préserve un scroll 100 % fluide.
+   * - 'hold' : appui maintenu ~200 ms avant d'activer le tilt tactile.
    * - 'immediate' (modale de détail) : contrôle tactile immédiat via Pointer Events
    *   avec capture de pointeur et mise en cache de `getBoundingClientRect()` au `onPointerDown`
    *   (à associer à `touch-action: none` sur le conteneur).
    */
-  touchMode?: 'none' | 'hold' | 'immediate';
+  touchMode?: 'none' | 'press' | 'hold' | 'immediate';
 }
 
 /**
@@ -209,21 +212,23 @@ export function useCardTilt<
     };
   }, [touchMode, clearHoldTimer, clearSuppressTimer, scheduleTilt, resetTilt]);
 
-  // Mode 'immediate' : Pointer Events complets (souris + tactile avec cache rect et capture)
+  // Modes 'press' & 'immediate' : Pointer Events (sans capture en 'press' pour laisser touch-pan-y scroller)
   const onPointerDown = useCallback(
     (e: PointerEvent<HTMLElement>) => {
       if (e.pointerType === 'mouse') return;
       activePointerId.current = e.pointerId;
       const rect = e.currentTarget.getBoundingClientRect();
       cachedRectRef.current = rect;
-      try {
-        e.currentTarget.setPointerCapture(e.pointerId);
-      } catch {
-        // Ignore si setPointerCapture n'est pas supporté
+      if (touchMode === 'immediate') {
+        try {
+          e.currentTarget.setPointerCapture(e.pointerId);
+        } catch {
+          // Ignore si setPointerCapture n'est pas supporté
+        }
       }
       scheduleTilt(rect, e.clientX, e.clientY, true);
     },
-    [scheduleTilt]
+    [scheduleTilt, touchMode]
   );
 
   const onPointerMove = useCallback(
@@ -232,7 +237,10 @@ export function useCardTilt<
         scheduleTilt(e.currentTarget.getBoundingClientRect(), e.clientX, e.clientY, false);
         return;
       }
-      if (touchMode === 'immediate' && activePointerId.current === e.pointerId) {
+      if (
+        (touchMode === 'immediate' || touchMode === 'press') &&
+        activePointerId.current === e.pointerId
+      ) {
         const rect = cachedRectRef.current ?? e.currentTarget.getBoundingClientRect();
         scheduleTilt(rect, e.clientX, e.clientY, true);
       }
@@ -245,24 +253,33 @@ export function useCardTilt<
       if (activePointerId.current !== e.pointerId) return;
       activePointerId.current = null;
       cachedRectRef.current = null;
-      try {
-        if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-          e.currentTarget.releasePointerCapture(e.pointerId);
+      if (touchMode === 'immediate') {
+        try {
+          if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+            e.currentTarget.releasePointerCapture(e.pointerId);
+          }
+        } catch {
+          // Ignore
         }
-      } catch {
-        // Ignore
       }
       resetTilt();
     },
-    [resetTilt]
+    [resetTilt, touchMode]
   );
 
   const onPointerLeave = useCallback(
     (e: PointerEvent<HTMLElement>) => {
-      if (e.pointerType !== 'mouse') return;
-      resetTilt();
+      if (e.pointerType === 'mouse') {
+        resetTilt();
+        return;
+      }
+      if (touchMode === 'press' && activePointerId.current === e.pointerId) {
+        activePointerId.current = null;
+        cachedRectRef.current = null;
+        resetTilt();
+      }
     },
-    [resetTilt]
+    [resetTilt, touchMode]
   );
 
   const onClickCapture = useCallback(
@@ -288,7 +305,7 @@ export function useCardTilt<
   }, []);
 
   const handlers = useMemo(() => {
-    if (touchMode === 'immediate') {
+    if (touchMode === 'immediate' || touchMode === 'press') {
       return {
         onPointerDown,
         onPointerMove,

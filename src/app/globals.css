@@ -295,7 +295,7 @@ button:disabled {
 }
 
 /* ===== Étape 2 : effet "carte physique" (tilt 3D + reflet holographique argenté) ===== */
-/* Sur mobile/tactile, aucune promotion GPU permanente (évite la saturation mémoire Android au scroll rapide) */
+/* Au repos : 0 will-change, 0 preserve-3d, 0 backface-visibility, 0 calque GPU permanent sur les 52 cartes */
 .card-tilt {
   position: relative;
 }
@@ -309,7 +309,7 @@ button:disabled {
 /* Vitrine organique : box-shadow homogène */
 .card-scan-float {
   box-shadow: 0 4px 12px -4px rgba(0, 0, 0, 0.08);
-  transition: box-shadow 320ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: box-shadow 260ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .dark .card-scan-float {
@@ -325,54 +325,52 @@ button:disabled {
   user-select: none;
 }
 
-/* Effet 3D / holographique et promotion de calque GPU activés uniquement sur pointeur précis (desktop) */
-@media (hover: hover) and (pointer: fine) {
-  .card-grid-item {
-    isolation: isolate;
-  }
-
-  .card-grid-item:hover {
-    position: relative;
-    z-index: 20;
-  }
-
-  .group:hover .card-scan-float {
-    box-shadow: 0 12px 22px -6px rgba(0, 0, 0, 0.16);
-  }
-
-  .dark .group:hover .card-scan-float {
-    box-shadow:
-      0 18px 34px -6px rgba(0, 0, 0, 0.9),
-      0 0 26px -2px rgba(74, 222, 128, 0.3),
-      0 0 0 1px rgba(134, 239, 172, 0.18);
-  }
+/* Élévation z-index & surbrillance de semi-sélection uniquement sur la carte activement manipulée */
+.card-grid-item:has(.card-tilt[data-active="true"]),
+.card-grid-item:has(.card-tilt[data-touch-active="true"]) {
+  position: relative;
+  z-index: 20;
 }
 
-@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  .card-tilt {
-    transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
-  }
+.card-tilt[data-active="true"] .card-scan-float,
+.card-tilt[data-touch-active="true"] .card-scan-float {
+  box-shadow:
+    0 12px 24px -6px rgba(0, 0, 0, 0.18),
+    0 0 0 1.5px color-mix(in srgb, var(--accent-primary) 45%, transparent);
+}
 
-  .card-tilt[data-active="true"] {
+.dark .card-tilt[data-active="true"] .card-scan-float,
+.dark .card-tilt[data-touch-active="true"] .card-scan-float {
+  box-shadow:
+    0 18px 34px -6px rgba(0, 0, 0, 0.9),
+    0 0 26px -2px rgba(74, 222, 128, 0.32),
+    0 0 0 1.5px rgba(74, 222, 128, 0.45);
+}
+
+/* Tilt 3D & reflet holographique créés UNIQUEMENT pendant l'interaction active (souris ou maintien tactile) */
+@media (prefers-reduced-motion: no-preference) {
+  .card-tilt[data-active="true"],
+  .card-tilt[data-touch-active="true"] {
     transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg))
-      scale(calc(1 + var(--hover, 0) * 0.04));
+      scale(1.04);
     transition: transform 0.08s linear;
   }
 
-  .card-holo::before,
-  .card-holo::after {
+  .card-tilt[data-active="true"] .card-holo::before,
+  .card-tilt[data-active="true"] .card-holo::after,
+  .card-tilt[data-touch-active="true"] .card-holo::before,
+  .card-tilt[data-touch-active="true"] .card-holo::after {
     content: "";
     position: absolute;
     inset: 0;
     z-index: 2;
     border-radius: inherit;
     pointer-events: none;
-    opacity: 0;
-    transition: opacity 0.3s ease;
   }
 
-  /* Balayage argenté : bande lumineuse diagonale qui glisse avec le curseur */
-  .card-holo::before {
+  /* Balayage argenté : bande lumineuse diagonale qui glisse avec le curseur ou le doigt */
+  .card-tilt[data-active="true"] .card-holo::before,
+  .card-tilt[data-touch-active="true"] .card-holo::before {
     background: linear-gradient(
       110deg,
       transparent 35%,
@@ -383,11 +381,12 @@ button:disabled {
     );
     background-size: 300% 300%;
     background-position: calc(100% - var(--mx, 50%)) calc(100% - var(--my, 50%));
-    opacity: calc(var(--hover, 0) * 0.9);
+    opacity: 0.9;
   }
 
-  /* Reflet spéculaire doux centré sur le curseur (effet verre) */
-  .card-holo::after {
+  /* Reflet spéculaire doux centré sur le curseur ou le doigt (effet verre) */
+  .card-tilt[data-active="true"] .card-holo::after,
+  .card-tilt[data-touch-active="true"] .card-holo::after {
     background: radial-gradient(
       circle at var(--mx, 50%) var(--my, 50%),
       rgba(255, 255, 255, 0.45),
@@ -395,7 +394,7 @@ button:disabled {
       transparent 65%
     );
     mix-blend-mode: soft-light;
-    opacity: calc(var(--hover, 0) * 1);
+    opacity: 1;
   }
 }
 
