@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
+import dynamic from 'next/dynamic';
 import { supabase } from '@/lib/supabase';
 import {
   Card,
@@ -10,12 +11,13 @@ import {
 } from '@/types/database';
 import CardItem from './CardItem';
 import DashboardStats from './DashboardStats';
-import AdminLoginModal from './AdminLoginModal';
-import EditCollectionModal from './EditCollectionModal';
-import CardDetailsModal from './CardDetailsModal';
-import SalesValidationModal from './SalesValidationModal';
 import FilterSelect from './FilterSelect';
 import { ThemeToggle } from './ThemeToggle';
+
+const AdminLoginModal = dynamic(() => import('./AdminLoginModal'), { ssr: false });
+const EditCollectionModal = dynamic(() => import('./EditCollectionModal'), { ssr: false });
+const CardDetailsModal = dynamic(() => import('./CardDetailsModal'), { ssr: false });
+const SalesValidationModal = dynamic(() => import('./SalesValidationModal'), { ssr: false });
 import {
   Search,
   Filter,
@@ -955,6 +957,7 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
 
           {/* Zone Galerie Vitrine (observée par ResizeObserver debouncé à 120ms pour garantir >= 180px par carte) */}
           <div ref={galleryRef} className="flex-1 min-w-0 space-y-4">
+            <h2 className="sr-only">Catalogue des cartes</h2>
             {/* Barre d'outils Mobile (< sm) : dernière prise et/ou cote de l'extension sélectionnée */}
             {(selectedSetStats || latestAcquisition) && (
               <div className="flex sm:hidden flex-col gap-2">
@@ -1094,10 +1097,11 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
               <div
                 className={`grid ${EFFECTIVE_GRID_COLS_CLASSES[effectiveCols]} gap-x-2.5 gap-y-4 sm:gap-x-6 sm:gap-y-7 lg:gap-x-7 lg:gap-y-8 xl:gap-x-8 xl:gap-y-9 items-start transition-all duration-300`}
               >
-                {filteredCards.map((card) => (
+                {filteredCards.map((card, index) => (
                   <CardItem
                     key={card.id}
                     card={card}
+                    priority={index < 6}
                     isAdmin={isAdmin}
                     onEdit={isAdmin ? (selectedCard) => setEditingCard(selectedCard) : undefined}
                     onViewDetails={(selectedCard) => setDetailsCardId(selectedCard.id)}
@@ -1170,15 +1174,17 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
           </div>
         )}
 
-        {/* Modale de connexion Admin */}
-        <AdminLoginModal
-          isOpen={isLoginModalOpen}
-          onClose={() => setIsLoginModalOpen(false)}
-          onSuccess={() => setIsAdmin(true)}
-        />
+        {/* Modale de connexion Admin (chargée dynamiquement à l'ouverture) */}
+        {isLoginModalOpen && (
+          <AdminLoginModal
+            isOpen={isLoginModalOpen}
+            onClose={() => setIsLoginModalOpen(false)}
+            onSuccess={() => setIsAdmin(true)}
+          />
+        )}
 
-        {/* Modale d'édition d'une carte de la collection (Admin uniquement) */}
-        {isAdmin && (
+        {/* Modale d'édition d'une carte de la collection (Admin uniquement, chargée à l'ouverture) */}
+        {isAdmin && editingCard && (
           <EditCollectionModal
             card={editingCard}
             onClose={() => setEditingCard(null)}
@@ -1186,30 +1192,32 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
           />
         )}
 
-        {/* Modale de détails et graphique d'évolution de la cote (Recharts) */}
-        <CardDetailsModal
-          card={detailsCard}
-          partnerCard={detailsPartnerCard}
-          isPartnerOwned={detailsPartnerCard?.collection?.is_owned ?? false}
-          isAdmin={isAdmin}
-          onClose={() => setDetailsCardId(null)}
-          onSelectCard={(cardId) => setDetailsCardId(cardId)}
-          onEditCollection={isAdmin ? (selectedCard) => setEditingCard(selectedCard) : undefined}
-          onAddManualSaleForCard={
-            isAdmin
-              ? (selectedCard) => {
-                  setManualSaleCard(selectedCard);
-                  setIsSalesModalOpen(true);
-                }
-              : undefined
-          }
-          onHistoryChanged={async () => {
-            await refreshCardsAndHistory();
-          }}
-        />
+        {/* Modale de détails et graphique d'évolution de la cote (Recharts, chargée à l'ouverture) */}
+        {detailsCard && (
+          <CardDetailsModal
+            card={detailsCard}
+            partnerCard={detailsPartnerCard}
+            isPartnerOwned={detailsPartnerCard?.collection?.is_owned ?? false}
+            isAdmin={isAdmin}
+            onClose={() => setDetailsCardId(null)}
+            onSelectCard={(cardId) => setDetailsCardId(cardId)}
+            onEditCollection={isAdmin ? (selectedCard) => setEditingCard(selectedCard) : undefined}
+            onAddManualSaleForCard={
+              isAdmin
+                ? (selectedCard) => {
+                    setManualSaleCard(selectedCard);
+                    setIsSalesModalOpen(true);
+                  }
+                : undefined
+            }
+            onHistoryChanged={async () => {
+              await refreshCardsAndHistory();
+            }}
+          />
+        )}
 
-        {/* Modale Admin : Sas de validation eBay & Pondération des lots (Admin uniquement) */}
-        {isAdmin && (
+        {/* Modale Admin : Sas de validation eBay & Pondération des lots (chargée à l'ouverture) */}
+        {isAdmin && isSalesModalOpen && (
           <SalesValidationModal
             isOpen={isSalesModalOpen}
             onClose={() => {

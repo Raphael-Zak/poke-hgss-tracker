@@ -7,16 +7,18 @@ import { StarfieldBackground } from "@/components/StarfieldBackground";
 const geistSans = Geist({
   variable: "--font-geist-sans",
   subsets: ["latin"],
+  display: "swap",
 });
 
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
+  display: "swap",
 });
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://cartes.raphael-zakrzewski.fr'),
-  title: 'PokéHGSS Tracker',
+  title: 'PokéHGSS Tracker — Collection & Cotes FR (Prime & Légende)',
   description:
     'Référencement, suivi de cote financière FR et gestion de ma collection personnelle des 32 cartes Pokémon Prime et 20 cartes Légende.',
   verification: {

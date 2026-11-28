@@ -1,9 +1,10 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
+import Image from 'next/image';
 import { CardWithCollection, PriceHistoryItem } from '@/types/database';
 import { useCardTilt } from '@/hooks/useCardTilt';
-import { getLocalCardImageUrl, handleCardImageError } from '@/lib/card-images';
+import { getCardImageFallbackChain } from '@/lib/card-images';
 import {
   CheckCircle2,
   CircleDashed,
@@ -19,6 +20,7 @@ import {
 
 interface CardItemProps {
   card: CardWithCollection;
+  priority?: boolean;
   isAdmin?: boolean;
   onEdit?: (card: CardWithCollection) => void;
   onViewDetails?: (card: CardWithCollection) => void;
@@ -64,6 +66,7 @@ function computePriceTrend(history?: PriceHistoryItem[]): {
 
 export default function CardItem({
   card,
+  priority = false,
   isAdmin = false,
   onEdit,
   onViewDetails,
@@ -76,8 +79,13 @@ export default function CardItem({
   } = useCardTilt<HTMLDivElement>({ touchMode: 'hold' });
   const purchasePrice = card.collection?.purchase_price ?? null;
   const salesCount = card.price_history?.length ?? 1;
-  const localImageUrl = getLocalCardImageUrl(card.id, card.card_number);
-  const primaryImageUrl = localImageUrl ?? card.image_url;
+  const imageSources = useMemo(() => getCardImageFallbackChain(card), [card]);
+  const [sourceIndex, setSourceIndex] = useState(0);
+  const currentImageSrc = imageSources[Math.min(sourceIndex, imageSources.length - 1)];
+
+  const handleImageError = () => {
+    setSourceIndex((prev) => (prev + 1 < imageSources.length ? prev + 1 : prev));
+  };
 
   const priceDiff =
     isOwned && purchasePrice !== null
@@ -98,15 +106,17 @@ export default function CardItem({
       >
         <div ref={tiltRef} className="card-tilt w-full">
           <div className="card-scan-float rounded-[4.5%/3.2%] w-full">
-            <div className="card-holo w-full">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={primaryImageUrl}
+            <div className="card-holo relative w-full aspect-[2.5/3.5]">
+              <Image
+                src={currentImageSrc}
                 alt={`${card.name} ${card.card_number}`}
-                loading="lazy"
+                fill
+                sizes="(max-width: 640px) 33vw, (max-width: 1024px) 25vw, 200px"
+                preload={priority}
+                fetchPriority={priority ? 'high' : undefined}
                 draggable={false}
-                onError={(e) => handleCardImageError(e.currentTarget, card)}
-                className={`block w-full aspect-[2.5/3.5] object-cover rounded-[4.5%/3.2%] transition-[opacity,filter] duration-300 ${
+                onError={handleImageError}
+                className={`object-cover rounded-[4.5%/3.2%] transition-[opacity,filter] duration-300 ${
                   !isOwned
                     ? 'opacity-80 saturate-[0.80] group-hover:opacity-100 group-hover:saturate-100'
                     : 'opacity-100 saturate-100'
@@ -148,25 +158,25 @@ export default function CardItem({
                   ? `Modifier la fiche collection de ${card.name}`
                   : `Ajouter ${card.name} à ma collection`
               }
-              className={`inline-flex items-center justify-center p-0.5 rounded-md border active:scale-95 transition-all shrink-0 ${
+              className={`inline-flex items-center justify-center min-w-6 min-h-6 p-1 rounded-md border active:scale-95 transition-all shrink-0 ${
                 isOwned
                   ? 'bg-accent/15 text-accent border-accent/35 hover:bg-accent hover:text-accent-foreground'
                   : 'bg-foreground/5 text-muted border-border/70 hover:text-accent hover:border-accent/40'
               }`}
             >
               {isOwned ? (
-                <CheckCircle2 className="w-3 h-3" />
+                <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
               ) : (
-                <PlusCircle className="w-3 h-3" />
+                <PlusCircle className="w-3 h-3" aria-hidden="true" />
               )}
             </button>
           ) : isOwned ? (
             <span
               title="Carte possédée"
-              aria-label="Carte possédée"
               className="inline-flex items-center justify-center text-accent shrink-0"
             >
-              <CheckCircle2 className="w-3 h-3" />
+              <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
+              <span className="sr-only">Carte possédée</span>
             </span>
           ) : null}
         </div>
@@ -190,16 +200,18 @@ export default function CardItem({
             {priceTrend && (
               <span
                 title={priceTrend.formattedDiff}
-                aria-label={`Tendance de la cote : ${priceTrend.formattedDiff}`}
                 className={`inline-flex items-center shrink-0 ${
                   priceTrend.diff > 0 ? 'text-accent' : 'text-negative'
                 }`}
               >
                 {priceTrend.diff > 0 ? (
-                  <TrendingUp className="w-3.5 h-3.5" />
+                  <TrendingUp className="w-3.5 h-3.5" aria-hidden="true" />
                 ) : (
-                  <TrendingDown className="w-3.5 h-3.5" />
+                  <TrendingDown className="w-3.5 h-3.5" aria-hidden="true" />
                 )}
+                <span className="sr-only">
+                  Tendance de la cote : {priceTrend.formattedDiff}
+                </span>
               </span>
             )}
           </div>
@@ -243,16 +255,16 @@ export default function CardItem({
           </div>
 
           {/* Actions compactes à droite : Historique/Graphique + Statut Possédé / Édition Admin */}
-          <div className="flex items-center gap-1 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0">
             {onViewDetails && (
               <button
                 type="button"
                 onClick={() => onViewDetails(card)}
                 title={`Cote & Historique (${salesCount} vente${salesCount > 1 ? 's' : ''})`}
                 aria-label={`Voir la cote et l'historique de ${card.name}`}
-                className="hidden sm:inline-flex p-1 rounded-lg text-muted hover:text-accent hover:bg-foreground/10 active:scale-95 transition-all shrink-0"
+                className="hidden sm:inline-flex items-center justify-center min-w-6 min-h-6 p-1 rounded-lg text-muted hover:text-accent hover:bg-foreground/10 active:scale-95 transition-all shrink-0"
               >
-                <LineChart className="w-3.5 h-3.5" />
+                <LineChart className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
             )}
 
@@ -270,7 +282,7 @@ export default function CardItem({
                     ? `Modifier la fiche collection de ${card.name}`
                     : `Ajouter ${card.name} à ma collection`
                 }
-                className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-lg text-[10px] font-bold border active:scale-95 transition-all shrink-0 ${
+                className={`inline-flex items-center justify-center gap-1 min-w-6 min-h-6 px-1.5 py-1 rounded-lg text-[10px] font-bold border active:scale-95 transition-all shrink-0 ${
                   isOwned
                     ? 'bg-accent/15 text-accent border-accent/35 hover:bg-accent hover:text-accent-foreground'
                     : 'bg-foreground/5 text-muted border-border/70 hover:text-accent hover:border-accent/40'
@@ -278,28 +290,28 @@ export default function CardItem({
               >
                 {isOwned ? (
                   <>
-                    <CheckCircle2 className="w-3 h-3" />
-                    <Edit3 className="w-2.5 h-2.5" />
+                    <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
+                    <Edit3 className="w-2.5 h-2.5" aria-hidden="true" />
                   </>
                 ) : (
-                  <PlusCircle className="w-3 h-3" />
+                  <PlusCircle className="w-3 h-3" aria-hidden="true" />
                 )}
               </button>
             ) : isOwned ? (
               <span
                 title="Carte possédée"
-                aria-label="Carte possédée"
                 className="inline-flex items-center justify-center p-1 rounded-full text-accent shrink-0"
               >
-                <CheckCircle2 className="w-3.5 h-3.5" />
+                <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                <span className="sr-only">Carte possédée</span>
               </span>
             ) : (
               <span
                 title="Carte manquante"
-                aria-label="Carte manquante"
                 className="inline-flex items-center justify-center p-1 rounded-full text-muted/50 shrink-0"
               >
-                <CircleDashed className="w-3.5 h-3.5" />
+                <CircleDashed className="w-3.5 h-3.5" aria-hidden="true" />
+                <span className="sr-only">Carte manquante</span>
               </span>
             )}
           </div>

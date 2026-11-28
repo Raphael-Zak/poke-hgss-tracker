@@ -1,8 +1,8 @@
 // Scans français locaux prioritaires (0 requête CDN, disponibles hors-ligne)
 export const LOCAL_CARD_IMAGES: Record<string, string> = {
-  'hsp-hgss07': '/cards/hgssp-hgss07.png',
-  'hsp-hgss08': '/cards/hgssp-hgss08.png',
-  'hsp-hgss09': '/cards/hgssp-hgss09.png',
+  'hsp-hgss07': '/cards/hgssp-hgss07.webp',
+  'hsp-hgss08': '/cards/hgssp-hgss08.webp',
+  'hsp-hgss09': '/cards/hgssp-hgss09.webp',
   'cel25c-107': '/cards/donphan-25ans.webp',
   'cel30c-94': '/cards/ectoplasma-30ans.png',
   'cel30c-99': '/cards/darkrai-cresselia-haut-30ans.png',
@@ -10,9 +10,9 @@ export const LOCAL_CARD_IMAGES: Record<string, string> = {
 };
 
 export const LOCAL_CARD_IMAGES_BY_NUMBER: Record<string, string> = {
-  hgss07: '/cards/hgssp-hgss07.png',
-  hgss08: '/cards/hgssp-hgss08.png',
-  hgss09: '/cards/hgssp-hgss09.png',
+  hgss07: '/cards/hgssp-hgss07.webp',
+  hgss08: '/cards/hgssp-hgss08.webp',
+  hgss09: '/cards/hgssp-hgss09.webp',
 };
 
 export function getLocalCardImageUrl(cardId: string, cardNumber?: string): string | undefined {
@@ -34,6 +34,27 @@ export function getFallbackImageUrl(cardId: string): string {
       ? numPart.toUpperCase()
       : numPart;
   return `https://images.pokemontcg.io/${setPart}/${formattedNum}_hires.png`;
+}
+
+/**
+ * Retourne la chaîne ordonnée et dédupliquée des sources d'image pour une carte :
+ * local (/cards/*) -> TCGdex VF -> TCGdex EN -> images.pokemontcg.io
+ */
+export function getCardImageFallbackChain(card: {
+  id: string;
+  image_url: string;
+  card_number?: string;
+}): string[] {
+  const candidates: string[] = [];
+  const localUrl = getLocalCardImageUrl(card.id, card.card_number);
+  if (localUrl) candidates.push(localUrl);
+  if (card.image_url) candidates.push(card.image_url);
+  if (card.image_url.includes('/fr/')) {
+    candidates.push(card.image_url.replace('/fr/', '/en/'));
+  }
+  candidates.push(getFallbackImageUrl(card.id));
+
+  return Array.from(new Set(candidates));
 }
 
 /**
