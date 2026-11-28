@@ -62,6 +62,7 @@ function formatDateDDMMYYYY(dateStr: string): string {
 interface ChartPoint {
   index: number;
   id: string;
+  chartKey: string;
   dateLabel: string;
   fullDate: string;
   salePrice: number;
@@ -153,6 +154,7 @@ export default function CardDetailsModal({
       return {
         index: idx + 1,
         id: item.id,
+        chartKey: `${idx}-${item.id}`,
         dateLabel,
         fullDate,
         salePrice: Number(Number(item.price).toFixed(2)),
@@ -166,6 +168,11 @@ export default function CardDetailsModal({
 
     return points;
   }, [sortedHistory]);
+
+  const chartDateLabelByKey = useMemo(
+    () => new Map(chartData.map((point) => [point.chartKey, point.dateLabel])),
+    [chartData]
+  );
 
   if (!card) return null;
 
@@ -698,7 +705,10 @@ export default function CardDetailsModal({
                     </defs>
                     <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
                     <XAxis
-                      dataKey="dateLabel"
+                      dataKey="chartKey"
+                      tickFormatter={(value: string) =>
+                        chartDateLabelByKey.get(value) ?? value
+                      }
                       stroke="var(--muted)"
                       fontSize={11}
                       tickLine={false}
@@ -858,6 +868,7 @@ export default function CardDetailsModal({
                       strokeWidth={2}
                       strokeDasharray="4 4"
                       fillOpacity={0}
+                      activeDot={{ r: 4, fill: 'var(--accent-average)' }}
                     />
                   </AreaChart>
                 </ResponsiveContainer>
