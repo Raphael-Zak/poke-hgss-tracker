@@ -1,9 +1,10 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import Image from 'next/image';
 import { supabase } from '@/lib/supabase';
 import { CardWithCollection, PriceHistoryItem } from '@/types/database';
-import { getLocalCardImageUrl, handleCardImageError } from '@/lib/card-images';
+import { getCardImageFallbackChain } from '@/lib/card-images';
 import { useCardTilt } from '@/hooks/useCardTilt';
 import {
   ResponsiveContainer,
@@ -57,6 +58,33 @@ function formatDateDDMMYYYY(dateStr: string): string {
     month: '2-digit',
     year: 'numeric',
   });
+}
+
+interface ModalCardImageProps {
+  card: CardWithCollection;
+  sizes: string;
+  className: string;
+}
+
+function ModalCardImage({ card, sizes, className }: ModalCardImageProps) {
+  const sources = useMemo(() => getCardImageFallbackChain(card), [card]);
+  const [sourceIndex, setSourceIndex] = useState(0);
+  const currentSrc = sources[Math.min(sourceIndex, sources.length - 1)];
+
+  return (
+    <Image
+      src={currentSrc}
+      alt={card.name}
+      fill
+      quality={95}
+      sizes={sizes}
+      draggable={false}
+      onError={() =>
+        setSourceIndex((prev) => (prev + 1 < sources.length ? prev + 1 : prev))
+      }
+      className={className}
+    />
+  );
 }
 
 interface ChartPoint {
@@ -316,15 +344,12 @@ export default function CardDetailsModal({
               >
                 <div ref={tiltRef} data-touch-tilt="true" className="card-tilt w-16 sm:w-24">
                   <div className="card-scan-float rounded-[4.5%/3.2%] w-full">
-                    <div className="card-holo w-full">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={getLocalCardImageUrl(card.id, card.card_number) ?? card.image_url}
-                        alt={card.name}
-                        loading="lazy"
-                        draggable={false}
-                        onError={(e) => handleCardImageError(e.currentTarget, card)}
-                        className="block w-full aspect-[2.5/3.5] object-cover rounded-[4.5%/3.2%]"
+                    <div className="card-holo relative w-full aspect-[2.5/3.5]">
+                      <ModalCardImage
+                        key={card.id}
+                        card={card}
+                        sizes="(max-width: 640px) 160px, 240px"
+                        className="object-cover rounded-[4.5%/3.2%]"
                       />
                     </div>
                   </div>
@@ -526,24 +551,22 @@ export default function CardDetailsModal({
                       <div
                         className={`relative w-full aspect-[88/63] overflow-hidden ${roundingClass}`}
                       >
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={
-                            getLocalCardImageUrl(half.card.id, half.card.card_number) ??
-                            half.card.image_url
-                          }
-                          alt={half.card.name}
-                          loading="lazy"
-                          draggable={false}
-                          onError={(e) => handleCardImageError(e.currentTarget, half.card)}
+                        <div
                           style={{
                             width: 'calc(100% * 63 / 88)',
                             height: 'calc(100% * 88 / 63)',
                           }}
-                          className={`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rotate-90 max-w-none object-cover transition-all duration-300 ${
-                            half.owned ? 'opacity-100' : 'opacity-50 grayscale-[40%]'
-                          }`}
-                        />
+                          className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rotate-90"
+                        >
+                          <ModalCardImage
+                            key={half.card.id}
+                            card={half.card}
+                            sizes="(max-width: 640px) 450px, 560px"
+                            className={`object-cover transition-all duration-300 ${
+                              half.owned ? 'opacity-100' : 'opacity-50 grayscale-[40%]'
+                            }`}
+                          />
+                        </div>
                         {!half.owned && (
                           <span className="pointer-events-none absolute top-2 right-2 z-10 px-2 py-0.5 rounded-full text-[10px] font-bold bg-background/85 text-foreground border border-border/70 backdrop-blur-sm">
                             Manquante

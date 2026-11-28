@@ -111,7 +111,8 @@ export default function CardItem({
                 src={currentImageSrc}
                 alt={`${card.name} ${card.card_number}`}
                 fill
-                sizes="(max-width: 640px) 33vw, (max-width: 1024px) 25vw, 200px"
+                quality={85}
+                sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 320px"
                 preload={priority}
                 fetchPriority={priority ? 'high' : undefined}
                 draggable={false}
