@@ -16,9 +16,10 @@ import {
 
 interface DashboardStatsProps {
   cards: CardWithCollection[];
+  onOpenGlobalHistory?: () => void;
 }
 
-export default function DashboardStats({ cards }: DashboardStatsProps) {
+export default function DashboardStats({ cards, onOpenGlobalHistory }: DashboardStatsProps) {
   const [isMobileCollectionExpanded, setIsMobileCollectionExpanded] = useState(false);
 
   const stats = useMemo(() => {
@@ -159,7 +160,19 @@ export default function DashboardStats({ cards }: DashboardStatsProps) {
           <span className="text-[10px] font-bold uppercase tracking-wider text-accent truncate">
             Valeur Totale · Master Set ({stats.totalCards})
           </span>
-          <Trophy className="w-3.5 h-3.5 text-accent shrink-0" />
+          {onOpenGlobalHistory ? (
+            <button
+              type="button"
+              onClick={onOpenGlobalHistory}
+              aria-label="Voir l'évolution globale du Master Set"
+              className="min-h-7 min-w-7 inline-flex items-center gap-1 px-2 py-1 rounded-xl text-[11px] font-bold bg-accent/12 hover:bg-accent text-accent hover:text-accent-foreground border border-accent/30 active:scale-[0.97] transition-all shrink-0 whitespace-nowrap"
+            >
+              <TrendingUp className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Évolution</span>
+            </button>
+          ) : (
+            <Trophy className="w-3.5 h-3.5 text-accent shrink-0" aria-hidden="true" />
+          )}
         </div>
         <div className="mt-0.5 flex items-baseline justify-between gap-2 flex-wrap">
           <p className="text-2xl sm:text-3xl font-extrabold font-mono tracking-tight text-foreground whitespace-nowrap">
@@ -444,10 +457,21 @@ export default function DashboardStats({ cards }: DashboardStatsProps) {
                 <span className="text-[11px] font-bold uppercase tracking-wider text-accent block truncate">
                   Valeur Totale Estimée • Master Set ({stats.totalCards})
                 </span>
-                <div className="mt-1.5 flex items-baseline gap-3 flex-wrap">
+                <div className="mt-1.5 flex items-center justify-between gap-2 flex-wrap">
                   <p className="text-2xl sm:text-3xl 2xl:text-4xl font-extrabold font-mono tracking-tight text-foreground whitespace-nowrap">
                     <AnimatedCounter value={stats.totalSetMarketValue} decimals={2} suffix=" €" />
                   </p>
+                  {onOpenGlobalHistory && (
+                    <button
+                      type="button"
+                      onClick={onOpenGlobalHistory}
+                      aria-label="Voir l'évolution globale du Master Set"
+                      className="min-h-7 min-w-7 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-[11px] font-bold bg-accent/12 hover:bg-accent text-accent hover:text-accent-foreground border border-accent/30 active:scale-[0.97] transition-all shrink-0 whitespace-nowrap"
+                    >
+                      <TrendingUp className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      <span>Évolution</span>
+                    </button>
+                  )}
                 </div>
               </div>
 

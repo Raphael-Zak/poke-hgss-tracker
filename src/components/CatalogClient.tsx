@@ -3,6 +3,7 @@
 import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import dynamic from 'next/dynamic';
 import { supabase } from '@/lib/supabase';
+import { invalidateGlobalPriceHistoryCache } from '@/lib/globalHistory';
 import {
   Card,
   CardWithCollection,
@@ -18,6 +19,7 @@ const AdminLoginModal = dynamic(() => import('./AdminLoginModal'), { ssr: false 
 const EditCollectionModal = dynamic(() => import('./EditCollectionModal'), { ssr: false });
 const CardDetailsModal = dynamic(() => import('./CardDetailsModal'), { ssr: false });
 const SalesValidationModal = dynamic(() => import('./SalesValidationModal'), { ssr: false });
+const GlobalMarketModal = dynamic(() => import('./GlobalMarketModal'), { ssr: false });
 import {
   Search,
   Filter,
@@ -163,6 +165,7 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
   const [editingCard, setEditingCard] = useState<CardWithCollection | null>(null);
   const [detailsCardId, setDetailsCardId] = useState<string | null>(null);
   const [isSalesModalOpen, setIsSalesModalOpen] = useState(false);
+  const [isGlobalHistoryOpen, setIsGlobalHistoryOpen] = useState(false);
   const [manualSaleCard, setManualSaleCard] = useState<CardWithCollection | null>(null);
   const [pendingSalesCount, setPendingSalesCount] = useState<number>(0);
 
@@ -392,6 +395,7 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
 
   // Rechargement des cotes, de l'historique et du compteur du sas depuis Supabase
   const refreshCardsAndHistory = useCallback(async () => {
+    invalidateGlobalPriceHistoryCache();
     const [cardsRes, historyRes, pendingRes] = await Promise.all([
       supabase.from('cards').select('*').order('sort_order', { ascending: true }),
       supabase
@@ -981,7 +985,10 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
       {/* Conteneur principal Vraie Pleine Largeur (1080p & 1440p) */}
       <div className="w-full max-w-none px-3 sm:px-6 lg:px-8 xl:px-10 pt-5 sm:pt-6 pb-24 sm:pb-28 space-y-6">
         {/* Bandeau organique Tableau de bord financier & Jauges Master Set */}
-        <DashboardStats cards={cards} />
+        <DashboardStats
+          cards={cards}
+          onOpenGlobalHistory={() => setIsGlobalHistoryOpen(true)}
+        />
 
         {/* Layout Principal : Sidebar verticale sticky centrée à gauche (Desktop) + Galerie Vitrine */}
         <div className="relative flex items-start">
@@ -1365,6 +1372,14 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
             onHistoryChanged={async () => {
               await refreshCardsAndHistory();
             }}
+          />
+        )}
+
+        {/* Modale d'évolution de la valeur globale du Master Set (chargée à l'ouverture) */}
+        {isGlobalHistoryOpen && (
+          <GlobalMarketModal
+            cards={cards}
+            onClose={() => setIsGlobalHistoryOpen(false)}
           />
         )}
 
