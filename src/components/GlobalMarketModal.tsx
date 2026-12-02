@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { CardWithCollection } from '@/types/database';
 import {
   buildGlobalMarketSeries,
@@ -150,6 +150,148 @@ function getPrevSeriesValue(point: EnrichedGlobalPoint, view: SeriesView): numbe
   if (view === 'prime') return point.prevPrime;
   if (view === 'legend') return point.prevLegend;
   return point.prevOwned;
+}
+
+function subscribeIsDesktop(callback: () => void) {
+  if (typeof window === 'undefined') return () => {};
+  const mq = window.matchMedia('(min-width: 640px)');
+  mq.addEventListener('change', callback);
+  return () => mq.removeEventListener('change', callback);
+}
+
+function getIsDesktopSnapshot() {
+  if (typeof window === 'undefined') return false;
+  return window.matchMedia('(min-width: 640px)').matches;
+}
+
+function getIsDesktopServerSnapshot() {
+  return false;
+}
+
+interface GlobalMarketTooltipBridgeProps {
+  active?: boolean;
+  payload?: ReadonlyArray<{ payload?: EnrichedGlobalPoint }>;
+  effectiveView: SeriesView;
+  cardsCount: number;
+  primeCount: number;
+  legendCount: number;
+  ownedCount: number;
+  onInspectChartKey: (chartKey: string) => void;
+}
+
+function GlobalMarketTooltipBridge({
+  active,
+  payload,
+  effectiveView,
+  cardsCount,
+  primeCount,
+  legendCount,
+  ownedCount,
+  onInspectChartKey,
+}: GlobalMarketTooltipBridgeProps) {
+  const isDesktop = useSyncExternalStore(
+    subscribeIsDesktop,
+    getIsDesktopSnapshot,
+    getIsDesktopServerSnapshot
+  );
+
+  const point = active && payload && payload.length > 0 ? payload[0]?.payload : undefined;
+  const activeChartKey = point?.chartKey ?? null;
+
+  useEffect(() => {
+    if (!isDesktop && activeChartKey) {
+      onInspectChartKey(activeChartKey);
+    }
+  }, [isDesktop, activeChartKey, onInspectChartKey]);
+
+  if (!isDesktop || !point) return null;
+
+  const activeMeta = SERIES_META[effectiveView];
+  const prevVal = getPrevSeriesValue(point, effectiveView);
+  const currVal = getSeriesValue(point, effectiveView);
+  const deltaEuro = prevVal !== null ? Number((currVal - prevVal).toFixed(2)) : null;
+  const deltaPct =
+    prevVal !== null && prevVal > 0 && deltaEuro !== null
+      ? Number(((deltaEuro / prevVal) * 100).toFixed(1))
+      : null;
+
+  return (
+    <div
+      style={{ backgroundColor: 'var(--surface-glass)' }}
+      className="glass-tooltip dropdown-enter min-w-[230px] max-w-xs rounded-2xl bg-background/95 backdrop-blur-2xl border border-border shadow-2xl p-3 text-xs space-y-2 break-words"
+    >
+      <div className="flex items-center justify-between gap-2 border-b border-border pb-1.5">
+        <span className="font-bold text-foreground min-w-0 break-words">
+          {point.fullDate}
+        </span>
+        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-foreground/10 text-foreground border border-border shrink-0 whitespace-nowrap">
+          {point.isInitialReference
+            ? 'Référence'
+            : `${point.salesCount} vente${point.salesCount > 1 ? 's' : ''}`}
+        </span>
+      </div>
+
+      <div className="space-y-1.5">
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-muted flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-accent inline-block shrink-0" />
+            Master Set ({cardsCount})
+          </span>
+          <span className="font-extrabold font-mono tabular-nums text-accent whitespace-nowrap">
+            {formatEuro(point.total)}
+          </span>
+        </div>
+
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-muted flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-prime inline-block shrink-0" />
+            Prime ({primeCount})
+          </span>
+          <span className="font-bold font-mono tabular-nums text-prime whitespace-nowrap">
+            {formatEuro(point.prime)}
+          </span>
+        </div>
+
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-muted flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-legend inline-block shrink-0" />
+            Légende ({legendCount})
+          </span>
+          <span className="font-bold font-mono tabular-nums text-legend whitespace-nowrap">
+            {formatEuro(point.legend)}
+          </span>
+        </div>
+
+        {ownedCount > 0 && (
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-muted flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-average inline-block shrink-0" />
+              Ma collection ({ownedCount})
+            </span>
+            <span className="font-bold font-mono tabular-nums text-average whitespace-nowrap">
+              {formatEuro(point.owned)}
+            </span>
+          </div>
+        )}
+
+        {deltaEuro !== null && (
+          <div className="flex items-center justify-between gap-3 pt-1.5 border-t border-border/60 text-[11px]">
+            <span className="text-muted">
+              vs point précédent ({activeMeta.shortLabel})
+            </span>
+            <span
+              className={`font-bold font-mono tabular-nums whitespace-nowrap ${
+                deltaEuro >= 0 ? 'text-accent' : 'text-negative'
+              }`}
+            >
+              {formatSignedEuro(deltaEuro)}
+              {deltaPct !== null ? ` (${formatSignedPct(deltaPct)})` : ''}
+            </span>
+          </div>
+        )}
+      </div>
+    </div>
+  );
 }
 
 export default function GlobalMarketModal({ cards, onClose }: GlobalMarketModalProps) {
@@ -730,98 +872,16 @@ export default function GlobalMarketModal({ cards, onClose }: GlobalMarketModalP
                           maxWidth: 'calc(100% - 12px)',
                           zIndex: 20,
                         }}
-                        content={({ active, payload }) => {
-                          if (!active || !payload || !payload.length) return null;
-                          const point = payload[0].payload as EnrichedGlobalPoint;
-                          const prevVal = getPrevSeriesValue(point, effectiveView);
-                          const currVal = getSeriesValue(point, effectiveView);
-                          const deltaEuro =
-                            prevVal !== null ? Number((currVal - prevVal).toFixed(2)) : null;
-                          const deltaPct =
-                            prevVal !== null && prevVal > 0 && deltaEuro !== null
-                              ? Number(((deltaEuro / prevVal) * 100).toFixed(1))
-                              : null;
-
-                          return (
-                            <div
-                              style={{ backgroundColor: 'var(--surface-glass)' }}
-                              className="hidden sm:block glass-tooltip dropdown-enter min-w-[230px] max-w-xs rounded-2xl bg-background/95 backdrop-blur-2xl border border-border shadow-2xl p-3 text-xs space-y-2 break-words"
-                            >
-                              <div className="flex items-center justify-between gap-2 border-b border-border pb-1.5">
-                                <span className="font-bold text-foreground min-w-0 break-words">
-                                  {point.fullDate}
-                                </span>
-                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-foreground/10 text-foreground border border-border shrink-0 whitespace-nowrap">
-                                  {point.isInitialReference
-                                    ? 'Référence'
-                                    : `${point.salesCount} vente${
-                                        point.salesCount > 1 ? 's' : ''
-                                      }`}
-                                </span>
-                              </div>
-
-                              <div className="space-y-1.5">
-                                <div className="flex items-center justify-between gap-3">
-                                  <span className="text-muted flex items-center gap-1.5">
-                                    <span className="w-2 h-2 rounded-full bg-accent inline-block shrink-0" />
-                                    Master Set ({cards.length})
-                                  </span>
-                                  <span className="font-extrabold font-mono tabular-nums text-accent whitespace-nowrap">
-                                    {formatEuro(point.total)}
-                                  </span>
-                                </div>
-
-                                <div className="flex items-center justify-between gap-3">
-                                  <span className="text-muted flex items-center gap-1.5">
-                                    <span className="w-2 h-2 rounded-full bg-prime inline-block shrink-0" />
-                                    Prime ({primeCount})
-                                  </span>
-                                  <span className="font-bold font-mono tabular-nums text-prime whitespace-nowrap">
-                                    {formatEuro(point.prime)}
-                                  </span>
-                                </div>
-
-                                <div className="flex items-center justify-between gap-3">
-                                  <span className="text-muted flex items-center gap-1.5">
-                                    <span className="w-2 h-2 rounded-full bg-legend inline-block shrink-0" />
-                                    Légende ({legendCount})
-                                  </span>
-                                  <span className="font-bold font-mono tabular-nums text-legend whitespace-nowrap">
-                                    {formatEuro(point.legend)}
-                                  </span>
-                                </div>
-
-                                {ownedCount > 0 && (
-                                  <div className="flex items-center justify-between gap-3">
-                                    <span className="text-muted flex items-center gap-1.5">
-                                      <span className="w-2 h-2 rounded-full bg-average inline-block shrink-0" />
-                                      Ma collection ({ownedCount})
-                                    </span>
-                                    <span className="font-bold font-mono tabular-nums text-average whitespace-nowrap">
-                                      {formatEuro(point.owned)}
-                                    </span>
-                                  </div>
-                                )}
-
-                                {deltaEuro !== null && (
-                                  <div className="flex items-center justify-between gap-3 pt-1.5 border-t border-border/60 text-[11px]">
-                                    <span className="text-muted">
-                                      vs point précédent ({activeMeta.shortLabel})
-                                    </span>
-                                    <span
-                                      className={`font-bold font-mono tabular-nums whitespace-nowrap ${
-                                        deltaEuro >= 0 ? 'text-accent' : 'text-negative'
-                                      }`}
-                                    >
-                                      {formatSignedEuro(deltaEuro)}
-                                      {deltaPct !== null ? ` (${formatSignedPct(deltaPct)})` : ''}
-                                    </span>
-                                  </div>
-                                )}
-                              </div>
-                            </div>
-                          );
-                        }}
+                        content={
+                          <GlobalMarketTooltipBridge
+                            effectiveView={effectiveView}
+                            cardsCount={cards.length}
+                            primeCount={primeCount}
+                            legendCount={legendCount}
+                            ownedCount={ownedCount}
+                            onInspectChartKey={setInspectedChartKey}
+                          />
+                        }
                       />
 
                       <Area

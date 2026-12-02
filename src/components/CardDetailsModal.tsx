@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import Image from 'next/image';
 import { supabase } from '@/lib/supabase';
 import { CardWithCollection, PriceHistoryItem } from '@/types/database';
@@ -111,6 +111,135 @@ interface ChartPoint {
   title: string;
   condition: string | null;
   lotTotalPrice: number | null;
+}
+
+function subscribeIsDesktop(callback: () => void) {
+  if (typeof window === 'undefined') return () => {};
+  const mq = window.matchMedia('(min-width: 640px)');
+  mq.addEventListener('change', callback);
+  return () => mq.removeEventListener('change', callback);
+}
+
+function getIsDesktopSnapshot() {
+  if (typeof window === 'undefined') return false;
+  return window.matchMedia('(min-width: 640px)').matches;
+}
+
+function getIsDesktopServerSnapshot() {
+  return false;
+}
+
+interface CardDetailsTooltipBridgeProps {
+  active?: boolean;
+  payload?: ReadonlyArray<{ payload?: ChartPoint }>;
+  onInspectChartKey: (chartKey: string) => void;
+}
+
+function CardDetailsTooltipBridge({
+  active,
+  payload,
+  onInspectChartKey,
+}: CardDetailsTooltipBridgeProps) {
+  const isDesktop = useSyncExternalStore(
+    subscribeIsDesktop,
+    getIsDesktopSnapshot,
+    getIsDesktopServerSnapshot
+  );
+
+  const point = active && payload && payload.length > 0 ? payload[0]?.payload : undefined;
+  const activeChartKey = point?.chartKey ?? null;
+
+  useEffect(() => {
+    if (!isDesktop && activeChartKey) {
+      onInspectChartKey(activeChartKey);
+    }
+  }, [isDesktop, activeChartKey, onInspectChartKey]);
+
+  if (!isDesktop || !point) return null;
+
+  return (
+    <div
+      style={{ backgroundColor: 'var(--surface-glass)' }}
+      className="glass-tooltip dropdown-enter max-w-xs rounded-2xl bg-background/95 backdrop-blur-2xl border border-border shadow-2xl p-3 text-xs space-y-2 break-words"
+    >
+      <div className="flex items-center justify-between gap-2 border-b border-border pb-1.5 sm:pb-2">
+        <span className="font-bold text-foreground min-w-0 break-words">
+          {point.fullDate}
+        </span>
+        <span
+          className={`px-1.5 sm:px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0 whitespace-nowrap ${
+            point.saleType === 'LOT_WEIGHTED'
+              ? 'bg-lot/20 text-lot border-lot/35'
+              : point.saleType === 'SINGLE'
+                ? 'bg-accent/20 text-accent border-accent/35'
+                : 'bg-foreground/10 text-foreground border-border'
+          }`}
+        >
+          {point.saleType === 'LOT_WEIGHTED'
+            ? 'Lot pondéré'
+            : point.saleType === 'SINGLE'
+              ? 'Vente unitaire'
+              : 'Cote initiale'}
+        </span>
+      </div>
+
+      <p className="text-foreground font-medium line-clamp-2 leading-snug text-left break-words">
+        {point.title}
+      </p>
+
+      <div className="pt-1 space-y-1.5 border-t border-border/60">
+        <div className="flex items-center justify-between gap-2 sm:gap-4">
+          <span className="text-muted flex items-center gap-1.5 min-w-0 break-words">
+            <span className="w-2 h-2 rounded-full bg-accent inline-block shrink-0" />
+            Prix retenu
+          </span>
+          <span className="font-extrabold font-mono tabular-nums text-accent text-right shrink-0 whitespace-nowrap">
+            {point.salePrice.toLocaleString('fr-FR', {
+              minimumFractionDigits: 2,
+              maximumFractionDigits: 2,
+            })}
+            &nbsp;€
+          </span>
+        </div>
+
+        <div className="flex items-center justify-between gap-2 sm:gap-4">
+          <span className="text-muted flex items-center gap-1.5 min-w-0 break-words">
+            <span className="w-2 h-2 rounded-full bg-average inline-block shrink-0" />
+            Moyenne glissante
+          </span>
+          <span className="font-bold font-mono tabular-nums text-average text-right shrink-0 whitespace-nowrap">
+            {point.rollingAverage.toLocaleString('fr-FR', {
+              minimumFractionDigits: 2,
+              maximumFractionDigits: 2,
+            })}
+            &nbsp;€
+          </span>
+        </div>
+
+        {point.lotTotalPrice !== null && (
+          <div className="flex items-center justify-between gap-2 sm:gap-4 text-[11px] text-lot">
+            <span className="min-w-0 break-words">Prix total du lot</span>
+            <span className="font-mono tabular-nums font-semibold text-right shrink-0 whitespace-nowrap">
+              {point.lotTotalPrice.toLocaleString('fr-FR', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+              })}
+              &nbsp;€
+            </span>
+          </div>
+        )}
+
+        {point.condition && (
+          <div className="flex items-center justify-between gap-2 sm:gap-4 text-[11px] text-muted pt-1 border-t border-border/60">
+            <span className="shrink-0">État détecté</span>
+            <span className="text-foreground font-semibold text-right break-words min-w-0">
+              {point.condition}
+            </span>
+          </div>
+        )}
+      </div>
+    </div>
+  );
 }
 
 export default function CardDetailsModal({
@@ -1237,93 +1366,7 @@ export default function CardDetailsModal({
                         maxWidth: 'calc(100% - 12px)',
                         zIndex: 20,
                       }}
-                      content={({ active, payload }) => {
-                        if (!active || !payload || !payload.length) return null;
-                        const point = payload[0].payload as ChartPoint;
-                        return (
-                          <div
-                            style={{ backgroundColor: 'var(--surface-glass)' }}
-                            className="hidden sm:block glass-tooltip dropdown-enter max-w-xs rounded-2xl bg-background/95 backdrop-blur-2xl border border-border shadow-2xl p-3 text-xs space-y-2 break-words"
-                          >
-                            <div className="flex items-center justify-between gap-2 border-b border-border pb-1.5 sm:pb-2">
-                              <span className="font-bold text-foreground min-w-0 break-words">
-                                {point.fullDate}
-                              </span>
-                              <span
-                                className={`px-1.5 sm:px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0 whitespace-nowrap ${
-                                  point.saleType === 'LOT_WEIGHTED'
-                                    ? 'bg-lot/20 text-lot border-lot/35'
-                                    : point.saleType === 'SINGLE'
-                                    ? 'bg-accent/20 text-accent border-accent/35'
-                                    : 'bg-foreground/10 text-foreground border-border'
-                                }`}
-                              >
-                                {point.saleType === 'LOT_WEIGHTED'
-                                  ? 'Lot pondéré'
-                                  : point.saleType === 'SINGLE'
-                                  ? 'Vente unitaire'
-                                  : 'Cote initiale'}
-                              </span>
-                            </div>
-
-                            <p className="text-foreground font-medium line-clamp-2 leading-snug text-left break-words">
-                              {point.title}
-                            </p>
-
-                            <div className="pt-1 space-y-1.5 border-t border-border/60">
-                              <div className="flex items-center justify-between gap-2 sm:gap-4">
-                                <span className="text-muted flex items-center gap-1.5 min-w-0 break-words">
-                                  <span className="w-2 h-2 rounded-full bg-accent inline-block shrink-0" />
-                                  Prix retenu
-                                </span>
-                                <span className="font-extrabold font-mono tabular-nums text-accent text-right shrink-0 whitespace-nowrap">
-                                  {point.salePrice.toLocaleString('fr-FR', {
-                                    minimumFractionDigits: 2,
-                                    maximumFractionDigits: 2,
-                                  })}
-                                  &nbsp;€
-                                </span>
-                              </div>
-
-                              <div className="flex items-center justify-between gap-2 sm:gap-4">
-                                <span className="text-muted flex items-center gap-1.5 min-w-0 break-words">
-                                  <span className="w-2 h-2 rounded-full bg-average inline-block shrink-0" />
-                                  Moyenne glissante
-                                </span>
-                                <span className="font-bold font-mono tabular-nums text-average text-right shrink-0 whitespace-nowrap">
-                                  {point.rollingAverage.toLocaleString('fr-FR', {
-                                    minimumFractionDigits: 2,
-                                    maximumFractionDigits: 2,
-                                  })}
-                                  &nbsp;€
-                                </span>
-                              </div>
-
-                              {point.lotTotalPrice !== null && (
-                                <div className="flex items-center justify-between gap-2 sm:gap-4 text-[11px] text-lot">
-                                  <span className="min-w-0 break-words">Prix total du lot</span>
-                                  <span className="font-mono tabular-nums font-semibold text-right shrink-0 whitespace-nowrap">
-                                    {point.lotTotalPrice.toLocaleString('fr-FR', {
-                                      minimumFractionDigits: 2,
-                                      maximumFractionDigits: 2,
-                                    })}
-                                    &nbsp;€
-                                  </span>
-                                </div>
-                              )}
-
-                              {point.condition && (
-                                <div className="flex items-center justify-between gap-2 sm:gap-4 text-[11px] text-muted pt-1 border-t border-border/60">
-                                  <span className="shrink-0">État détecté</span>
-                                  <span className="text-foreground font-semibold text-right break-words min-w-0">
-                                    {point.condition}
-                                  </span>
-                                </div>
-                              )}
-                            </div>
-                          </div>
-                        );
-                      }}
+                      content={<CardDetailsTooltipBridge onInspectChartKey={setInspectedChartKey} />}
                     />
                     {purchasePrice !== null && (
                       <ReferenceLine

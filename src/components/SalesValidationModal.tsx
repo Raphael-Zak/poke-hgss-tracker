@@ -27,6 +27,7 @@ import {
   Inbox,
   PlusCircle,
   ArrowUpDown,
+  ArrowLeft,
 } from 'lucide-react';
 
 interface SalesValidationModalProps {
@@ -209,6 +210,7 @@ function SalesValidationContent({
   const [pendingSort, setPendingSort] = useState<PendingSaleSortMode>('DATE_ASC');
   const [loadingPending, setLoadingPending] = useState(true);
   const [selectedSaleId, setSelectedSaleId] = useState<string | null>(null);
+  const [mobileView, setMobileView] = useState<'LIST' | 'DETAIL'>('LIST');
   const hasLoadedInitialRef = useRef(false);
 
   // États d'édition de la vente sélectionnée (ou manuelle)
@@ -328,6 +330,7 @@ function SalesValidationContent({
         }
       } else {
         setSelectedSaleId(null);
+        setMobileView('LIST');
         if (syncFormWithFirst) {
           applyPendingSaleToForm(null);
         }
@@ -401,6 +404,7 @@ function SalesValidationContent({
 
   const handleSelectPendingSale = (sale: PendingScrapedSale) => {
     setSelectedSaleId(sale.id);
+    setMobileView('DETAIL');
     setError(null);
     setSuccessMsg(null);
     applyPendingSaleToForm(sale);
@@ -408,6 +412,7 @@ function SalesValidationContent({
 
   const handleSwitchToPendingQueue = () => {
     setActiveTab('PENDING_QUEUE');
+    setMobileView('LIST');
     setError(null);
     setSuccessMsg(null);
     applyPendingSaleToForm(selectedPendingSale);
@@ -648,107 +653,111 @@ function SalesValidationContent({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="modal-backdrop-enter fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-background/70 backdrop-blur-md overflow-y-auto overscroll-contain"
+      className="modal-backdrop-enter fixed inset-0 z-50 flex items-center justify-center p-1.5 sm:p-4 lg:p-6 bg-background/70 backdrop-blur-md overflow-y-auto overscroll-contain"
     >
       <div
         role="dialog"
         aria-modal="true"
-        className="modal-panel-enter glass-panel relative w-full max-w-6xl rounded-3xl border border-border/60 my-auto h-auto max-h-[min(92vh,1050px)] flex flex-col overflow-hidden"
+        aria-labelledby="sales-validation-modal-title"
+        className="modal-panel-enter glass-panel relative w-full max-w-6xl rounded-2xl sm:rounded-3xl border border-border/60 my-auto h-[95dvh] max-h-[95dvh] lg:h-auto lg:max-h-[min(92vh,1050px)] flex flex-col overflow-hidden"
       >
         {/* Barre supérieure de la modale */}
-        <div className="flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6 border-b border-border/50 bg-surface/40 shrink-0">
-          <div className="flex items-center gap-3.5">
-            <div className="w-10 h-10 rounded-2xl bg-accent/15 border border-accent/30 flex items-center justify-center text-accent shrink-0">
-              <Calculator className="w-5 h-5" />
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5 lg:gap-4 px-3 py-2.5 sm:px-5 sm:py-4 lg:p-6 border-b border-border/50 bg-surface/40 shrink-0">
+          <div className="flex items-center justify-between gap-2.5 min-w-0">
+            <div className="flex items-center gap-2.5 lg:gap-3.5 min-w-0">
+              <div className="w-8 h-8 lg:w-10 lg:h-10 rounded-xl lg:rounded-2xl bg-accent/15 border border-accent/30 flex items-center justify-center text-accent shrink-0">
+                <Calculator className="w-4 h-4 lg:w-5 lg:h-5" aria-hidden="true" />
+              </div>
+              <div className="min-w-0">
+                <h2
+                  id="sales-validation-modal-title"
+                  className="text-base sm:text-lg lg:text-xl font-extrabold text-foreground truncate lg:whitespace-normal"
+                >
+                  <span className="lg:hidden">Sas de validation</span>
+                  <span className="hidden lg:inline">
+                    Moteur de Validation des Prix &amp; Pondération des Lots
+                  </span>
+                </h2>
+                <p className="hidden sm:block text-xs text-muted">
+                  Valide les ventes du sas eBay ou saisis une vente (unitaire / lot au prorata des cotes).
+                </p>
+              </div>
             </div>
-            <div>
-              <h2 className="text-lg sm:text-xl font-extrabold text-foreground">
-                Moteur de Validation des Prix & Pondération des Lots
-              </h2>
-              <p className="text-xs text-muted">
-                Valide les ventes du sas eBay ou saisis une vente (unitaire / lot au prorata des cotes).
-              </p>
-            </div>
+
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Fermer"
+              className="lg:hidden min-w-9 min-h-9 inline-flex items-center justify-center rounded-xl text-muted hover:text-foreground hover:bg-foreground/10 active:scale-95 transition-all shrink-0"
+            >
+              <X className="w-5 h-5" aria-hidden="true" />
+            </button>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             {/* Onglets */}
-            <div className="flex items-center bg-background/50 p-1 rounded-2xl border border-border/70">
+            <div className="grid grid-cols-2 lg:flex w-full lg:w-auto items-center bg-background/50 p-1 rounded-xl lg:rounded-2xl border border-border/70">
               <button
                 type="button"
                 onClick={handleSwitchToPendingQueue}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold active:scale-[0.97] transition-all flex items-center gap-1.5 ${
+                className={`min-h-8 px-3 py-1.5 rounded-lg lg:rounded-xl text-xs font-bold active:scale-[0.97] transition-all inline-flex items-center justify-center gap-1.5 whitespace-nowrap ${
                   activeTab === 'PENDING_QUEUE'
                     ? 'bg-accent text-accent-foreground'
                     : 'text-muted hover:text-foreground'
                 }`}
               >
-                <Inbox className="w-3.5 h-3.5" />
-                Sas eBay ({pendingSales.length})
+                <Inbox className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Sas eBay ({pendingSales.length})</span>
               </button>
               <button
                 type="button"
                 onClick={handleSwitchToManual}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold active:scale-[0.97] transition-all flex items-center gap-1.5 ${
+                className={`min-h-8 px-3 py-1.5 rounded-lg lg:rounded-xl text-xs font-bold active:scale-[0.97] transition-all inline-flex items-center justify-center gap-1.5 whitespace-nowrap ${
                   activeTab === 'MANUAL_ENTRY'
                     ? 'bg-accent text-accent-foreground'
                     : 'text-muted hover:text-foreground'
                 }`}
               >
-                <PlusCircle className="w-3.5 h-3.5" />
-                Ajout Manuel
+                <PlusCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Ajout Manuel</span>
               </button>
             </div>
 
             <button
+              type="button"
               onClick={onClose}
               aria-label="Fermer"
-              className="p-2 rounded-2xl text-muted hover:text-foreground hover:bg-foreground/10 active:scale-95 transition-all"
+              className="hidden lg:inline-flex min-w-9 min-h-9 items-center justify-center rounded-2xl text-muted hover:text-foreground hover:bg-foreground/10 active:scale-95 transition-all shrink-0"
             >
-              <X className="w-5 h-5" />
+              <X className="w-5 h-5" aria-hidden="true" />
             </button>
           </div>
         </div>
 
-        {/* Contenu principal scrollable */}
-        <div className="p-5 overflow-y-auto overscroll-contain space-y-5 flex-1 flex flex-col min-h-0">
+        {/* Contenu principal (1 seul scroll actif à la fois sur mobile < lg) */}
+        <div className="p-3 sm:p-4 lg:p-5 overflow-hidden flex-1 flex flex-col min-h-0 gap-3 lg:gap-5">
           {error && (
-            <div className="p-3.5 rounded-xl bg-negative/15 border border-negative/40 text-xs text-negative flex items-center gap-2 shrink-0">
-              <AlertCircle className="w-4 h-4 text-negative shrink-0" />
+            <div className="p-3 lg:p-3.5 rounded-xl bg-negative/15 border border-negative/40 text-xs text-negative flex items-center gap-2 shrink-0">
+              <AlertCircle className="w-4 h-4 text-negative shrink-0" aria-hidden="true" />
               <span>{error}</span>
             </div>
           )}
 
           {successMsg && (
-            <div className="p-3.5 rounded-xl bg-accent/15 border border-accent/40 text-xs text-accent flex items-center gap-2 shrink-0">
-              <CheckCircle2 className="w-4 h-4 text-accent shrink-0" />
+            <div className="p-3 lg:p-3.5 rounded-xl bg-accent/15 border border-accent/40 text-xs text-accent flex items-center gap-2 shrink-0">
+              <CheckCircle2 className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
               <span>{successMsg}</span>
             </div>
           )}
 
           {activeTab === 'PENDING_QUEUE' && (
-            <div className="p-3.5 rounded-xl bg-foreground/5 border border-border flex flex-wrap items-center justify-between gap-3 shrink-0">
-              <div className="text-xs text-foreground space-y-1">
-                <div>
-                  <strong className="text-foreground">
-                    Synchronisation eBay FR (Extension Brave)
-                  </strong>{' '}
-                  — Le scan tourne automatiquement 1×/jour en arrière-plan depuis l&apos;extension
-                  Brave (ou à la demande depuis sa popup) et exclut les cartes gradées, les mauvais
-                  états ainsi que les rééditions 30 ans mal classées.
-                </div>
+            <>
+              {/* Ligne de statut condensée sur mobile (< lg) */}
+              <div className="lg:hidden px-3 py-1.5 rounded-xl bg-foreground/5 border border-border/70 text-[11px] font-mono text-muted flex items-center gap-1.5 min-w-0 shrink-0">
                 {lastScrapeHealth ? (
-                  <p className="text-[11px] text-muted font-mono flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
-                    <span>
-                      Dernier scan : {formatScrapeDate(lastScrapeHealth.completedAt)} ·{' '}
-                      {lastScrapeHealth.cardsScanned} carte
-                      {lastScrapeHealth.cardsScanned > 1 ? 's' : ''} ·{' '}
-                      {lastScrapeHealth.rawListingsFound} annonce
-                      {lastScrapeHealth.rawListingsFound > 1 ? 's' : ''} analysée
-                      {lastScrapeHealth.rawListingsFound > 1 ? 's' : ''} ·
-                    </span>
+                  <>
                     <span
-                      className={`font-bold ${
+                      className={`font-bold shrink-0 ${
                         lastScrapeHealth.status === 'OK'
                           ? 'text-accent'
                           : lastScrapeHealth.status === 'CAPTCHA'
@@ -758,48 +767,99 @@ function SalesValidationContent({
                     >
                       Statut {lastScrapeHealth.status}
                     </span>
-                  </p>
+                    <span aria-hidden="true">·</span>
+                    <span className="truncate">
+                      {formatScrapeDate(lastScrapeHealth.completedAt)} ·{' '}
+                      {lastScrapeHealth.rawListingsFound} annonce
+                      {lastScrapeHealth.rawListingsFound > 1 ? 's' : ''}
+                    </span>
+                  </>
                 ) : (
-                  <p className="text-[11px] text-muted font-mono">
-                    Aucun scan enregistré pour le moment.
-                  </p>
+                  <span className="truncate">Aucun scan enregistré pour le moment.</span>
                 )}
               </div>
-            </div>
+
+              {/* Bloc détaillé sur desktop (lg: et plus) */}
+              <div className="hidden lg:flex p-3.5 rounded-xl bg-foreground/5 border border-border flex-wrap items-center justify-between gap-3 shrink-0">
+                <div className="text-xs text-foreground space-y-1">
+                  <div>
+                    <strong className="text-foreground">
+                      Synchronisation eBay FR (Extension Brave)
+                    </strong>{' '}
+                    — Le scan tourne automatiquement 1×/jour en arrière-plan depuis l&apos;extension
+                    Brave (ou à la demande depuis sa popup) et exclut les cartes gradées, les mauvais
+                    états ainsi que les rééditions 30 ans mal classées.
+                  </div>
+                  {lastScrapeHealth ? (
+                    <p className="text-[11px] text-muted font-mono flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                      <span>
+                        Dernier scan : {formatScrapeDate(lastScrapeHealth.completedAt)} ·{' '}
+                        {lastScrapeHealth.cardsScanned} carte
+                        {lastScrapeHealth.cardsScanned > 1 ? 's' : ''} ·{' '}
+                        {lastScrapeHealth.rawListingsFound} annonce
+                        {lastScrapeHealth.rawListingsFound > 1 ? 's' : ''} analysée
+                        {lastScrapeHealth.rawListingsFound > 1 ? 's' : ''} ·
+                      </span>
+                      <span
+                        className={`font-bold ${
+                          lastScrapeHealth.status === 'OK'
+                            ? 'text-accent'
+                            : lastScrapeHealth.status === 'CAPTCHA'
+                              ? 'text-lot'
+                              : 'text-negative'
+                        }`}
+                      >
+                        Statut {lastScrapeHealth.status}
+                      </span>
+                    </p>
+                  ) : (
+                    <p className="text-[11px] text-muted font-mono">
+                      Aucun scan enregistré pour le moment.
+                    </p>
+                  )}
+                </div>
+              </div>
+            </>
           )}
 
           {activeTab === 'PENDING_QUEUE' && pendingSales.length === 0 && !loadingPending ? (
-            <div className="p-10 rounded-2xl bg-foreground/5 border border-border text-center space-y-4">
-              <div className="w-12 h-12 rounded-2xl bg-surface border border-border flex items-center justify-center mx-auto text-muted">
-                <Inbox className="w-6 h-6" />
-              </div>
-              <div className="space-y-1 max-w-md mx-auto">
-                <h3 className="text-base font-bold text-foreground">
-                  Aucune vente en attente dans le sas
-                </h3>
-                <p className="text-xs text-muted">
-                  L&apos;extension Brave synchronise eBay FR automatiquement 1×/jour en arrière-plan
-                  (ou à la demande depuis sa popup). Tu peux également enregistrer une transaction
-                  via l&apos;onglet Ajout Manuel.
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={handleSwitchToManual}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-foreground/10 hover:bg-foreground/15 active:scale-[0.97] text-foreground border border-border transition-all inline-flex items-center gap-1.5"
-                >
-                  <PlusCircle className="w-4 h-4" />
-                  Saisir une vente manuellement
-                </button>
+            <div className="flex-1 overflow-y-auto overscroll-contain">
+              <div className="p-8 sm:p-10 rounded-2xl bg-foreground/5 border border-border text-center space-y-4">
+                <div className="w-12 h-12 rounded-2xl bg-surface border border-border flex items-center justify-center mx-auto text-muted">
+                  <Inbox className="w-6 h-6" aria-hidden="true" />
+                </div>
+                <div className="space-y-1 max-w-md mx-auto">
+                  <h3 className="text-base font-bold text-foreground">
+                    Aucune vente en attente dans le sas
+                  </h3>
+                  <p className="text-xs text-muted">
+                    L&apos;extension Brave synchronise eBay FR automatiquement 1×/jour en arrière-plan
+                    (ou à la demande depuis sa popup). Tu peux également enregistrer une transaction
+                    via l&apos;onglet Ajout Manuel.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+                  <button
+                    type="button"
+                    onClick={handleSwitchToManual}
+                    className="min-h-9 px-4 py-2 rounded-xl text-xs font-semibold bg-foreground/10 hover:bg-foreground/15 active:scale-[0.97] text-foreground border border-border transition-all inline-flex items-center gap-1.5"
+                  >
+                    <PlusCircle className="w-4 h-4" aria-hidden="true" />
+                    Saisir une vente manuellement
+                  </button>
+                </div>
               </div>
             </div>
           ) : (
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:flex-1 lg:min-h-0">
-              {/* Colonne gauche (uniquement visible pour le Sas eBay) : Liste des ventes en attente */}
+            <div className="flex-1 min-h-0 flex flex-col lg:grid lg:grid-cols-12 lg:gap-6">
+              {/* Colonne gauche (Sas eBay) : Vue Liste sur mobile (< lg), colonne fixe sur desktop (lg:) */}
               {activeTab === 'PENDING_QUEUE' && (
-                <div className="lg:col-span-4 flex flex-col min-h-0 space-y-3">
-                  <div className="space-y-2 shrink-0 pr-1">
+                <div
+                  className={`${
+                    mobileView === 'DETAIL' ? 'hidden lg:flex' : 'flex'
+                  } flex-col flex-1 min-h-0 lg:col-span-4 space-y-2.5 lg:space-y-3`}
+                >
+                  <div className="space-y-2 shrink-0 lg:pr-1">
                     <div className="flex items-center justify-between">
                       <h3 className="text-xs font-bold uppercase tracking-wider text-muted">
                         Annonces à vérifier ({sortedPendingSales.length})
@@ -809,20 +869,21 @@ function SalesValidationContent({
                       value={pendingSort}
                       options={PENDING_SORT_OPTIONS}
                       onChange={setPendingSort}
-                      icon={<ArrowUpDown className="w-3.5 h-3.5" />}
+                      icon={<ArrowUpDown className="w-3.5 h-3.5" aria-hidden="true" />}
                       ariaLabel="Trier les annonces en attente"
                       buttonClassName="py-2 rounded-xl bg-surface text-xs"
                     />
                   </div>
 
-                  <div className="space-y-2.5 max-h-[60vh] lg:max-h-none lg:flex-1 overflow-y-auto overscroll-contain min-h-0 pr-1">
+                  <div className="space-y-2.5 flex-1 overflow-y-auto overscroll-contain min-h-0 pr-0.5 lg:pr-1">
                     {sortedPendingSales.map((sale) => {
                       const isSelected = sale.id === selectedSaleId;
                       return (
-                        <div
+                        <button
                           key={sale.id}
+                          type="button"
                           onClick={() => handleSelectPendingSale(sale)}
-                          className={`cursor-pointer p-3.5 rounded-xl border active:scale-[0.98] transition-all space-y-2 ${
+                          className={`w-full text-left cursor-pointer p-3.5 rounded-xl border active:scale-[0.98] transition-all space-y-2 ${
                             isSelected
                               ? 'bg-accent/10 border-accent/60 shadow-lg'
                               : 'bg-foreground/5 border-border hover:border-accent/40'
@@ -842,8 +903,8 @@ function SalesValidationContent({
                                 ? `LOT (${sale.matched_card_ids?.length || 0} cartes)`
                                 : 'UNITAIRE'}
                             </span>
-                            <span className="text-sm font-black text-accent">
-                              {Number(sale.total_price).toFixed(2)} €
+                            <span className="text-sm font-black font-mono tabular-nums text-accent whitespace-nowrap">
+                              {Number(sale.total_price).toFixed(2)}&nbsp;€
                             </span>
                           </div>
 
@@ -851,41 +912,73 @@ function SalesValidationContent({
                             {sale.title}
                           </p>
 
-                          <div className="flex items-center justify-between text-[11px] text-muted">
-                            <span>{formatPendingSaleDate(sale)}</span>
-                            <span>{sale.condition_label || 'État non précisé'}</span>
+                          <div className="flex items-center justify-between gap-2 text-[11px] text-muted">
+                            <span className="whitespace-nowrap">{formatPendingSaleDate(sale)}</span>
+                            <span className="truncate">{sale.condition_label || 'État non précisé'}</span>
                           </div>
-                        </div>
+                        </button>
                       );
                     })}
                   </div>
                 </div>
               )}
 
-              {/* Colonne droite : Configurateur de la vente & Algorithme de pondération des lots */}
+              {/* Colonne droite : Vue Édition sur mobile (< lg), colonne droite sur desktop (lg:) */}
               <form
                 onSubmit={handleValidateAndInsert}
                 className={`${
+                  activeTab === 'PENDING_QUEUE' && mobileView === 'LIST'
+                    ? 'hidden lg:flex'
+                    : 'flex'
+                } ${
                   activeTab === 'PENDING_QUEUE' ? 'lg:col-span-8' : 'lg:col-span-12'
-                } flex flex-col min-h-0`}
+                } flex-col flex-1 min-h-0`}
               >
-                <div className="space-y-5 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain lg:min-h-0 lg:pr-1">
+                {/* Barre de retour mobile (< lg) en vue Édition du Sas */}
+                {activeTab === 'PENDING_QUEUE' && (
+                  <div className="flex lg:hidden items-center justify-between gap-2 pb-2.5 mb-2 border-b border-border/50 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setMobileView('LIST')}
+                      className="min-h-8 px-2.5 py-1 rounded-xl bg-surface hover:bg-foreground/10 border border-border text-xs font-bold text-foreground inline-flex items-center gap-1.5 active:scale-[0.97] transition-all shrink-0"
+                    >
+                      <ArrowLeft className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      <span>Retour à la liste ({sortedPendingSales.length})</span>
+                    </button>
+
+                    {sourceUrl && (
+                      <a
+                        href={sourceUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="min-h-8 px-2 py-1 text-xs font-semibold text-accent hover:underline inline-flex items-center gap-1 shrink-0 whitespace-nowrap"
+                      >
+                        <span>Voir l&apos;annonce</span>
+                        <ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      </a>
+                    )}
+                  </div>
+                )}
+
+                <div className="space-y-4 lg:space-y-5 flex-1 overflow-y-auto overscroll-contain min-h-0 pr-0.5 lg:pr-1">
                 {/* Bloc 1 : Métadonnées de la vente */}
-                <div className="p-4 sm:p-5 rounded-2xl bg-foreground/5 border border-border space-y-4">
-                  <div className="flex items-center justify-between border-b border-border pb-3">
+                <div className="p-3.5 sm:p-5 rounded-2xl bg-foreground/5 border border-border space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
                     <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
-                      <Tag className="w-4 h-4 text-accent" />
-                      1. Informations de la transaction
+                      <Tag className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
+                      <span>1. Informations de la transaction</span>
                     </h3>
                     {sourceUrl && (
                       <a
                         href={sourceUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-xs font-semibold text-accent hover:underline inline-flex items-center gap-1"
+                        className={`${
+                          activeTab === 'PENDING_QUEUE' ? 'hidden lg:inline-flex' : 'inline-flex'
+                        } text-xs font-semibold text-accent hover:underline items-center gap-1 whitespace-nowrap`}
                       >
-                        Voir l&apos;annonce originale
-                        <ExternalLink className="w-3.5 h-3.5" />
+                        <span>Voir l&apos;annonce originale</span>
+                        <ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                       </a>
                     )}
                   </div>
@@ -997,12 +1090,12 @@ function SalesValidationContent({
                 </div>
 
                 {/* Bloc 2 : Sélection des cartes & Algorithme de pondération des lots */}
-                <div className="p-4 sm:p-5 rounded-2xl bg-foreground/5 border border-border space-y-4">
+                <div className="p-3.5 sm:p-5 rounded-2xl bg-foreground/5 border border-border space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
-                    <div>
+                    <div className="min-w-0">
                       <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
-                        <Layers className="w-4 h-4 text-lot" />
-                        2. Cartes incluses & Pondération au prorata des cotes
+                        <Layers className="w-4 h-4 text-lot shrink-0" aria-hidden="true" />
+                        <span>2. Cartes incluses &amp; Pondération au prorata des cotes</span>
                       </h3>
                       <p className="text-xs text-muted">
                         Si plusieurs cartes sont sélectionnées, le prix total du lot est réparti
@@ -1011,7 +1104,7 @@ function SalesValidationContent({
                     </div>
 
                     <span
-                      className={`px-2.5 py-1 rounded-full text-xs font-bold ${
+                      className={`px-2.5 py-1 rounded-full text-xs font-bold whitespace-nowrap shrink-0 ${
                         weightingBreakdown.isLot
                           ? 'bg-lot/20 text-lot border border-lot/30'
                           : 'bg-accent/20 text-accent border border-accent/30'
@@ -1139,10 +1232,11 @@ function SalesValidationContent({
                               <button
                                 type="button"
                                 onClick={() => handleToggleCard(item.card.id)}
-                                className="p-1.5 rounded-lg text-muted hover:text-negative hover:bg-foreground/10 active:scale-95 transition-all"
+                                aria-label={`Retirer ${item.card.name} de la vente`}
+                                className="min-w-8 min-h-8 inline-flex items-center justify-center rounded-lg text-muted hover:text-negative hover:bg-foreground/10 active:scale-95 transition-all"
                                 title="Retirer cette carte de la vente"
                               >
-                                <Trash2 className="w-4 h-4" />
+                                <Trash2 className="w-4 h-4" aria-hidden="true" />
                               </button>
                             </div>
                           </div>
@@ -1175,26 +1269,44 @@ function SalesValidationContent({
                       </div>
 
                       {/* Résumé mathématique de la pondération */}
-                      <div className="p-3 rounded-xl bg-accent/5 border border-accent/20 flex flex-wrap items-center justify-between gap-2 text-xs">
-                        <span className="text-foreground flex items-center gap-1.5">
-                          <Sparkles className="w-3.5 h-3.5 text-accent" />
-                          Valeur théorique totale du lot :{' '}
-                          <strong className="text-foreground">
-                            {weightingBreakdown.totalReferenceValue.toFixed(2)} €
+                      <div className="p-3 rounded-xl bg-accent/5 border border-accent/20 flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2 text-xs">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-foreground inline-flex items-center gap-1.5 min-w-0">
+                            <Sparkles className="w-3.5 h-3.5 text-accent shrink-0" aria-hidden="true" />
+                            <span>Valeur théorique totale du lot</span>
+                          </span>
+                          <strong className="text-foreground font-mono tabular-nums whitespace-nowrap shrink-0">
+                            {weightingBreakdown.totalReferenceValue.toLocaleString('fr-FR', {
+                              minimumFractionDigits: 2,
+                              maximumFractionDigits: 2,
+                            })}
+                            &nbsp;€
                           </strong>
-                        </span>
-                        <span className="text-foreground">
-                          Total attribué aux cartes suivies :{' '}
-                          <strong className="text-accent">
-                            {weightingBreakdown.sumFinalTracked.toFixed(2)} €
-                          </strong>
-                          {weightingBreakdown.externalRefValue > 0 && (
-                            <span className="text-muted">
-                              {' '}
-                              (+ {weightingBreakdown.externalAllocatedPrice.toFixed(2)} € hors-tracker)
-                            </span>
-                          )}
-                        </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-foreground min-w-0">
+                            Total attribué aux cartes suivies
+                          </span>
+                          <span className="inline-flex items-center gap-1 whitespace-nowrap shrink-0">
+                            <strong className="text-accent font-mono tabular-nums whitespace-nowrap">
+                              {weightingBreakdown.sumFinalTracked.toLocaleString('fr-FR', {
+                                minimumFractionDigits: 2,
+                                maximumFractionDigits: 2,
+                              })}
+                              &nbsp;€
+                            </strong>
+                            {weightingBreakdown.externalRefValue > 0 && (
+                              <span className="text-muted whitespace-nowrap">
+                                (+&nbsp;
+                                {weightingBreakdown.externalAllocatedPrice.toLocaleString('fr-FR', {
+                                  minimumFractionDigits: 2,
+                                  maximumFractionDigits: 2,
+                                })}
+                                &nbsp;€ hors-tracker)
+                              </span>
+                            )}
+                          </span>
+                        </div>
                       </div>
                     </div>
                   )}
@@ -1202,39 +1314,51 @@ function SalesValidationContent({
 
                 </div>
 
-                {/* Boutons d'action */}
-                <div className="shrink-0 flex flex-wrap items-center justify-between gap-3 pt-4 mt-4 border-t border-border/50">
+                {/* Barre d'actions sticky en bas (mobile < lg : Rejeter + Valider côte à côte sans bouton Fermer) */}
+                <div className="shrink-0 flex items-center justify-between gap-2 lg:gap-3 pt-3 mt-2 lg:pt-4 lg:mt-4 border-t border-border/50">
                   {activeTab === 'PENDING_QUEUE' && selectedPendingSale ? (
                     <button
                       type="button"
                       disabled={submitting}
                       onClick={() => handleRejectPendingSale(selectedPendingSale.id)}
-                      className="px-4 py-2.5 rounded-xl text-xs font-bold bg-negative/15 hover:bg-negative/25 active:scale-[0.97] text-negative border border-negative/40 transition-all inline-flex items-center gap-1.5 disabled:opacity-50"
+                      className="min-h-10 px-3.5 lg:px-4 py-2.5 rounded-xl text-xs font-bold bg-negative/15 hover:bg-negative/25 active:scale-[0.97] text-negative border border-negative/40 transition-all inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 disabled:opacity-50"
                     >
-                      <XCircle className="w-4 h-4" />
-                      Rejeter cette annonce (Faux positif / Gradée)
+                      <XCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span className="lg:hidden">Rejeter</span>
+                      <span className="hidden lg:inline">
+                        Rejeter cette annonce (Faux positif / Gradée)
+                      </span>
                     </button>
                   ) : (
-                    <div />
+                    <div className="hidden lg:block" />
                   )}
 
-                  <div className="flex items-center gap-2.5 ml-auto">
+                  <div className="flex items-center gap-2.5 flex-1 lg:flex-initial lg:ml-auto">
                     <button
                       type="button"
                       onClick={onClose}
-                      className="px-4 py-2.5 rounded-xl text-xs font-semibold text-foreground hover:bg-foreground/10 active:scale-[0.97] transition-all"
+                      className="hidden lg:inline-flex min-h-10 px-4 py-2.5 rounded-xl text-xs font-semibold text-foreground hover:bg-foreground/10 active:scale-[0.97] transition-all items-center justify-center"
                     >
                       Fermer
                     </button>
                     <button
                       type="submit"
                       disabled={submitting || weightingBreakdown.items.length === 0}
-                      className="px-5 py-2.5 rounded-xl text-xs font-bold bg-accent hover:bg-accent/90 active:scale-[0.97] text-accent-foreground transition-all inline-flex items-center gap-1.5 shadow-lg shadow-accent/10 disabled:opacity-50"
+                      className="min-h-10 flex-1 lg:flex-initial px-4 lg:px-5 py-2.5 rounded-xl text-xs font-bold bg-accent hover:bg-accent/90 active:scale-[0.97] text-accent-foreground transition-all inline-flex items-center justify-center gap-1.5 shadow-lg shadow-accent/10 whitespace-nowrap disabled:opacity-50"
                     >
-                      <CheckCircle2 className="w-4 h-4" />
-                      {submitting
-                        ? 'Validation en cours...'
-                        : `Valider et mettre à jour ${weightingBreakdown.items.length} cote(s)`}
+                      <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span className="lg:hidden">
+                        {submitting
+                          ? 'Validation...'
+                          : `Valider (${weightingBreakdown.items.length} cote${
+                              weightingBreakdown.items.length > 1 ? 's' : ''
+                            })`}
+                      </span>
+                      <span className="hidden lg:inline">
+                        {submitting
+                          ? 'Validation en cours...'
+                          : `Valider et mettre à jour ${weightingBreakdown.items.length} cote(s)`}
+                      </span>
                     </button>
                   </div>
                 </div>
