@@ -1,6 +1,7 @@
 @import "tailwindcss";
 
 @custom-variant dark (&:where(.dark, .dark *));
+@custom-variant mobile-landscape (@media (orientation: landscape) and (max-height: 540px));
 
 :root {
   --background: #f6faf6;
@@ -288,6 +289,10 @@ button:disabled {
 
 /* ===== Étape 2 : effet "carte physique" (tilt 3D + reflet holographique argenté) ===== */
 /* Au repos : 0 will-change, 0 preserve-3d, 0 backface-visibility, 0 calque GPU permanent sur les 52 cartes */
+.card-grid-item {
+  transition: transform 160ms ease-out;
+}
+
 .card-tilt {
   position: relative;
 }
@@ -298,17 +303,18 @@ button:disabled {
   overflow: hidden;
 }
 
-/* Vitrine organique : box-shadow homogène */
+/* Vitrine organique : box-shadow homogène + bordure neutre discrète */
 .card-scan-float {
-  box-shadow: 0 4px 12px -4px rgba(0, 0, 0, 0.08);
+  box-shadow:
+    0 4px 12px -4px rgba(0, 0, 0, 0.08),
+    0 0 0 1px var(--border);
   transition: box-shadow 260ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .dark .card-scan-float {
   box-shadow:
     0 8px 18px -6px rgba(0, 0, 0, 0.55),
-    0 0 26px -2px rgba(74, 222, 128, 0),
-    0 0 0 1px rgba(134, 239, 172, 0);
+    0 0 0 1px var(--border);
 }
 
 .card-no-callout {
@@ -317,7 +323,12 @@ button:disabled {
   user-select: none;
 }
 
-/* Élévation z-index & surbrillance de semi-sélection uniquement sur la carte activement manipulée */
+/* Élévation z-index & ombre neutre au survol / manipulation (sans contour vert) */
+.card-grid-item:hover {
+  position: relative;
+  z-index: 10;
+}
+
 .card-grid-item:has(.card-tilt[data-active="true"]),
 .card-grid-item:has(.card-tilt[data-touch-active="true"]) {
   position: relative;
@@ -328,19 +339,22 @@ button:disabled {
 .card-tilt[data-touch-active="true"] .card-scan-float {
   box-shadow:
     0 12px 24px -6px rgba(0, 0, 0, 0.18),
-    0 0 0 1.5px color-mix(in srgb, var(--accent-primary) 45%, transparent);
+    0 0 0 1px var(--border);
 }
 
 .dark .card-tilt[data-active="true"] .card-scan-float,
 .dark .card-tilt[data-touch-active="true"] .card-scan-float {
   box-shadow:
-    0 18px 34px -6px rgba(0, 0, 0, 0.9),
-    0 0 26px -2px rgba(74, 222, 128, 0.32),
-    0 0 0 1.5px rgba(74, 222, 128, 0.45);
+    0 18px 34px -6px rgba(0, 0, 0, 0.85),
+    0 0 0 1px var(--border);
 }
 
-/* Tilt 3D & reflet holographique créés UNIQUEMENT pendant l'interaction active (souris ou maintien tactile) */
+/* Zoom fluide sur le conteneur de grille + Tilt 3D & reflet holographique sur .card-tilt */
 @media (prefers-reduced-motion: no-preference) {
+  .card-grid-item:hover {
+    transform: scale(1.03);
+  }
+
   .card-tilt[data-active="true"],
   .card-tilt[data-touch-active="true"] {
     transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg))
@@ -523,6 +537,7 @@ html[data-low-gpu="true"] .starfield-layer {
 /* Suppression des ombres portées, filtres et effets 3D/holo sur les cartes de la grille */
 html[data-low-gpu="true"] .card-scan-float {
   box-shadow: none !important;
+  outline: 1px solid var(--border);
   transition: none !important;
 }
 
@@ -551,11 +566,12 @@ html[data-low-gpu="true"] .card-holo::after {
   mix-blend-mode: normal !important;
 }
 
-html[data-low-gpu="true"] .card-grid-item:hover .card-scan-float {
-  outline: 1.5px solid var(--accent-primary);
-}
-
 html[data-low-gpu="true"] .card-grid-item {
   content-visibility: auto;
   contain-intrinsic-size: 200px 330px;
+}
+
+html[data-low-gpu="true"] .card-grid-item:hover {
+  content-visibility: visible;
+  z-index: 10;
 }

@@ -170,14 +170,23 @@ const PLATFORMS_LIST = [
 
 function subscribeIsSmUp(callback: () => void) {
   if (typeof window === 'undefined') return () => {};
-  const mq = window.matchMedia('(min-width: 640px)');
-  mq.addEventListener('change', callback);
-  return () => mq.removeEventListener('change', callback);
+  const mqWide = window.matchMedia('(min-width: 640px)');
+  const mqLandscape = window.matchMedia('(orientation: landscape) and (max-height: 540px)');
+  mqWide.addEventListener('change', callback);
+  mqLandscape.addEventListener('change', callback);
+  return () => {
+    mqWide.removeEventListener('change', callback);
+    mqLandscape.removeEventListener('change', callback);
+  };
 }
 
 function getIsSmUpSnapshot() {
   if (typeof window === 'undefined') return false;
-  return window.matchMedia('(min-width: 640px)').matches;
+  const isWide = window.matchMedia('(min-width: 640px)').matches;
+  const isMobileLandscape = window.matchMedia(
+    '(orientation: landscape) and (max-height: 540px)'
+  ).matches;
+  return isWide && !isMobileLandscape;
 }
 
 function getIsSmUpServerSnapshot() {
@@ -676,16 +685,16 @@ function SalesValidationContent({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="modal-backdrop-enter fixed inset-0 z-50 flex items-center justify-center p-1.5 sm:p-4 lg:p-6 bg-background/70 backdrop-blur-md overflow-y-auto overscroll-contain"
+      className="modal-backdrop-enter fixed inset-0 z-50 flex items-center justify-center p-1.5 sm:p-4 lg:p-6 mobile-landscape:p-2 bg-background/70 backdrop-blur-md overflow-y-auto overscroll-contain"
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="sales-validation-modal-title"
-        className="modal-panel-enter glass-panel relative w-full max-w-6xl rounded-2xl sm:rounded-3xl border border-border/60 my-auto h-[95dvh] max-h-[95dvh] lg:h-auto lg:max-h-[min(92vh,1050px)] flex flex-col overflow-hidden"
+        className="modal-panel-enter glass-panel relative w-full max-w-6xl rounded-2xl sm:rounded-3xl border border-border/60 my-auto h-[95dvh] max-h-[95dvh] lg:h-auto lg:max-h-[min(92vh,1050px)] mobile-landscape:h-[96dvh] mobile-landscape:max-h-[96dvh] flex flex-col overflow-hidden"
       >
         {/* Barre supérieure de la modale */}
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5 lg:gap-4 px-3 py-2.5 sm:px-5 sm:py-4 lg:p-6 border-b border-border/50 bg-surface/40 shrink-0">
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5 lg:gap-4 px-3 py-2.5 sm:px-5 sm:py-4 lg:p-6 mobile-landscape:px-3 mobile-landscape:py-2 border-b border-border/50 bg-surface/40 shrink-0">
           <div className="flex items-center justify-between gap-2.5 min-w-0">
             <div className="flex items-center gap-2.5 lg:gap-3.5 min-w-0">
               <div className="w-8 h-8 lg:w-10 lg:h-10 rounded-xl lg:rounded-2xl bg-accent/15 border border-accent/30 flex items-center justify-center text-accent shrink-0">
@@ -701,7 +710,7 @@ function SalesValidationContent({
                     Moteur de Validation des Prix &amp; Pondération des Lots
                   </span>
                 </h2>
-                <p className="hidden sm:block text-xs text-muted">
+                <p className="hidden sm:block mobile-landscape:hidden text-xs text-muted">
                   Valide les ventes du sas eBay ou saisis une vente (unitaire / lot au prorata des cotes).
                 </p>
               </div>
@@ -762,7 +771,7 @@ function SalesValidationContent({
         </div>
 
         {/* Contenu principal (1 seul scroll actif à la fois sur mobile < lg) */}
-        <div className="p-3 sm:p-4 lg:p-5 overflow-hidden flex-1 flex flex-col min-h-0 gap-3 lg:gap-5">
+        <div className="p-3 sm:p-4 lg:p-5 mobile-landscape:p-2.5 overflow-hidden flex-1 flex flex-col min-h-0 gap-3 lg:gap-5 mobile-landscape:gap-2">
           {error && (
             <div className="p-3 lg:p-3.5 rounded-xl bg-negative/15 border border-negative/40 text-xs text-negative flex items-center gap-2 shrink-0">
               <AlertCircle className="w-4 h-4 text-negative shrink-0" aria-hidden="true" />
@@ -861,10 +870,10 @@ function SalesValidationContent({
                   <h3 className="text-base font-bold text-foreground">
                     Aucune vente en attente dans le sas
                   </h3>
-                  <p className="sm:hidden text-xs text-muted">
+                  <p className="sm:hidden mobile-landscape:block text-xs text-muted">
                     Sync eBay automatique ou saisie manuelle.
                   </p>
-                  <p className="hidden sm:block text-xs text-muted">
+                  <p className="hidden sm:block mobile-landscape:hidden text-xs text-muted">
                     L&apos;extension Brave synchronise eBay FR automatiquement 1×/jour en arrière-plan
                     (ou à la demande depuis sa popup). Tu peux également enregistrer une transaction
                     via l&apos;onglet Ajout Manuel.
@@ -1127,12 +1136,14 @@ function SalesValidationContent({
                     <div className="min-w-0">
                       <h3 className="text-sm font-bold text-foreground flex items-center gap-2 min-w-0">
                         <Layers className="w-4 h-4 text-lot shrink-0" aria-hidden="true" />
-                        <span className="sm:hidden truncate">2. Cartes &amp; pondération</span>
-                        <span className="hidden sm:inline">
+                        <span className="sm:hidden mobile-landscape:inline truncate">
+                          2. Cartes &amp; pondération
+                        </span>
+                        <span className="hidden sm:inline mobile-landscape:hidden">
                           2. Cartes incluses &amp; Pondération au prorata des cotes
                         </span>
                       </h3>
-                      <p className="hidden sm:block text-xs text-muted">
+                      <p className="hidden sm:block mobile-landscape:hidden text-xs text-muted">
                         Si plusieurs cartes sont sélectionnées, le prix total du lot est réparti
                         automatiquement au prorata de leur cote actuelle respective.
                       </p>
@@ -1145,10 +1156,10 @@ function SalesValidationContent({
                           : 'bg-accent/20 text-accent border border-accent/30'
                       }`}
                     >
-                      <span className="sm:hidden">
+                      <span className="sm:hidden mobile-landscape:inline">
                         {weightingBreakdown.isLot ? 'LOT' : 'UNITAIRE'}
                       </span>
-                      <span className="hidden sm:inline">
+                      <span className="hidden sm:inline mobile-landscape:hidden">
                         {weightingBreakdown.isLot ? 'Mode : LOT PONDÉRÉ' : 'Mode : VENTE UNITAIRE'}
                       </span>
                     </span>
@@ -1314,15 +1325,15 @@ function SalesValidationContent({
                         ))}
                       </div>
 
-                      {/* Option : Part hors-tracker (compact 1 ligne sur < sm, détaillé sur sm:) */}
-                      <div className="p-3 sm:p-3.5 rounded-xl bg-surface border border-border flex items-center justify-between gap-2 sm:gap-3">
+                      {/* Option : Part hors-tracker (compact 1 ligne sur < sm et paysage mobile, détaillé sur sm:) */}
+                      <div className="p-3 sm:p-3.5 mobile-landscape:p-2.5 rounded-xl bg-surface border border-border flex items-center justify-between gap-2 sm:gap-3">
                         <label
                           htmlFor="sale-external-ref-value"
-                          className="sm:hidden text-xs font-semibold text-foreground whitespace-nowrap"
+                          className="sm:hidden mobile-landscape:inline text-xs font-semibold text-foreground whitespace-nowrap"
                         >
                           Cartes hors-tracker (€)
                         </label>
-                        <div className="hidden sm:block">
+                        <div className="hidden sm:block mobile-landscape:hidden">
                           <p className="text-xs font-semibold text-foreground">
                             Ce lot contient-il d&apos;autres cartes hors des {cards.length} cartes suivies ?
                           </p>
@@ -1342,7 +1353,7 @@ function SalesValidationContent({
                             onChange={(e) => setExternalCardsRefValueStr(e.target.value)}
                             className="w-24 px-2.5 py-1.5 rounded-lg bg-foreground/5 border border-border text-right text-xs font-bold font-mono tabular-nums text-foreground focus:outline-none focus:border-accent"
                           />
-                          <span className="hidden sm:inline text-xs text-muted">
+                          <span className="hidden sm:inline mobile-landscape:hidden text-xs text-muted">
                             € (Cote hors-tracker)
                           </span>
                         </div>

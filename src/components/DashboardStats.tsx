@@ -238,7 +238,7 @@ export default function DashboardStats({ cards, onOpenGlobalHistory }: Dashboard
   return (
     <section
       aria-label="Tableau de bord financier et progression"
-      className="relative w-full max-w-none rounded-3xl bg-surface/45 backdrop-blur-xl border border-border/60 px-4 py-3.5 md:px-8 md:py-7 overflow-hidden"
+      className="relative w-full max-w-none rounded-3xl mobile-landscape:rounded-2xl bg-surface/45 backdrop-blur-xl border border-border/60 px-4 py-3.5 md:px-8 md:py-7 mobile-landscape:px-4 mobile-landscape:py-2.5 overflow-hidden"
     >
       {/* Halos d'ambiance organiques subtils */}
       <div
@@ -254,8 +254,8 @@ export default function DashboardStats({ cards, onOpenGlobalHistory }: Dashboard
         className="decorative-glow pointer-events-none absolute -top-24 -right-20 w-72 h-72 rounded-full bg-legend/10 blur-3xl"
       />
 
-      {/* Mobile (< md) : Bandeau marché compact « 1 + 2 » + Accordéon dépliable pour la collection & PNL */}
-      <div className="relative md:hidden">
+      {/* Mobile (< md) & Paysage mobile : Bandeau marché compact « 1 + 2 » + Accordéon dépliable pour la collection & PNL */}
+      <div className="relative md:hidden mobile-landscape:block">
         {mobileMarketBanner}
 
         <button
@@ -447,8 +447,8 @@ export default function DashboardStats({ cards, onOpenGlobalHistory }: Dashboard
             </div>
           </div>
 
-          {/* Desktop (md: et plus) : Tableau de bord Admin complet toujours déplié */}
-          <div className="hidden md:block relative space-y-6">
+          {/* Desktop (md: et plus, hors paysage mobile) : Tableau de bord Admin complet toujours déplié */}
+          <div className="hidden md:block mobile-landscape:hidden relative space-y-6">
           {/* Bandeau supérieur : Hero Master Set + 3 KPIs Privés avec séparateurs hairlines 1x4 (mobile), 2x2 (md/lg) et 4x1 (xl) */}
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-12">
             {/* Colonne 1 : Hero Valeur Totale Estimée + Sous-totaux Prime / Légende */}

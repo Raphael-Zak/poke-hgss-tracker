@@ -82,13 +82,13 @@ const MIN_CARD_WIDTH_PX = 180;
 const GRID_GAP_X_PX = 28;
 
 const EFFECTIVE_GRID_COLS_CLASSES: Record<EffectiveCols, string> = {
-  2: 'grid-cols-3',
-  3: 'grid-cols-3 sm:grid-cols-3',
-  4: 'grid-cols-3 sm:grid-cols-3 md:grid-cols-4',
-  5: 'grid-cols-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5',
-  6: 'grid-cols-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6',
-  7: 'grid-cols-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7',
-  8: 'grid-cols-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-8',
+  2: 'grid-cols-3 mobile-landscape:grid-cols-5',
+  3: 'grid-cols-3 sm:grid-cols-3 mobile-landscape:grid-cols-5',
+  4: 'grid-cols-3 sm:grid-cols-3 md:grid-cols-4 mobile-landscape:grid-cols-5',
+  5: 'grid-cols-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 mobile-landscape:grid-cols-5',
+  6: 'grid-cols-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 mobile-landscape:grid-cols-5',
+  7: 'grid-cols-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7 mobile-landscape:grid-cols-5',
+  8: 'grid-cols-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-8 mobile-landscape:grid-cols-5',
 };
 
 /**
@@ -920,16 +920,16 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
     <>
       {/* Navbar sticky vraie pleine largeur */}
       <header className="sticky top-0 z-30 w-full max-w-none border-b border-border/60 bg-surface/65 backdrop-blur-xl">
-        <div className="w-full max-w-none px-4 sm:px-6 lg:px-8 xl:px-10 h-16 flex items-center justify-between gap-2 sm:gap-3">
+        <div className="w-full max-w-none px-4 sm:px-6 lg:px-8 xl:px-10 h-16 mobile-landscape:h-12 flex items-center justify-between gap-2 sm:gap-3">
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-br from-accent to-accent-secondary flex items-center justify-center text-accent-foreground font-black shadow-lg shadow-accent/20 shrink-0">
-              <Sparkles className="w-4 h-4 sm:w-5 sm:h-5" />
+            <div className="w-8 h-8 sm:w-9 sm:h-9 mobile-landscape:w-7 mobile-landscape:h-7 rounded-xl bg-gradient-to-br from-accent to-accent-secondary flex items-center justify-center text-accent-foreground font-black shadow-lg shadow-accent/20 shrink-0">
+              <Sparkles className="w-4 h-4 sm:w-5 sm:h-5 mobile-landscape:w-4 mobile-landscape:h-4" />
             </div>
             <div className="min-w-0">
-              <h1 className="font-extrabold text-sm sm:text-lg tracking-tight text-foreground truncate">
+              <h1 className="font-extrabold text-sm sm:text-lg mobile-landscape:text-sm tracking-tight text-foreground truncate">
                 PokéHGSS <span className="text-accent">Tracker</span>
               </h1>
-              <p className="text-[11px] text-muted hidden sm:block truncate">
+              <p className="text-[11px] text-muted hidden sm:block mobile-landscape:hidden truncate">
                 Collection & Cotes FR •{' '}
                 {cards.filter((c) => c.category === 'PRIME').length} Prime &{' '}
                 {cards.filter((c) => c.category === 'LEGENDE').length} Moitiés Légende
@@ -983,7 +983,7 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
       </header>
 
       {/* Conteneur principal Vraie Pleine Largeur (1080p & 1440p) */}
-      <div className="w-full max-w-none px-3 sm:px-6 lg:px-8 xl:px-10 pt-5 sm:pt-6 pb-24 sm:pb-28 space-y-6">
+      <div className="w-full max-w-none px-3 sm:px-6 lg:px-8 xl:px-10 pt-5 sm:pt-6 mobile-landscape:pt-2.5 pb-24 sm:pb-28 mobile-landscape:pb-14 space-y-6 mobile-landscape:space-y-3">
         {/* Bandeau organique Tableau de bord financier & Jauges Master Set */}
         <DashboardStats
           cards={cards}
@@ -1231,7 +1231,7 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
                         </div>
 
                         <div
-                          className={`grid ${EFFECTIVE_GRID_COLS_CLASSES[effectiveCols]} gap-x-2.5 gap-y-4 sm:gap-x-6 sm:gap-y-7 lg:gap-x-7 lg:gap-y-8 xl:gap-x-8 xl:gap-y-9 items-start transition-all duration-300`}
+                          className={`grid ${EFFECTIVE_GRID_COLS_CLASSES[effectiveCols]} gap-x-2.5 gap-y-4 sm:gap-x-6 sm:gap-y-7 lg:gap-x-7 lg:gap-y-8 xl:gap-x-8 xl:gap-y-9 mobile-landscape:gap-x-3 mobile-landscape:gap-y-4 items-start transition-all duration-300`}
                         >
                           {group.cards.map((card, localIdx) => (
                             <CardItem
@@ -1253,7 +1253,7 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
               </div>
             ) : (
               <div
-                className={`grid ${EFFECTIVE_GRID_COLS_CLASSES[effectiveCols]} gap-x-2.5 gap-y-4 sm:gap-x-6 sm:gap-y-7 lg:gap-x-7 lg:gap-y-8 xl:gap-x-8 xl:gap-y-9 items-start transition-all duration-300`}
+                className={`grid ${EFFECTIVE_GRID_COLS_CLASSES[effectiveCols]} gap-x-2.5 gap-y-4 sm:gap-x-6 sm:gap-y-7 lg:gap-x-7 lg:gap-y-8 xl:gap-x-8 xl:gap-y-9 mobile-landscape:gap-x-3 mobile-landscape:gap-y-4 items-start transition-all duration-300`}
               >
                 {filteredCards.map((card, index) => (
                   <CardItem

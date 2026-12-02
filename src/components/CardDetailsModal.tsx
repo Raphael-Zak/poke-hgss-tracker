@@ -115,14 +115,23 @@ interface ChartPoint {
 
 function subscribeIsDesktop(callback: () => void) {
   if (typeof window === 'undefined') return () => {};
-  const mq = window.matchMedia('(min-width: 640px)');
-  mq.addEventListener('change', callback);
-  return () => mq.removeEventListener('change', callback);
+  const mqWide = window.matchMedia('(min-width: 640px)');
+  const mqLandscape = window.matchMedia('(orientation: landscape) and (max-height: 540px)');
+  mqWide.addEventListener('change', callback);
+  mqLandscape.addEventListener('change', callback);
+  return () => {
+    mqWide.removeEventListener('change', callback);
+    mqLandscape.removeEventListener('change', callback);
+  };
 }
 
 function getIsDesktopSnapshot() {
   if (typeof window === 'undefined') return false;
-  return window.matchMedia('(min-width: 640px)').matches;
+  const isWide = window.matchMedia('(min-width: 640px)').matches;
+  const isMobileLandscape = window.matchMedia(
+    '(orientation: landscape) and (max-height: 540px)'
+  ).matches;
+  return isWide && !isMobileLandscape;
 }
 
 function getIsDesktopServerSnapshot() {
@@ -562,7 +571,7 @@ export default function CardDetailsModal({
       onClick={(e) => {
         if (e.target === e.currentTarget) handleClose();
       }}
-      className="modal-backdrop-enter fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-background/70 backdrop-blur-md overflow-y-auto overscroll-contain"
+      className="modal-backdrop-enter fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 mobile-landscape:p-1.5 bg-background/70 backdrop-blur-md overflow-y-auto overscroll-contain"
     >
       <div
         role="dialog"
@@ -594,10 +603,10 @@ export default function CardDetailsModal({
             }
           }
         }}
-        className="modal-panel-enter glass-panel relative w-full max-w-4xl rounded-2xl sm:rounded-3xl border border-border/60 my-auto max-h-[94dvh] sm:max-h-[92vh] flex flex-col overflow-hidden"
+        className="modal-panel-enter glass-panel relative w-full max-w-4xl rounded-2xl sm:rounded-3xl border border-border/60 my-auto max-h-[94dvh] sm:max-h-[92vh] mobile-landscape:max-h-[96dvh] flex flex-col overflow-hidden"
       >
-        {/* Barre supérieure ultra-fine fixe sur mobile (< sm) : navigation ← / titre / → / fermer */}
-        <div className="flex sm:hidden items-center justify-between gap-1.5 px-2.5 py-2 border-b border-border/50 bg-surface/60 shrink-0">
+        {/* Barre supérieure ultra-fine fixe sur mobile (< sm) et paysage mobile : navigation ← / titre / → / fermer */}
+        <div className="flex sm:hidden mobile-landscape:flex items-center justify-between gap-1.5 px-2.5 py-2 mobile-landscape:py-1.5 border-b border-border/50 bg-surface/60 shrink-0">
           {visibleCards && visibleCards.length > 1 ? (
             <button
               type="button"
@@ -639,8 +648,8 @@ export default function CardDetailsModal({
           </div>
         </div>
 
-        {/* En-tête fixe Desktop (sm: et plus) */}
-        <div className="hidden sm:flex items-start justify-between gap-4 p-7 border-b border-border/50 bg-surface/40 shrink-0">
+        {/* En-tête fixe Desktop (sm: et plus, hors paysage mobile) */}
+        <div className="hidden sm:flex mobile-landscape:hidden items-start justify-between gap-4 p-7 border-b border-border/50 bg-surface/40 shrink-0">
           <div className="flex items-center gap-5 min-w-0">
             <div className="flex flex-col items-center gap-2 shrink-0">
               <div
@@ -849,14 +858,14 @@ export default function CardDetailsModal({
           </div>
         </div>
 
-        {/* Corps scrollable (inclut le header compact sur mobile < sm) */}
-        <div className="p-3 sm:p-7 overflow-y-auto overflow-x-hidden overscroll-contain space-y-4 sm:space-y-6">
-          {/* Header compact scrollable sur mobile (< sm) */}
-          <div className="sm:hidden p-3 rounded-2xl bg-surface/45 border border-border/50 space-y-3">
-            {/* Ligne 1 : miniature + badges + titre */}
+        {/* Corps scrollable (inclut le header compact sur mobile < sm et paysage mobile) */}
+        <div className="p-3 sm:p-7 mobile-landscape:p-2.5 overflow-y-auto overflow-x-hidden overscroll-contain space-y-4 sm:space-y-6 mobile-landscape:space-y-3">
+          {/* Header compact scrollable sur mobile (< sm) et paysage mobile */}
+          <div className="sm:hidden mobile-landscape:block p-3 mobile-landscape:p-2.5 rounded-2xl bg-surface/45 border border-border/50 space-y-3 mobile-landscape:space-y-0">
+            {/* Ligne 1 : miniature à gauche + infos (en paysage mobile, cote + évolution + liens sont aussi à droite) */}
             <div className="flex items-start gap-3 min-w-0">
               <div className="flex flex-col items-center gap-1.5 shrink-0">
-                <div className="w-16 card-scan-float rounded-[4.5%/3.2%]">
+                <div className="w-16 mobile-landscape:w-20 card-scan-float rounded-[4.5%/3.2%]">
                   <div className="card-holo relative w-full aspect-[2.5/3.5]">
                     <ModalCardImage
                       key={`mobile-${card.id}`}
@@ -915,20 +924,74 @@ export default function CardDetailsModal({
                       Possédée
                     </span>
                   )}
+
+                  <span className="hidden mobile-landscape:inline-block text-[10px] font-mono font-semibold text-foreground bg-foreground/10 px-1.5 py-0.5 rounded-md">
+                    {card.set_name} • {card.card_number}
+                  </span>
                 </div>
 
                 <p className="text-base font-extrabold text-foreground leading-tight">
                   {card.name}
                 </p>
 
-                <span className="inline-block text-[11px] font-mono font-semibold text-foreground bg-foreground/10 px-2 py-0.5 rounded-md">
+                <span className="inline-block mobile-landscape:hidden text-[11px] font-mono font-semibold text-foreground bg-foreground/10 px-2 py-0.5 rounded-md">
                   {card.set_name} • {card.card_number}
                 </span>
+
+                {/* Paysage mobile : Cote + Évolution + 3 liens externes compacts à droite de la carte */}
+                <div className="hidden mobile-landscape:flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 border-t border-border/40">
+                  <div className="flex items-baseline gap-1.5 whitespace-nowrap">
+                    <span className="text-[10px] uppercase tracking-wider text-muted">Cote</span>
+                    <span className="text-sm font-black font-mono tabular-nums text-accent">
+                      {currentPrice.toFixed(2)}&nbsp;€
+                    </span>
+                  </div>
+
+                  <span
+                    className={`text-xs font-bold font-mono tabular-nums inline-flex items-center gap-1 whitespace-nowrap ${
+                      marketEvolutionEuro >= 0 ? 'text-accent' : 'text-negative'
+                    }`}
+                  >
+                    {marketEvolutionEuro >= 0 ? (
+                      <TrendingUp className="w-3 h-3 shrink-0" aria-hidden="true" />
+                    ) : (
+                      <TrendingDown className="w-3 h-3 shrink-0" aria-hidden="true" />
+                    )}
+                    <span>
+                      {marketEvolutionEuro >= 0
+                        ? `+${marketEvolutionEuro.toFixed(2)} € (${marketEvolutionPct}%)`
+                        : `${marketEvolutionEuro.toFixed(2)} € (${marketEvolutionPct}%)`}
+                    </span>
+                  </span>
+
+                  {isOwned && purchasePrice !== null && (
+                    <span className="text-[11px] font-mono tabular-nums text-muted whitespace-nowrap">
+                      Achat :{' '}
+                      <strong className="text-foreground">{purchasePrice.toFixed(2)}&nbsp;€</strong>
+                    </span>
+                  )}
+                </div>
+
+                <div className="hidden mobile-landscape:flex items-center gap-1.5 pt-1">
+                  {externalHuntingLinks.map((link) => (
+                    <a
+                      key={`landscape-${link.label}`}
+                      href={link.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title={link.title}
+                      className="min-h-7 inline-flex items-center justify-center gap-1 px-2.5 py-1 rounded-xl text-[10px] font-semibold bg-surface/75 hover:bg-accent/15 text-muted hover:text-accent border border-border/70 hover:border-accent/40 transition-all active:scale-[0.97] whitespace-nowrap"
+                    >
+                      <span>{link.label}</span>
+                      <ExternalLink className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
+                    </a>
+                  ))}
+                </div>
               </div>
             </div>
 
-            {/* Ligne 2 : Cote actuelle et Évolution côte à côte */}
-            <div className="grid grid-cols-2 gap-3 pt-2 border-t border-border/40">
+            {/* Ligne 2 (portrait uniquement) : Cote actuelle et Évolution côte à côte */}
+            <div className="mobile-landscape:hidden grid grid-cols-2 gap-3 pt-2 border-t border-border/40">
               <div className="min-w-0">
                 <span className="text-[10px] uppercase tracking-wider text-muted block">
                   Cote actuelle
@@ -965,7 +1028,7 @@ export default function CardDetailsModal({
             </div>
 
             {isOwned && (purchasePrice !== null || purchaseCondition || formattedPurchaseDate) && (
-              <div className="pt-2 border-t border-border/40 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px]">
+              <div className="mobile-landscape:hidden pt-2 border-t border-border/40 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px]">
                 <span className="text-[10px] uppercase tracking-wider text-accent/80 font-semibold">
                   Achat :
                 </span>
@@ -996,8 +1059,8 @@ export default function CardDetailsModal({
               </div>
             )}
 
-            {/* Ligne 3 : 3 liens externes sur une seule ligne horizontale compacte */}
-            <div className="grid grid-cols-3 gap-1.5 pt-1">
+            {/* Ligne 3 (portrait uniquement) : 3 liens externes sur une seule ligne horizontale compacte */}
+            <div className="mobile-landscape:hidden grid grid-cols-3 gap-1.5 pt-1">
               {externalHuntingLinks.map((link) => (
                 <a
                   key={link.label}
@@ -1156,26 +1219,26 @@ export default function CardDetailsModal({
           )}
 
           {/* Section 1 : Courbe d'évolution Recharts */}
-          <div className="p-3.5 sm:p-6 rounded-3xl bg-background/40 border border-border/50 space-y-3 sm:space-y-4 overflow-x-hidden">
+          <div className="p-3.5 sm:p-6 mobile-landscape:p-3 rounded-3xl mobile-landscape:rounded-2xl bg-background/40 border border-border/50 space-y-3 sm:space-y-4 mobile-landscape:space-y-2.5 overflow-x-hidden">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="space-y-1 sm:space-y-0.5">
                 <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
                   <TrendingUp className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
                   <span>
-                    <span className="sm:hidden">
+                    <span className="sm:hidden mobile-landscape:inline">
                       Évolution ({chartData.length} pt{chartData.length > 1 ? 's' : ''})
                     </span>
-                    <span className="hidden sm:inline">
+                    <span className="hidden sm:inline mobile-landscape:hidden">
                       Courbe d&apos;évolution de la cote et des ventes ({chartData.length} point
                       {chartData.length > 1 ? 's' : ''})
                     </span>
                   </span>
                 </h3>
-                <p className="hidden sm:block text-xs text-muted">
+                <p className="hidden sm:block mobile-landscape:hidden text-xs text-muted">
                   La courbe émeraude représente la vente enregistrée et la ligne pointillée la moyenne
                   glissante.
                 </p>
-                <div className="sm:hidden flex items-center gap-3 text-[11px] font-medium text-muted">
+                <div className="sm:hidden mobile-landscape:flex flex items-center gap-3 text-[11px] font-medium text-muted">
                   <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
                     <span className="w-2 h-2 rounded-full bg-accent inline-block shrink-0" />
                     Vente
@@ -1270,9 +1333,9 @@ export default function CardDetailsModal({
               </div>
             ) : (
               <>
-                {/* Bandeau d'inspection dédié sur mobile (< sm) : évite l'infobulle flottante bloquante */}
+                {/* Bandeau d'inspection dédié sur mobile (< sm) et paysage mobile */}
                 {inspectedPoint && (
-                  <div className="sm:hidden p-2.5 rounded-2xl bg-surface/65 border border-border/70 space-y-1.5 text-[11px]">
+                  <div className="sm:hidden mobile-landscape:block p-2.5 mobile-landscape:p-2 rounded-2xl bg-surface/65 border border-border/70 space-y-1.5 text-[11px]">
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-bold text-foreground truncate">
                         {inspectedPoint.fullDate}
@@ -1331,7 +1394,7 @@ export default function CardDetailsModal({
 
                 <div
                   data-no-swipe="true"
-                  className="h-60 sm:h-72 w-full pt-2 [&_.recharts-wrapper]:outline-none [&_.recharts-surface]:outline-none [&_*:focus:not(:focus-visible)]:outline-none"
+                  className="h-60 sm:h-72 mobile-landscape:h-40 w-full pt-2 mobile-landscape:pt-1 [&_.recharts-wrapper]:outline-none [&_.recharts-surface]:outline-none [&_*:focus:not(:focus-visible)]:outline-none"
                 >
                   <ResponsiveContainer width="100%" height="100%">
                     <AreaChart

@@ -154,14 +154,23 @@ function getPrevSeriesValue(point: EnrichedGlobalPoint, view: SeriesView): numbe
 
 function subscribeIsDesktop(callback: () => void) {
   if (typeof window === 'undefined') return () => {};
-  const mq = window.matchMedia('(min-width: 640px)');
-  mq.addEventListener('change', callback);
-  return () => mq.removeEventListener('change', callback);
+  const mqWide = window.matchMedia('(min-width: 640px)');
+  const mqLandscape = window.matchMedia('(orientation: landscape) and (max-height: 540px)');
+  mqWide.addEventListener('change', callback);
+  mqLandscape.addEventListener('change', callback);
+  return () => {
+    mqWide.removeEventListener('change', callback);
+    mqLandscape.removeEventListener('change', callback);
+  };
 }
 
 function getIsDesktopSnapshot() {
   if (typeof window === 'undefined') return false;
-  return window.matchMedia('(min-width: 640px)').matches;
+  const isWide = window.matchMedia('(min-width: 640px)').matches;
+  const isMobileLandscape = window.matchMedia(
+    '(orientation: landscape) and (max-height: 540px)'
+  ).matches;
+  return isWide && !isMobileLandscape;
 }
 
 function getIsDesktopServerSnapshot() {
@@ -530,16 +539,16 @@ export default function GlobalMarketModal({ cards, onClose }: GlobalMarketModalP
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="modal-backdrop-enter fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-background/70 backdrop-blur-md overflow-y-auto overscroll-contain"
+      className="modal-backdrop-enter fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 mobile-landscape:p-2 bg-background/70 backdrop-blur-md overflow-y-auto overscroll-contain"
     >
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="global-market-modal-title"
-        className="modal-panel-enter glass-panel relative w-full max-w-4xl rounded-2xl sm:rounded-3xl border border-border/60 my-auto max-h-[94dvh] sm:max-h-[92vh] flex flex-col overflow-hidden"
+        className="modal-panel-enter glass-panel relative w-full max-w-4xl rounded-2xl sm:rounded-3xl border border-border/60 my-auto max-h-[94dvh] sm:max-h-[92vh] mobile-landscape:max-h-[96dvh] flex flex-col overflow-hidden"
       >
         {/* En-tête fixe */}
-        <div className="flex items-start justify-between gap-3 px-4 py-3.5 sm:px-7 sm:py-5 border-b border-border/50 bg-surface/40 shrink-0">
+        <div className="flex items-start justify-between gap-3 px-4 py-3.5 sm:px-7 sm:py-5 mobile-landscape:px-3.5 mobile-landscape:py-2 border-b border-border/50 bg-surface/40 shrink-0">
           <div className="min-w-0 space-y-1.5">
             <div className="flex items-center gap-2">
               <span className="inline-flex items-center justify-center w-7 h-7 rounded-xl bg-accent/15 text-accent border border-accent/30 shrink-0">
@@ -619,7 +628,7 @@ export default function GlobalMarketModal({ cards, onClose }: GlobalMarketModalP
         </div>
 
         {/* Corps scrollable */}
-        <div className="p-3.5 sm:p-7 overflow-y-auto overflow-x-hidden overscroll-contain space-y-4">
+        <div className="p-3.5 sm:p-7 mobile-landscape:p-3 overflow-y-auto overflow-x-hidden overscroll-contain space-y-4 mobile-landscape:space-y-2.5">
           {/* Barre de contrôles compacts : sélecteur de vue + filtre de période */}
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
             <div
@@ -698,16 +707,16 @@ export default function GlobalMarketModal({ cards, onClose }: GlobalMarketModalP
           </div>
 
           {/* Zone graphique */}
-          <div className="p-3.5 sm:p-5 rounded-3xl bg-background/40 border border-border/50 space-y-3 overflow-x-hidden">
+          <div className="p-3.5 sm:p-5 mobile-landscape:p-3 rounded-3xl mobile-landscape:rounded-2xl bg-background/40 border border-border/50 space-y-3 mobile-landscape:space-y-2 overflow-x-hidden">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="space-y-1 sm:space-y-0.5">
                 <h3 className="text-xs sm:text-sm font-bold text-foreground">
                   Historique journalier · {activeMeta.label}
                 </h3>
-                <p className="hidden sm:block text-[11px] text-muted">
+                <p className="hidden sm:block mobile-landscape:hidden text-[11px] text-muted">
                   Moyenne glissante des 5 dernières ventes par carte (recalculée rétroactivement).
                 </p>
-                <div className="sm:hidden flex items-center gap-2 text-[11px] font-medium text-muted">
+                <div className="sm:hidden mobile-landscape:flex flex items-center gap-2 text-[11px] font-medium text-muted">
                   <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
                     <span
                       className={`w-2 h-2 rounded-full inline-block shrink-0 ${activeMeta.dotClass}`}
@@ -766,9 +775,9 @@ export default function GlobalMarketModal({ cards, onClose }: GlobalMarketModalP
               </div>
             ) : (
               <>
-                {/* Bandeau d'inspection fixe sur mobile (< sm) */}
+                {/* Bandeau d'inspection fixe sur mobile (< sm) et paysage mobile */}
                 {inspectedPoint && (
-                  <div className="sm:hidden p-2.5 rounded-2xl bg-surface/65 border border-border/70 space-y-1.5 text-[11px]">
+                  <div className="sm:hidden mobile-landscape:block p-2.5 mobile-landscape:p-2 rounded-2xl bg-surface/65 border border-border/70 space-y-1.5 text-[11px]">
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-bold text-foreground truncate">
                         {inspectedPoint.fullDate}
@@ -826,7 +835,7 @@ export default function GlobalMarketModal({ cards, onClose }: GlobalMarketModalP
                   </div>
                 )}
 
-                <div className="h-64 sm:h-80 w-full pt-1 [&_.recharts-wrapper]:outline-none [&_.recharts-surface]:outline-none [&_*:focus:not(:focus-visible)]:outline-none">
+                <div className="h-64 sm:h-80 mobile-landscape:h-44 w-full pt-1 [&_.recharts-wrapper]:outline-none [&_.recharts-surface]:outline-none [&_*:focus:not(:focus-visible)]:outline-none">
                   <ResponsiveContainer width="100%" height="100%">
                     <AreaChart
                       data={visibleSeries}
