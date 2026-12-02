@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef, useSyncExternalStore } from 'react';
 import { supabase } from '@/lib/supabase';
 import { normalizeEbayItemUrl } from '@/lib/ebay-url';
 import {
@@ -168,6 +168,22 @@ const PLATFORMS_LIST = [
   'Autre',
 ];
 
+function subscribeIsSmUp(callback: () => void) {
+  if (typeof window === 'undefined') return () => {};
+  const mq = window.matchMedia('(min-width: 640px)');
+  mq.addEventListener('change', callback);
+  return () => mq.removeEventListener('change', callback);
+}
+
+function getIsSmUpSnapshot() {
+  if (typeof window === 'undefined') return false;
+  return window.matchMedia('(min-width: 640px)').matches;
+}
+
+function getIsSmUpServerSnapshot() {
+  return false;
+}
+
 export default function SalesValidationModal({
   isOpen,
   onClose,
@@ -211,6 +227,11 @@ function SalesValidationContent({
   const [loadingPending, setLoadingPending] = useState(true);
   const [selectedSaleId, setSelectedSaleId] = useState<string | null>(null);
   const [mobileView, setMobileView] = useState<'LIST' | 'DETAIL'>('LIST');
+  const isSmUp = useSyncExternalStore(
+    subscribeIsSmUp,
+    getIsSmUpSnapshot,
+    getIsSmUpServerSnapshot
+  );
   const hasLoadedInitialRef = useRef(false);
 
   // États d'édition de la vente sélectionnée (ou manuelle)
@@ -648,6 +669,8 @@ function SalesValidationContent({
     await onSalesUpdated();
   };
 
+  const isMobileDetailView = activeTab === 'PENDING_QUEUE' && mobileView === 'DETAIL';
+
   return (
     <div
       onClick={(e) => {
@@ -694,7 +717,11 @@ function SalesValidationContent({
             </button>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div
+            className={`${
+              isMobileDetailView ? 'hidden lg:flex' : 'flex'
+            } items-center gap-2 shrink-0`}
+          >
             {/* Onglets */}
             <div className="grid grid-cols-2 lg:flex w-full lg:w-auto items-center bg-background/50 p-1 rounded-xl lg:rounded-2xl border border-border/70">
               <button
@@ -752,32 +779,34 @@ function SalesValidationContent({
 
           {activeTab === 'PENDING_QUEUE' && (
             <>
-              {/* Ligne de statut condensée sur mobile (< lg) */}
-              <div className="lg:hidden px-3 py-1.5 rounded-xl bg-foreground/5 border border-border/70 text-[11px] font-mono text-muted flex items-center gap-1.5 min-w-0 shrink-0">
-                {lastScrapeHealth ? (
-                  <>
-                    <span
-                      className={`font-bold shrink-0 ${
-                        lastScrapeHealth.status === 'OK'
-                          ? 'text-accent'
-                          : lastScrapeHealth.status === 'CAPTCHA'
-                            ? 'text-lot'
-                            : 'text-negative'
-                      }`}
-                    >
-                      Statut {lastScrapeHealth.status}
-                    </span>
-                    <span aria-hidden="true">·</span>
-                    <span className="truncate">
-                      {formatScrapeDate(lastScrapeHealth.completedAt)} ·{' '}
-                      {lastScrapeHealth.rawListingsFound} annonce
-                      {lastScrapeHealth.rawListingsFound > 1 ? 's' : ''}
-                    </span>
-                  </>
-                ) : (
-                  <span className="truncate">Aucun scan enregistré pour le moment.</span>
-                )}
-              </div>
+              {/* Ligne de statut condensée sur mobile (< lg), masquée en vue Édition pour gagner de la hauteur */}
+              {!isMobileDetailView && (
+                <div className="lg:hidden px-3 py-1.5 rounded-xl bg-foreground/5 border border-border/70 text-[11px] font-mono text-muted flex items-center gap-1.5 min-w-0 shrink-0">
+                  {lastScrapeHealth ? (
+                    <>
+                      <span
+                        className={`font-bold shrink-0 ${
+                          lastScrapeHealth.status === 'OK'
+                            ? 'text-accent'
+                            : lastScrapeHealth.status === 'CAPTCHA'
+                              ? 'text-lot'
+                              : 'text-negative'
+                        }`}
+                      >
+                        Statut {lastScrapeHealth.status}
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      <span className="truncate">
+                        {formatScrapeDate(lastScrapeHealth.completedAt)} ·{' '}
+                        {lastScrapeHealth.rawListingsFound} annonce
+                        {lastScrapeHealth.rawListingsFound > 1 ? 's' : ''}
+                      </span>
+                    </>
+                  ) : (
+                    <span className="truncate">Aucun scan enregistré pour le moment.</span>
+                  )}
+                </div>
+              )}
 
               {/* Bloc détaillé sur desktop (lg: et plus) */}
               <div className="hidden lg:flex p-3.5 rounded-xl bg-foreground/5 border border-border flex-wrap items-center justify-between gap-3 shrink-0">
@@ -832,7 +861,10 @@ function SalesValidationContent({
                   <h3 className="text-base font-bold text-foreground">
                     Aucune vente en attente dans le sas
                   </h3>
-                  <p className="text-xs text-muted">
+                  <p className="sm:hidden text-xs text-muted">
+                    Sync eBay automatique ou saisie manuelle.
+                  </p>
+                  <p className="hidden sm:block text-xs text-muted">
                     L&apos;extension Brave synchronise eBay FR automatiquement 1×/jour en arrière-plan
                     (ou à la demande depuis sa popup). Tu peux également enregistrer une transaction
                     via l&apos;onglet Ajout Manuel.
@@ -1090,40 +1122,55 @@ function SalesValidationContent({
                 </div>
 
                 {/* Bloc 2 : Sélection des cartes & Algorithme de pondération des lots */}
-                <div className="p-3.5 sm:p-5 rounded-2xl bg-foreground/5 border border-border space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
+                <div className="p-3.5 sm:p-5 rounded-2xl bg-foreground/5 border border-border space-y-3.5 sm:space-y-4">
+                  <div className="flex items-center sm:flex-wrap justify-between gap-2 border-b border-border pb-3">
                     <div className="min-w-0">
-                      <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
+                      <h3 className="text-sm font-bold text-foreground flex items-center gap-2 min-w-0">
                         <Layers className="w-4 h-4 text-lot shrink-0" aria-hidden="true" />
-                        <span>2. Cartes incluses &amp; Pondération au prorata des cotes</span>
+                        <span className="sm:hidden truncate">2. Cartes &amp; pondération</span>
+                        <span className="hidden sm:inline">
+                          2. Cartes incluses &amp; Pondération au prorata des cotes
+                        </span>
                       </h3>
-                      <p className="text-xs text-muted">
+                      <p className="hidden sm:block text-xs text-muted">
                         Si plusieurs cartes sont sélectionnées, le prix total du lot est réparti
                         automatiquement au prorata de leur cote actuelle respective.
                       </p>
                     </div>
 
                     <span
-                      className={`px-2.5 py-1 rounded-full text-xs font-bold whitespace-nowrap shrink-0 ${
+                      className={`px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full text-[11px] sm:text-xs font-bold whitespace-nowrap shrink-0 ${
                         weightingBreakdown.isLot
                           ? 'bg-lot/20 text-lot border border-lot/30'
                           : 'bg-accent/20 text-accent border border-accent/30'
                       }`}
                     >
-                      {weightingBreakdown.isLot ? 'Mode : LOT PONDÉRÉ' : 'Mode : VENTE UNITAIRE'}
+                      <span className="sm:hidden">
+                        {weightingBreakdown.isLot ? 'LOT' : 'UNITAIRE'}
+                      </span>
+                      <span className="hidden sm:inline">
+                        {weightingBreakdown.isLot ? 'Mode : LOT PONDÉRÉ' : 'Mode : VENTE UNITAIRE'}
+                      </span>
                     </span>
                   </div>
 
                   {/* Barre d'ajout de cartes au lot */}
                   <div className="space-y-2">
                     <div className="relative">
-                      <Search className="w-4 h-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2" />
+                      <Search
+                        className="w-4 h-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2"
+                        aria-hidden="true"
+                      />
                       <input
                         type="text"
                         aria-label="Rechercher une carte à ajouter à cette vente"
                         value={cardSearchQuery}
                         onChange={(e) => setCardSearchQuery(e.target.value)}
-                        placeholder="Rechercher une carte à ajouter à cette vente (ex: Lugia, 113/123, Ectoplasma...)"
+                        placeholder={
+                          isSmUp
+                            ? 'Rechercher une carte à ajouter à cette vente (ex: Lugia, 113/123, Ectoplasma...)'
+                            : 'Ajouter une carte au lot…'
+                        }
                         className="w-full pl-10 pr-4 py-2 rounded-xl bg-surface border border-border text-xs text-foreground placeholder-muted focus:outline-none focus:border-accent"
                       />
                     </div>
@@ -1176,7 +1223,7 @@ function SalesValidationContent({
                         {weightingBreakdown.items.map((item) => (
                           <div
                             key={item.card.id}
-                            className="p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                            className="p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3"
                           >
                             <div className="flex items-center gap-3 min-w-0">
                               <div className="min-w-0">
@@ -1184,11 +1231,30 @@ function SalesValidationContent({
                                   <span className="text-xs font-bold text-foreground truncate">
                                     {item.card.name}
                                   </span>
-                                  <span className="text-[10px] font-mono text-muted bg-foreground/10 px-1.5 py-0.5 rounded">
+                                  <span className="text-[10px] font-mono text-muted bg-foreground/10 px-1.5 py-0.5 rounded shrink-0">
                                     {item.card.card_number}
                                   </span>
                                 </div>
-                                <p className="text-[11px] text-muted">
+                                <p className="sm:hidden text-[11px] text-muted mt-0.5 flex items-center gap-1.5 whitespace-nowrap">
+                                  <span>
+                                    Cote :{' '}
+                                    <strong className="text-foreground font-mono tabular-nums whitespace-nowrap">
+                                      {item.refPrice.toLocaleString('fr-FR', {
+                                        minimumFractionDigits: 2,
+                                        maximumFractionDigits: 2,
+                                      })}
+                                      &nbsp;€
+                                    </strong>
+                                  </span>
+                                  <span aria-hidden="true">·</span>
+                                  <span>
+                                    Poids :{' '}
+                                    <strong className="text-lot font-mono tabular-nums whitespace-nowrap">
+                                      {item.weightPercent}&nbsp;%
+                                    </strong>
+                                  </span>
+                                </p>
+                                <p className="hidden sm:block text-[11px] text-muted">
                                   Cote de référence actuelle :{' '}
                                   <strong className="text-foreground">
                                     {item.refPrice.toFixed(2)} €
@@ -1201,39 +1267,44 @@ function SalesValidationContent({
                               </div>
                             </div>
 
-                            <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
-                              <div className="text-right">
+                            <div className="flex items-center justify-between sm:justify-end gap-2 sm:gap-3 shrink-0">
+                              <div className="flex items-center justify-between flex-1 sm:flex-initial sm:flex-col sm:items-end gap-2 sm:gap-0.5">
                                 <label
                                   htmlFor={`sale-card-price-${item.card.id}`}
-                                  className="block text-[10px] text-muted"
+                                  className="text-xs sm:text-[10px] font-medium sm:font-normal text-muted whitespace-nowrap"
                                 >
-                                  Prix attribué (€)
+                                  Prix attribué<span className="hidden sm:inline"> (€)</span>
                                 </label>
-                                <input
-                                  id={`sale-card-price-${item.card.id}`}
-                                  type="number"
-                                  step="0.01"
-                                  min="0"
-                                  value={
-                                    customOverrides[item.card.id] !== undefined
-                                      ? customOverrides[item.card.id]
-                                      : String(item.autoAllocatedPrice)
-                                  }
-                                  onChange={(e) =>
-                                    setCustomOverrides((prev) => ({
-                                      ...prev,
-                                      [item.card.id]: e.target.value,
-                                    }))
-                                  }
-                                  className="w-24 px-2.5 py-1 rounded-lg bg-foreground/5 border border-border text-right text-xs font-extrabold text-accent focus:outline-none focus:border-accent"
-                                />
+                                <div className="inline-flex items-center gap-1">
+                                  <input
+                                    id={`sale-card-price-${item.card.id}`}
+                                    type="number"
+                                    step="0.01"
+                                    min="0"
+                                    value={
+                                      customOverrides[item.card.id] !== undefined
+                                        ? customOverrides[item.card.id]
+                                        : String(item.autoAllocatedPrice)
+                                    }
+                                    onChange={(e) =>
+                                      setCustomOverrides((prev) => ({
+                                        ...prev,
+                                        [item.card.id]: e.target.value,
+                                      }))
+                                    }
+                                    className="w-24 px-2.5 py-1 rounded-lg bg-foreground/5 border border-border text-right text-xs font-extrabold font-mono tabular-nums text-accent focus:outline-none focus:border-accent"
+                                  />
+                                  <span className="sm:hidden text-xs font-semibold text-muted">
+                                    €
+                                  </span>
+                                </div>
                               </div>
 
                               <button
                                 type="button"
                                 onClick={() => handleToggleCard(item.card.id)}
                                 aria-label={`Retirer ${item.card.name} de la vente`}
-                                className="min-w-8 min-h-8 inline-flex items-center justify-center rounded-lg text-muted hover:text-negative hover:bg-foreground/10 active:scale-95 transition-all"
+                                className="min-w-8 min-h-8 inline-flex items-center justify-center rounded-lg text-muted hover:text-negative hover:bg-foreground/10 active:scale-95 transition-all shrink-0"
                                 title="Retirer cette carte de la vente"
                               >
                                 <Trash2 className="w-4 h-4" aria-hidden="true" />
@@ -1243,9 +1314,15 @@ function SalesValidationContent({
                         ))}
                       </div>
 
-                      {/* Option : Part hors-tracker (si le lot contient d'autres cartes Pokémon non suivies) */}
-                      <div className="p-3.5 rounded-xl bg-surface border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <div>
+                      {/* Option : Part hors-tracker (compact 1 ligne sur < sm, détaillé sur sm:) */}
+                      <div className="p-3 sm:p-3.5 rounded-xl bg-surface border border-border flex items-center justify-between gap-2 sm:gap-3">
+                        <label
+                          htmlFor="sale-external-ref-value"
+                          className="sm:hidden text-xs font-semibold text-foreground whitespace-nowrap"
+                        >
+                          Cartes hors-tracker (€)
+                        </label>
+                        <div className="hidden sm:block">
                           <p className="text-xs font-semibold text-foreground">
                             Ce lot contient-il d&apos;autres cartes hors des {cards.length} cartes suivies ?
                           </p>
@@ -1256,15 +1333,18 @@ function SalesValidationContent({
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
                           <input
+                            id="sale-external-ref-value"
                             type="number"
                             aria-label="Cote hors-tracker en euros"
                             step="0.5"
                             min="0"
                             value={externalCardsRefValueStr}
                             onChange={(e) => setExternalCardsRefValueStr(e.target.value)}
-                            className="w-24 px-2.5 py-1.5 rounded-lg bg-foreground/5 border border-border text-right text-xs font-bold text-foreground focus:outline-none focus:border-accent"
+                            className="w-24 px-2.5 py-1.5 rounded-lg bg-foreground/5 border border-border text-right text-xs font-bold font-mono tabular-nums text-foreground focus:outline-none focus:border-accent"
                           />
-                          <span className="text-xs text-muted">€ (Cote hors-tracker)</span>
+                          <span className="hidden sm:inline text-xs text-muted">
+                            € (Cote hors-tracker)
+                          </span>
                         </div>
                       </div>
 
@@ -1273,7 +1353,8 @@ function SalesValidationContent({
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-foreground inline-flex items-center gap-1.5 min-w-0">
                             <Sparkles className="w-3.5 h-3.5 text-accent shrink-0" aria-hidden="true" />
-                            <span>Valeur théorique totale du lot</span>
+                            <span className="sm:hidden">Cote théorique lot</span>
+                            <span className="hidden sm:inline">Valeur théorique totale du lot</span>
                           </span>
                           <strong className="text-foreground font-mono tabular-nums whitespace-nowrap shrink-0">
                             {weightingBreakdown.totalReferenceValue.toLocaleString('fr-FR', {
@@ -1285,7 +1366,8 @@ function SalesValidationContent({
                         </div>
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-foreground min-w-0">
-                            Total attribué aux cartes suivies
+                            <span className="sm:hidden">Attribué au tracker</span>
+                            <span className="hidden sm:inline">Total attribué aux cartes suivies</span>
                           </span>
                           <span className="inline-flex items-center gap-1 whitespace-nowrap shrink-0">
                             <strong className="text-accent font-mono tabular-nums whitespace-nowrap">

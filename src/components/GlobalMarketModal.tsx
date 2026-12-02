@@ -700,13 +700,21 @@ export default function GlobalMarketModal({ cards, onClose }: GlobalMarketModalP
           {/* Zone graphique */}
           <div className="p-3.5 sm:p-5 rounded-3xl bg-background/40 border border-border/50 space-y-3 overflow-x-hidden">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
+              <div className="space-y-1 sm:space-y-0.5">
                 <h3 className="text-xs sm:text-sm font-bold text-foreground">
                   Historique journalier · {activeMeta.label}
                 </h3>
-                <p className="text-[11px] text-muted">
+                <p className="hidden sm:block text-[11px] text-muted">
                   Moyenne glissante des 5 dernières ventes par carte (recalculée rétroactivement).
                 </p>
+                <div className="sm:hidden flex items-center gap-2 text-[11px] font-medium text-muted">
+                  <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                    <span
+                      className={`w-2 h-2 rounded-full inline-block shrink-0 ${activeMeta.dotClass}`}
+                    />
+                    Moy. glissante (5 ventes)
+                  </span>
+                </div>
               </div>
               {!isLoading && !error && visibleSeries.length > 0 && (
                 <span className="text-[11px] font-mono tabular-nums text-muted bg-surface/65 border border-border/60 px-2.5 py-1 rounded-full whitespace-nowrap">

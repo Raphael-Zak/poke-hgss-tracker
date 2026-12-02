@@ -1024,10 +1024,10 @@ export default function CardDetailsModal({
             <div className="p-4 sm:p-6 rounded-3xl bg-background/40 border border-legend/30 space-y-4">
               <div className="space-y-0.5">
                 <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
-                  <BookOpen className="w-4 h-4 text-legend shrink-0" />
+                  <BookOpen className="w-4 h-4 text-legend shrink-0" aria-hidden="true" />
                   Duo Légende assemblé · {card.set_name}
                 </h3>
-                <p className="text-xs text-muted">
+                <p className="hidden sm:block text-xs text-muted">
                   Clique sur l&apos;autre moitié pour consulter sa fiche et son historique.
                 </p>
               </div>
@@ -1158,16 +1158,33 @@ export default function CardDetailsModal({
           {/* Section 1 : Courbe d'évolution Recharts */}
           <div className="p-3.5 sm:p-6 rounded-3xl bg-background/40 border border-border/50 space-y-3 sm:space-y-4 overflow-x-hidden">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
+              <div className="space-y-1 sm:space-y-0.5">
                 <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
-                  <TrendingUp className="w-4 h-4 text-accent" />
-                  Courbe d&apos;évolution de la cote et des ventes ({chartData.length} point
-                  {chartData.length > 1 ? 's' : ''})
+                  <TrendingUp className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
+                  <span>
+                    <span className="sm:hidden">
+                      Évolution ({chartData.length} pt{chartData.length > 1 ? 's' : ''})
+                    </span>
+                    <span className="hidden sm:inline">
+                      Courbe d&apos;évolution de la cote et des ventes ({chartData.length} point
+                      {chartData.length > 1 ? 's' : ''})
+                    </span>
+                  </span>
                 </h3>
-                <p className="text-xs text-muted">
+                <p className="hidden sm:block text-xs text-muted">
                   La courbe émeraude représente la vente enregistrée et la ligne pointillée la moyenne
                   glissante.
                 </p>
+                <div className="sm:hidden flex items-center gap-3 text-[11px] font-medium text-muted">
+                  <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                    <span className="w-2 h-2 rounded-full bg-accent inline-block shrink-0" />
+                    Vente
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                    <span className="w-3.5 border-t-2 border-dashed border-average inline-block shrink-0" />
+                    Moyenne
+                  </span>
+                </div>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
