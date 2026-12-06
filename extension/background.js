@@ -265,7 +265,23 @@ function extractEbayPageData(maxItems) {
     const shippingText = shippingEl ? (shippingEl.textContent || '').trim() : null;
     const dateText = (dateEl?.textContent || '').trim();
     const conditionText = condEl ? (condEl.textContent || '').trim() : null;
-    const imageUrl = imgEl?.getAttribute('src') || imgEl?.getAttribute('data-src') || null;
+    const imageCandidates = [
+      imgEl?.getAttribute('data-src'),
+      imgEl?.getAttribute('data-defer-load'),
+      imgEl?.getAttribute('src'),
+      imgEl?.currentSrc,
+    ]
+      .map((u) => (typeof u === 'string' ? u.trim() : ''))
+      .filter(
+        (u) =>
+          /^https:\/\/[^\s"'<>]+$/i.test(u) &&
+          !/s_1x2\.gif/i.test(u) &&
+          !/ebaystatic\.com\/cr\/v\//i.test(u)
+      );
+    const imageUrl =
+      imageCandidates.find((u) => /^https:\/\/[^/]*ebayimg\.com\//i.test(u)) ||
+      imageCandidates[0] ||
+      null;
 
     listings.push({
       listingId,

@@ -158,7 +158,7 @@ export default function DashboardStats({ cards, onOpenGlobalHistory }: Dashboard
       <div className="pb-2.5 border-b border-border/60">
         <div className="flex items-center justify-between gap-2">
           <span className="text-[10px] font-bold uppercase tracking-wider text-accent truncate">
-            Valeur Totale · Master Set ({stats.totalCards})
+            Valeur Totale · Master Set
           </span>
           {onOpenGlobalHistory ? (
             <button
@@ -194,7 +194,7 @@ export default function DashboardStats({ cards, onOpenGlobalHistory }: Dashboard
           <div className="flex items-center gap-1 text-prime">
             <Sparkles className="w-3 h-3 shrink-0" />
             <span className="text-[10px] font-bold uppercase tracking-wider truncate">
-              Prime ({stats.primeTotal})
+              Prime
             </span>
           </div>
           <p className="text-base sm:text-lg font-extrabold font-mono tracking-tight text-prime whitespace-nowrap">
@@ -215,7 +215,7 @@ export default function DashboardStats({ cards, onOpenGlobalHistory }: Dashboard
           <div className="flex items-center gap-1 text-legend">
             <BookOpen className="w-3 h-3 shrink-0" />
             <span className="text-[10px] font-bold uppercase tracking-wider truncate">
-              Légende ({stats.legendeTotal})
+              Légende
             </span>
           </div>
           <p className="text-base sm:text-lg font-extrabold font-mono tracking-tight text-legend whitespace-nowrap">
@@ -238,7 +238,7 @@ export default function DashboardStats({ cards, onOpenGlobalHistory }: Dashboard
   return (
     <section
       aria-label="Tableau de bord financier et progression"
-      className="relative w-full max-w-none rounded-3xl mobile-landscape:rounded-2xl bg-surface/45 backdrop-blur-xl border border-border/60 px-4 py-3.5 md:px-8 md:py-7 mobile-landscape:px-4 mobile-landscape:py-2.5 overflow-hidden"
+      className="relative w-full max-w-none rounded-3xl mobile-landscape:rounded-2xl bg-surface/45 backdrop-blur-xl border border-border/60 px-4 py-3.5 md:px-8 md:py-5 mobile-landscape:px-4 mobile-landscape:py-2.5 overflow-hidden"
     >
       {/* Halos d'ambiance organiques subtils */}
       <div
@@ -369,15 +369,6 @@ export default function DashboardStats({ cards, onOpenGlobalHistory }: Dashboard
                         )}
                       </div>
                     </div>
-
-                    <div className="flex items-center justify-between gap-2 text-xs text-muted">
-                      <span className="truncate">
-                        Reste à acquérir ({stats.missingCount} cartes)
-                      </span>
-                      <span className="font-semibold font-mono text-foreground shrink-0 whitespace-nowrap">
-                        <AnimatedCounter value={stats.remainingBudget} decimals={2} suffix=" €" />
-                      </span>
-                    </div>
                   </div>
 
                   {/* 3 barres de progression */}
@@ -392,6 +383,12 @@ export default function DashboardStats({ cards, onOpenGlobalHistory }: Dashboard
                           {stats.ownedCount} / {stats.totalCards}
                           <span className="text-muted font-normal"> · </span>
                           <span className="text-accent">{stats.globalPercent}%</span>
+                          {stats.remainingBudget > 0 && (
+                            <span className="font-normal text-muted">
+                              {' · Reste '}
+                              <AnimatedCounter value={stats.remainingBudget} decimals={2} suffix=" €" />
+                            </span>
+                          )}
                         </span>
                       </div>
                       <div className="h-1.5 w-full rounded-full bg-foreground/10 overflow-hidden">
@@ -448,14 +445,14 @@ export default function DashboardStats({ cards, onOpenGlobalHistory }: Dashboard
           </div>
 
           {/* Desktop (md: et plus, hors paysage mobile) : Tableau de bord Admin complet toujours déplié */}
-          <div className="hidden md:block mobile-landscape:hidden relative space-y-6">
+          <div className="hidden md:block mobile-landscape:hidden relative space-y-4">
           {/* Bandeau supérieur : Hero Master Set + 3 KPIs Privés avec séparateurs hairlines 1x4 (mobile), 2x2 (md/lg) et 4x1 (xl) */}
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-12">
             {/* Colonne 1 : Hero Valeur Totale Estimée + Sous-totaux Prime / Légende */}
             <div className="xl:col-span-3 pb-5 md:pb-6 xl:pb-0 md:pr-6 border-b xl:border-b-0 md:border-r border-border/60 flex flex-col justify-between space-y-3 min-w-0">
               <div>
                 <span className="text-[11px] font-bold uppercase tracking-wider text-accent block truncate">
-                  Valeur Totale Estimée • Master Set ({stats.totalCards})
+                  Valeur Totale Estimée • Master Set
                 </span>
                 <div className="mt-1.5 flex items-center justify-between gap-2 flex-wrap">
                   <p className="text-2xl sm:text-3xl 2xl:text-4xl font-extrabold font-mono tracking-tight text-foreground whitespace-nowrap">
@@ -479,7 +476,7 @@ export default function DashboardStats({ cards, onOpenGlobalHistory }: Dashboard
               <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs">
                 <span className="inline-flex items-center gap-1 text-prime font-medium whitespace-nowrap">
                   <Sparkles className="w-3 h-3 shrink-0" />
-                  <span>Prime ({stats.primeTotal}) :</span>
+                  <span>Prime :</span>
                   <strong className="font-mono font-bold">
                     <AnimatedCounter value={stats.primeMarketValue} decimals={2} suffix=" €" />
                   </strong>
@@ -487,17 +484,10 @@ export default function DashboardStats({ cards, onOpenGlobalHistory }: Dashboard
                 <span className="text-border">·</span>
                 <span className="inline-flex items-center gap-1 text-legend font-medium whitespace-nowrap">
                   <BookOpen className="w-3 h-3 shrink-0" />
-                  <span>Légende ({stats.legendeTotal}) :</span>
+                  <span>Légende :</span>
                   <strong className="font-mono font-bold">
                     <AnimatedCounter value={stats.legendeMarketValue} decimals={2} suffix=" €" />
                   </strong>
-                </span>
-              </div>
-
-              <div className="pt-2 border-t border-border/50 flex items-center justify-between gap-2 text-xs text-muted">
-                <span className="truncate">Reste à acquérir ({stats.missingCount} cartes)</span>
-                <span className="font-semibold font-mono text-foreground shrink-0 whitespace-nowrap">
-                  <AnimatedCounter value={stats.remainingBudget} decimals={2} suffix=" €" />
                 </span>
               </div>
             </div>
@@ -545,13 +535,6 @@ export default function DashboardStats({ cards, onOpenGlobalHistory }: Dashboard
                   </strong>
                 </span>
               </div>
-
-              <div className="pt-2 border-t border-border/50 flex items-center justify-between gap-2 text-xs text-muted">
-                <span className="truncate">Cartes possédées</span>
-                <span className="font-semibold font-mono text-foreground shrink-0 whitespace-nowrap">
-                  <AnimatedCounter value={stats.ownedCount} /> / {stats.totalCards}
-                </span>
-              </div>
             </div>
 
             {/* Colonne 3 : Coût Total Investi + Sous-ligne répartition Prime / Légende */}
@@ -582,13 +565,6 @@ export default function DashboardStats({ cards, onOpenGlobalHistory }: Dashboard
                   <strong className="font-mono font-bold">
                     <AnimatedCounter value={stats.investedLegende} decimals={2} suffix=" €" />
                   </strong>
-                </span>
-              </div>
-
-              <div className="pt-2 border-t border-border/50 flex items-center justify-between gap-2 text-xs text-muted">
-                <span className="truncate">Cartes cotées</span>
-                <span className="font-semibold font-mono text-foreground shrink-0 whitespace-nowrap">
-                  <AnimatedCounter value={stats.pricedOwnedCount} /> / {stats.ownedCount}
                 </span>
               </div>
             </div>
@@ -645,19 +621,11 @@ export default function DashboardStats({ cards, onOpenGlobalHistory }: Dashboard
                   Plus/Moins-value sur portefeuille
                 </span>
               </div>
-
-              <div className="pt-2 border-t border-border/50 flex items-center justify-between gap-2 text-xs text-muted">
-                <span className="truncate">Base de calcul</span>
-                <span className="font-semibold font-mono text-foreground shrink-0 whitespace-nowrap">
-                  {stats.pricedOwnedCount} carte{stats.pricedOwnedCount > 1 ? 's' : ''} cotée
-                  {stats.pricedOwnedCount > 1 ? 's' : ''}
-                </span>
-              </div>
             </div>
           </div>
 
           {/* Bande horizontale légère des 3 jauges Master Set */}
-          <div className="pt-5 border-t border-border/60 grid grid-cols-1 lg:grid-cols-3 divide-y lg:divide-y-0 lg:divide-x divide-border/60">
+          <div className="pt-4 border-t border-border/60 grid grid-cols-1 lg:grid-cols-3 divide-y lg:divide-y-0 lg:divide-x divide-border/60">
             {/* Jauge Globale */}
             <div className="space-y-2 pb-4 lg:pb-0 lg:pr-7">
               <div className="flex items-center justify-between gap-2">
@@ -672,6 +640,12 @@ export default function DashboardStats({ cards, onOpenGlobalHistory }: Dashboard
                   <span className="text-accent font-bold">
                     <AnimatedCounter value={stats.globalPercent} suffix="%" />
                   </span>
+                  {stats.remainingBudget > 0 && (
+                    <span className="text-xs font-normal text-muted">
+                      {' · Reste '}
+                      <AnimatedCounter value={stats.remainingBudget} decimals={2} suffix=" €" />
+                    </span>
+                  )}
                 </span>
               </div>
               <div className="h-2 w-full rounded-full bg-foreground/10 overflow-hidden">

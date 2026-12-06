@@ -8,12 +8,10 @@ import { getCardImageFallbackChain } from '@/lib/card-images';
 import {
   CheckCircle2,
   CircleDashed,
-  ArrowUp,
-  ArrowDown,
   Sparkles,
+  BookOpen,
   Edit3,
   PlusCircle,
-  LineChart,
   TrendingUp,
   TrendingDown,
 } from 'lucide-react';
@@ -24,6 +22,18 @@ interface CardItemProps {
   isAdmin?: boolean;
   onEdit?: (card: CardWithCollection) => void;
   onViewDetails?: (card: CardWithCollection) => void;
+}
+
+/**
+ * Nettoie le titre pour la grille : retire toute mention entre parenthèses et « Légende ».
+ */
+function getGridDisplayName(name: string): string {
+  const cleaned = name
+    .replace(/\s*\([^)]*\)/g, '')
+    .replace(/\s*L[ée]gende\b/gi, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+  return cleaned || name;
 }
 
 /**
@@ -96,9 +106,7 @@ export default function CardItem({
 
   const isLegendWithHalf =
     card.category === 'LEGENDE' && (card.legend_half === 'HAUT' || card.legend_half === 'BAS');
-  const mobileDisplayName = isLegendWithHalf
-    ? card.name.replace(/\s*L[ée]gende\s*(?:\((?:Haut|Bas)\))?\s*$/i, '').trim() || card.name
-    : card.name;
+  const gridDisplayName = getGridDisplayName(card.name);
 
   return (
     <article className="card-grid-item group relative isolate flex flex-col min-w-0">
@@ -143,7 +151,7 @@ export default function CardItem({
           className="text-[11px] font-medium text-foreground group-hover:text-accent transition-colors cursor-pointer flex items-center gap-1 min-w-0"
         >
           <span className="truncate" aria-hidden={isLegendWithHalf ? true : undefined}>
-            {mobileDisplayName}
+            {gridDisplayName}
           </span>
           {isLegendWithHalf && (
             <>
@@ -206,7 +214,7 @@ export default function CardItem({
             onClick={() => onViewDetails?.(card)}
             className="font-bold text-sm text-foreground group-hover:text-accent transition-colors truncate min-w-0 flex-1 cursor-pointer"
           >
-            {card.name}
+            {gridDisplayName}
           </h3>
           <div className="flex items-center gap-1 shrink-0 whitespace-nowrap">
             <span className="font-mono tabular-nums text-sm font-extrabold text-accent whitespace-nowrap">
@@ -235,50 +243,47 @@ export default function CardItem({
         <div className="flex items-center justify-between gap-2 min-w-0">
           <div className="flex items-center gap-1.5 min-w-0 flex-1 overflow-hidden">
             {card.category === 'PRIME' ? (
-              <span className="hidden sm:inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-prime/15 text-prime border border-prime/25 shrink-0 whitespace-nowrap">
-                <Sparkles className="w-2.5 h-2.5 shrink-0" />
-                Prime
+              <span
+                className="hidden sm:inline-flex items-center text-prime shrink-0"
+                title="Prime"
+              >
+                <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span className="sr-only">Prime</span>
               </span>
             ) : (
-              <span className="hidden sm:inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-legend/15 text-legend border border-legend/25 shrink-0 whitespace-nowrap">
+              <span
+                className="hidden sm:inline-flex items-center gap-1 text-legend shrink-0"
+                title="Légende"
+              >
+                <BookOpen className="w-3.5 h-3.5 text-legend shrink-0" aria-hidden="true" />
                 {card.legend_half === 'HAUT' ? (
-                  <>
-                    Légende
-                    <ArrowUp className="w-2.5 h-2.5 text-accent-tertiary shrink-0" />
-                  </>
+                  <span
+                    aria-hidden="true"
+                    className="text-[11px] font-bold leading-none text-accent-tertiary"
+                  >
+                    ↑
+                  </span>
                 ) : card.legend_half === 'BAS' ? (
-                  <>
-                    Légende
-                    <ArrowDown className="w-2.5 h-2.5 text-accent-secondary shrink-0" />
-                  </>
-                ) : (
-                  'Légende'
-                )}
+                  <span
+                    aria-hidden="true"
+                    className="text-[11px] font-bold leading-none text-accent-secondary"
+                  >
+                    ↓
+                  </span>
+                ) : null}
+                <span className="sr-only">
+                  Légende{card.legend_half === 'HAUT' ? ' (Haut)' : card.legend_half === 'BAS' ? ' (Bas)' : ''}
+                </span>
               </span>
             )}
 
-            <span className="text-[11px] text-muted truncate min-w-0">
-              <span className="font-mono font-semibold text-foreground/80 whitespace-nowrap">
-                {card.card_number}
-              </span>{' '}
-              <span>• {card.set_name}</span>
+            <span className="font-mono text-[11px] font-semibold text-foreground/80 whitespace-nowrap">
+              {card.card_number}
             </span>
           </div>
 
           {/* Actions compactes à droite : Historique/Graphique + Statut Possédé / Édition Admin */}
           <div className="flex items-center gap-1.5 shrink-0">
-            {onViewDetails && (
-              <button
-                type="button"
-                onClick={() => onViewDetails(card)}
-                title={`Cote & Historique (${salesCount} vente${salesCount > 1 ? 's' : ''})`}
-                aria-label={`Voir la cote et l'historique de ${card.name}`}
-                className="hidden sm:inline-flex items-center justify-center min-w-6 min-h-6 p-1 rounded-lg text-muted hover:text-accent hover:bg-foreground/10 active:scale-95 transition-all shrink-0"
-              >
-                <LineChart className="w-3.5 h-3.5" aria-hidden="true" />
-              </button>
-            )}
-
             {isAdmin && onEdit ? (
               <button
                 type="button"

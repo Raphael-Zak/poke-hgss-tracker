@@ -28,6 +28,7 @@ import {
   PlusCircle,
   ArrowUpDown,
   ArrowLeft,
+  ZoomIn,
 } from 'lucide-react';
 
 interface SalesValidationModalProps {
@@ -130,6 +131,64 @@ function formatPendingSaleDate(sale: PendingScrapedSale): string {
     return new Date(createdTs).toLocaleDateString('fr-FR');
   }
   return 'Date inconnue';
+}
+
+const PRICE_DEVIATION_THRESHOLD_PCT = 35;
+
+function computePriceDeviation(
+  price: number,
+  refSum: number
+): { diffPct: number; isOverpriced: boolean; label: string } | null {
+  if (!(price > 0 && refSum > 0)) return null;
+  const diffPct = Math.round(((price - refSum) / refSum) * 100);
+  if (Math.abs(diffPct) < PRICE_DEVIATION_THRESHOLD_PCT) return null;
+  return {
+    diffPct,
+    isOverpriced: diffPct > 0,
+    label: diffPct > 0 ? `+${diffPct}\u00A0%` : `${diffPct}\u00A0%`,
+  };
+}
+
+function isValidHttpsImageUrl(url?: string | null): url is string {
+  return typeof url === 'string' && /^https:\/\//i.test(url);
+}
+
+function getEbayPreviewImageCandidates(url: string): string[] {
+  if (!/^https:\/\/i\.ebayimg\.com\//i.test(url)) return [url];
+  const candidates: string[] = [];
+  const suffixRegex = /\/s-l\d+(\.[a-z0-9]+(?:\?.*)?)$/i;
+  if (suffixRegex.test(url)) {
+    const l1600 = url.replace(suffixRegex, '/s-l1600$1');
+    const l800 = url.replace(suffixRegex, '/s-l800$1');
+    if (l1600 !== url) candidates.push(l1600);
+    if (l800 !== url && l800 !== l1600) candidates.push(l800);
+  }
+  candidates.push(url);
+  return candidates;
+}
+
+function PriceDeviationBadge({
+  deviation,
+}: {
+  deviation: { isOverpriced: boolean; label: string } | null;
+}) {
+  if (!deviation) return null;
+  return (
+    <span
+      title={
+        deviation.isOverpriced
+          ? 'Prix de l\u2019annonce nettement au-dessus de la cote de référence'
+          : 'Prix de l\u2019annonce nettement en dessous de la cote de référence'
+      }
+      className={`px-1.5 py-0.5 rounded text-[10px] font-bold font-mono tabular-nums whitespace-nowrap shrink-0 border ${
+        deviation.isOverpriced
+          ? 'text-negative bg-negative/15 border-negative/30'
+          : 'text-accent bg-accent/15 border-accent/30'
+      }`}
+    >
+      {deviation.label}
+    </span>
+  );
 }
 
 interface ScrapeHealthSnapshot {
@@ -264,6 +323,8 @@ function SalesValidationContent({
   const [externalCardsRefValueStr, setExternalCardsRefValueStr] = useState('0');
   const [customOverrides, setCustomOverrides] = useState<Record<string, string>>({});
   const [cardSearchQuery, setCardSearchQuery] = useState('');
+  const [failedImageUrls, setFailedImageUrls] = useState<Record<string, true>>({});
+  const [isImageLightboxOpen, setIsImageLightboxOpen] = useState(false);
 
   // Feedback UI & état de synchronisation extension Brave
   const [submitting, setSubmitting] = useState(false);
@@ -281,11 +342,18 @@ function SalesValidationContent({
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        if (isImageLightboxOpen) {
+          e.stopPropagation();
+          setIsImageLightboxOpen(false);
+          return;
+        }
+        onClose();
+      }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onClose]);
+  }, [onClose, isImageLightboxOpen]);
 
   const cardsMap = useMemo(() => {
     const map = new Map<string, CardWithCollection>();
@@ -548,6 +616,29 @@ function SalesValidationContent({
     selectedPendingSale,
   ]);
 
+  const markImageAsFailed = useCallback((url: string) => {
+    setFailedImageUrls((prev) => (prev[url] ? prev : { ...prev, [url]: true }));
+  }, []);
+
+  const selectedSaleDeviation =
+    activeTab === 'PENDING_QUEUE' && selectedPendingSale
+      ? computePriceDeviation(
+          weightingBreakdown.totalLotPrice,
+          weightingBreakdown.totalReferenceValue
+        )
+      : null;
+
+  const selectedSaleRawImageUrl =
+    activeTab === 'PENDING_QUEUE' && isValidHttpsImageUrl(selectedPendingSale?.image_url)
+      ? selectedPendingSale.image_url
+      : null;
+
+  const selectedSalePreviewUrl = useMemo(() => {
+    if (!selectedSaleRawImageUrl) return null;
+    const candidates = getEbayPreviewImageCandidates(selectedSaleRawImageUrl);
+    return candidates.find((candidate) => !failedImageUrls[candidate]) ?? null;
+  }, [selectedSaleRawImageUrl, failedImageUrls]);
+
   const filteredSearchCards = useMemo(() => {
     const q = cardSearchQuery.trim().toLowerCase();
     return cards
@@ -691,7 +782,7 @@ function SalesValidationContent({
         role="dialog"
         aria-modal="true"
         aria-labelledby="sales-validation-modal-title"
-        className="modal-panel-enter glass-panel relative w-full max-w-6xl rounded-2xl sm:rounded-3xl border border-border/60 my-auto h-[95dvh] max-h-[95dvh] lg:h-auto lg:max-h-[min(92vh,1050px)] mobile-landscape:h-[96dvh] mobile-landscape:max-h-[96dvh] flex flex-col overflow-hidden"
+        className="modal-panel-enter glass-panel relative w-full lg:w-[95vw] max-w-[1440px] rounded-2xl sm:rounded-3xl border border-border/60 my-auto h-[95dvh] max-h-[95dvh] lg:h-auto lg:max-h-[min(80vh,760px)] mobile-landscape:h-[96dvh] mobile-landscape:max-h-[96dvh] flex flex-col overflow-hidden"
       >
         {/* Barre supérieure de la modale */}
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5 lg:gap-4 px-3 py-2.5 sm:px-5 sm:py-4 lg:p-6 mobile-landscape:px-3 mobile-landscape:py-2 border-b border-border/50 bg-surface/40 shrink-0">
@@ -817,45 +908,32 @@ function SalesValidationContent({
                 </div>
               )}
 
-              {/* Bloc détaillé sur desktop (lg: et plus) */}
-              <div className="hidden lg:flex p-3.5 rounded-xl bg-foreground/5 border border-border flex-wrap items-center justify-between gap-3 shrink-0">
-                <div className="text-xs text-foreground space-y-1">
-                  <div>
-                    <strong className="text-foreground">
-                      Synchronisation eBay FR (Extension Brave)
-                    </strong>{' '}
-                    — Le scan tourne automatiquement 1×/jour en arrière-plan depuis l&apos;extension
-                    Brave (ou à la demande depuis sa popup) et exclut les cartes gradées, les mauvais
-                    états ainsi que les rééditions 30 ans mal classées.
-                  </div>
-                  {lastScrapeHealth ? (
-                    <p className="text-[11px] text-muted font-mono flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
-                      <span>
-                        Dernier scan : {formatScrapeDate(lastScrapeHealth.completedAt)} ·{' '}
-                        {lastScrapeHealth.cardsScanned} carte
-                        {lastScrapeHealth.cardsScanned > 1 ? 's' : ''} ·{' '}
-                        {lastScrapeHealth.rawListingsFound} annonce
-                        {lastScrapeHealth.rawListingsFound > 1 ? 's' : ''} analysée
-                        {lastScrapeHealth.rawListingsFound > 1 ? 's' : ''} ·
-                      </span>
-                      <span
-                        className={`font-bold ${
-                          lastScrapeHealth.status === 'OK'
-                            ? 'text-accent'
-                            : lastScrapeHealth.status === 'CAPTCHA'
-                              ? 'text-lot'
-                              : 'text-negative'
-                        }`}
-                      >
-                        Statut {lastScrapeHealth.status}
-                      </span>
-                    </p>
-                  ) : (
-                    <p className="text-[11px] text-muted font-mono">
-                      Aucun scan enregistré pour le moment.
-                    </p>
-                  )}
-                </div>
+              {/* Ligne de statut sobre unique sur desktop (lg: et plus) */}
+              <div className="hidden lg:flex px-3.5 py-2 rounded-xl bg-foreground/5 border border-border items-center shrink-0">
+                {lastScrapeHealth ? (
+                  <p className="text-[11px] text-muted font-mono flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                    <span>
+                      Dernier scan : {formatScrapeDate(lastScrapeHealth.completedAt)} ·{' '}
+                      {lastScrapeHealth.cardsScanned} carte
+                      {lastScrapeHealth.cardsScanned > 1 ? 's' : ''} ·{' '}
+                      {lastScrapeHealth.rawListingsFound} annonce
+                      {lastScrapeHealth.rawListingsFound > 1 ? 's' : ''} ·
+                    </span>
+                    <span
+                      className={`font-bold ${
+                        lastScrapeHealth.status === 'OK'
+                          ? 'text-accent'
+                          : lastScrapeHealth.status === 'CAPTCHA'
+                            ? 'text-lot'
+                            : 'text-negative'
+                      }`}
+                    >
+                      Statut {lastScrapeHealth.status}
+                    </span>
+                  </p>
+                ) : (
+                  <p className="text-[11px] text-muted font-mono">Aucun scan enregistré pour le moment.</p>
+                )}
               </div>
             </>
           )}
@@ -919,6 +997,18 @@ function SalesValidationContent({
                   <div className="space-y-2.5 flex-1 overflow-y-auto overscroll-contain min-h-0 pr-0.5 lg:pr-1">
                     {sortedPendingSales.map((sale) => {
                       const isSelected = sale.id === selectedSaleId;
+                      const listRefSum = (sale.matched_card_ids || []).reduce(
+                        (sum, id) => sum + Number(cardsMap.get(id)?.current_market_price || 0),
+                        0
+                      );
+                      const listDeviation = computePriceDeviation(
+                        Number(sale.total_price),
+                        listRefSum
+                      );
+                      const listImageUrl =
+                        isValidHttpsImageUrl(sale.image_url) && !failedImageUrls[sale.image_url]
+                          ? sale.image_url
+                          : null;
                       return (
                         <button
                           key={sale.id}
@@ -944,14 +1034,30 @@ function SalesValidationContent({
                                 ? `LOT (${sale.matched_card_ids?.length || 0} cartes)`
                                 : 'UNITAIRE'}
                             </span>
-                            <span className="text-sm font-black font-mono tabular-nums text-accent whitespace-nowrap">
-                              {Number(sale.total_price).toFixed(2)}&nbsp;€
+                            <span className="inline-flex items-center gap-1.5 shrink-0">
+                              <PriceDeviationBadge deviation={listDeviation} />
+                              <span className="text-sm font-black font-mono tabular-nums text-accent whitespace-nowrap">
+                                {Number(sale.total_price).toFixed(2)}&nbsp;€
+                              </span>
                             </span>
                           </div>
 
-                          <p className="text-xs font-semibold text-foreground line-clamp-2">
-                            {sale.title}
-                          </p>
+                          <div className="flex items-start gap-2.5 min-w-0">
+                            {listImageUrl && (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={listImageUrl}
+                                alt=""
+                                loading="lazy"
+                                referrerPolicy="no-referrer"
+                                onError={() => markImageAsFailed(listImageUrl)}
+                                className="w-12 h-12 rounded-lg object-cover border border-border/70 bg-surface shrink-0"
+                              />
+                            )}
+                            <p className="text-xs font-semibold text-foreground line-clamp-2 min-w-0">
+                              {sale.title}
+                            </p>
+                          </div>
 
                           <div className="flex items-center justify-between gap-2 text-[11px] text-muted">
                             <span className="whitespace-nowrap">{formatPendingSaleDate(sale)}</span>
@@ -1005,9 +1111,12 @@ function SalesValidationContent({
                 {/* Bloc 1 : Métadonnées de la vente */}
                 <div className="p-3.5 sm:p-5 rounded-2xl bg-foreground/5 border border-border space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
-                    <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
+                    <h3 className="text-sm font-bold text-foreground flex items-center gap-2 flex-wrap">
                       <Tag className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
                       <span>1. Informations de la transaction</span>
+                      {activeTab === 'PENDING_QUEUE' && (
+                        <PriceDeviationBadge deviation={selectedSaleDeviation} />
+                      )}
                     </h3>
                     {sourceUrl && (
                       <a
@@ -1024,7 +1133,40 @@ function SalesValidationContent({
                     )}
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-4">
+                  <div
+                    className={
+                      selectedSalePreviewUrl
+                        ? 'flex flex-col md:flex-row items-start gap-4 sm:gap-5'
+                        : undefined
+                    }
+                  >
+                    {selectedSalePreviewUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setIsImageLightboxOpen(true)}
+                        title="Agrandir l'aperçu photo"
+                        aria-label="Agrandir l'aperçu photo de l'annonce"
+                        className="group relative w-full md:w-32 lg:w-36 h-36 max-h-40 shrink-0 flex items-center justify-center rounded-2xl border border-border/60 bg-background/40 p-1.5 hover:border-accent/70 cursor-zoom-in transition-colors"
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={selectedSalePreviewUrl}
+                          alt={saleTitle || selectedPendingSale?.title || "Aperçu de l'annonce"}
+                          loading="lazy"
+                          referrerPolicy="no-referrer"
+                          onError={() => markImageAsFailed(selectedSalePreviewUrl)}
+                          className="w-full h-full object-contain rounded-xl"
+                        />
+                        <span
+                          aria-hidden="true"
+                          className="pointer-events-none absolute bottom-1.5 right-1.5 inline-flex items-center justify-center w-7 h-7 rounded-lg glass-panel border border-border/70 text-foreground opacity-80 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity shadow-md"
+                        >
+                          <ZoomIn className="w-3.5 h-3.5 text-accent" />
+                        </span>
+                      </button>
+                    )}
+
+                    <div className="flex-1 min-w-0 w-full grid grid-cols-1 sm:grid-cols-12 gap-4">
                     <div className="sm:col-span-8">
                       <label
                         htmlFor="sale-title"
@@ -1127,6 +1269,7 @@ function SalesValidationContent({
                         />
                       </div>
                     )}
+                    </div>
                   </div>
                 </div>
 
@@ -1136,17 +1279,8 @@ function SalesValidationContent({
                     <div className="min-w-0">
                       <h3 className="text-sm font-bold text-foreground flex items-center gap-2 min-w-0">
                         <Layers className="w-4 h-4 text-lot shrink-0" aria-hidden="true" />
-                        <span className="sm:hidden mobile-landscape:inline truncate">
-                          2. Cartes &amp; pondération
-                        </span>
-                        <span className="hidden sm:inline mobile-landscape:hidden">
-                          2. Cartes incluses &amp; Pondération au prorata des cotes
-                        </span>
+                        <span className="truncate">2. Cartes &amp; pondération</span>
                       </h3>
-                      <p className="hidden sm:block mobile-landscape:hidden text-xs text-muted">
-                        Si plusieurs cartes sont sélectionnées, le prix total du lot est réparti
-                        automatiquement au prorata de leur cote actuelle respective.
-                      </p>
                     </div>
 
                     <span
@@ -1329,19 +1463,10 @@ function SalesValidationContent({
                       <div className="p-3 sm:p-3.5 mobile-landscape:p-2.5 rounded-xl bg-surface border border-border flex items-center justify-between gap-2 sm:gap-3">
                         <label
                           htmlFor="sale-external-ref-value"
-                          className="sm:hidden mobile-landscape:inline text-xs font-semibold text-foreground whitespace-nowrap"
+                          className="text-xs font-semibold text-foreground whitespace-nowrap"
                         >
                           Cartes hors-tracker (€)
                         </label>
-                        <div className="hidden sm:block mobile-landscape:hidden">
-                          <p className="text-xs font-semibold text-foreground">
-                            Ce lot contient-il d&apos;autres cartes hors des {cards.length} cartes suivies ?
-                          </p>
-                          <p className="text-[11px] text-muted">
-                            Indique la valeur marchande estimée des cartes hors-tracker pour qu&apos;elles
-                            absorbent leur part proportionnelle du prix du lot.
-                          </p>
-                        </div>
                         <div className="flex items-center gap-2 shrink-0">
                           <input
                             id="sale-external-ref-value"
@@ -1353,9 +1478,6 @@ function SalesValidationContent({
                             onChange={(e) => setExternalCardsRefValueStr(e.target.value)}
                             className="w-24 px-2.5 py-1.5 rounded-lg bg-foreground/5 border border-border text-right text-xs font-bold font-mono tabular-nums text-foreground focus:outline-none focus:border-accent"
                           />
-                          <span className="hidden sm:inline mobile-landscape:hidden text-xs text-muted">
-                            € (Cote hors-tracker)
-                          </span>
                         </div>
                       </div>
 
@@ -1460,6 +1582,50 @@ function SalesValidationContent({
           )}
         </div>
       </div>
+
+      {/* Lightbox plein écran sur l'aperçu photo eBay */}
+      {isImageLightboxOpen && selectedSalePreviewUrl && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Aperçu agrandi de l'annonce"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setIsImageLightboxOpen(false);
+          }}
+          className="modal-backdrop-enter fixed inset-0 z-[60] bg-background/85 backdrop-blur-md flex items-center justify-center p-4 sm:p-6"
+        >
+          <div className="fixed top-4 right-4 flex items-center gap-2 z-10">
+            {(sourceUrl || selectedPendingSale?.item_url) && (
+              <a
+                href={sourceUrl || selectedPendingSale?.item_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="glass-panel min-h-10 px-3.5 py-2 rounded-xl border border-border/70 text-xs font-semibold text-accent hover:border-accent/60 inline-flex items-center gap-1.5 transition-all"
+              >
+                <span>Voir l&apos;annonce originale</span>
+                <ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              </a>
+            )}
+            <button
+              type="button"
+              onClick={() => setIsImageLightboxOpen(false)}
+              aria-label="Fermer l'aperçu agrandi"
+              className="glass-panel min-w-10 min-h-10 inline-flex items-center justify-center rounded-xl border border-border/70 text-foreground hover:text-accent hover:border-accent/60 active:scale-95 transition-all"
+            >
+              <X className="w-5 h-5" aria-hidden="true" />
+            </button>
+          </div>
+
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={selectedSalePreviewUrl}
+            alt={saleTitle || selectedPendingSale?.title || "Aperçu agrandi de l'annonce"}
+            referrerPolicy="no-referrer"
+            onError={() => markImageAsFailed(selectedSalePreviewUrl)}
+            className="modal-panel-enter max-h-[85vh] max-w-[90vw] object-contain rounded-2xl border border-border/70 bg-surface shadow-2xl"
+          />
+        </div>
+      )}
     </div>
   );
 }

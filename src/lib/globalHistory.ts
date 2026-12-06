@@ -122,8 +122,34 @@ function formatDayFullFr(dayIso: string): string {
   });
 }
 
-function roundCurrency(value: number): number {
-  return Number(value.toFixed(2));
+function toCents(value: number): number {
+  return Math.round((value + Number.EPSILON) * 100);
+}
+
+/**
+ * Reproduit exactement `ROUND(AVG(price)::numeric, 2)` de PostgreSQL (arrondi demi-centime
+ * vers le haut sur arithmétique décimale exacte, sans erreur flottante IEEE 754).
+ */
+function avgCentsRoundHalfUp(centsQueue: number[]): number {
+  const n = centsQueue.length;
+  if (n === 0) return 0;
+  const sumCents = centsQueue.reduce((sum, c) => sum + c, 0);
+  if (sumCents >= 0) {
+    return Math.floor((2 * sumCents + n) / (2 * n));
+  }
+  return -Math.floor((2 * Math.abs(sumCents) + n) / (2 * n));
+}
+
+function compareCreatedAt(a?: string, b?: string): number {
+  if (!a && !b) return 0;
+  if (!a) return -1;
+  if (!b) return 1;
+  const tsA = Date.parse(a);
+  const tsB = Date.parse(b);
+  if (!isNaN(tsA) && !isNaN(tsB) && tsA !== tsB) {
+    return tsA - tsB;
+  }
+  return a.localeCompare(b);
 }
 
 /**
@@ -152,6 +178,7 @@ export function buildGlobalMarketSeries(
         ...row,
         dayIso,
         numericPrice: Number(row.price),
+        priceCents: toCents(Number(row.price)),
       };
     })
     .filter((row): row is NonNullable<typeof row> => row !== null && !isNaN(row.numericPrice))
@@ -160,25 +187,25 @@ export function buildGlobalMarketSeries(
       if (dayCmp !== 0) return dayCmp;
       const saleCmp = a.sale_date.localeCompare(b.sale_date);
       if (saleCmp !== 0) return saleCmp;
-      return (a.created_at || '').localeCompare(b.created_at || '');
+      return compareCreatedAt(a.created_at, b.created_at);
     });
 
-  // Calcul des totaux de référence initiaux (basés sur initial_price de chaque carte)
-  let initialTotal = 0;
-  let initialPrime = 0;
-  let initialLegend = 0;
-  let initialOwned = 0;
+  // Calcul des totaux de référence initiaux en centimes entiers (basés sur initial_price de chaque carte)
+  let initialTotalCents = 0;
+  let initialPrimeCents = 0;
+  let initialLegendCents = 0;
+  let initialOwnedCents = 0;
 
   for (const card of cards) {
-    const initPrice = Number(card.initial_price || 0);
-    initialTotal += initPrice;
+    const initCents = toCents(Number(card.initial_price || 0));
+    initialTotalCents += initCents;
     if (card.category === 'PRIME') {
-      initialPrime += initPrice;
+      initialPrimeCents += initCents;
     } else {
-      initialLegend += initPrice;
+      initialLegendCents += initCents;
     }
     if (card.collection?.is_owned) {
-      initialOwned += initPrice;
+      initialOwnedCents += initCents;
     }
   }
 
@@ -209,10 +236,10 @@ export function buildGlobalMarketSeries(
     dateLabel: 'Initial',
     fullDate: 'Cote initiale de référence',
     isInitialReference: true,
-    total: roundCurrency(initialTotal),
-    prime: roundCurrency(initialPrime),
-    legend: roundCurrency(initialLegend),
-    owned: roundCurrency(initialOwned),
+    total: initialTotalCents / 100,
+    prime: initialPrimeCents / 100,
+    legend: initialLegendCents / 100,
+    owned: initialOwnedCents / 100,
     salesCount: 0,
   });
 
@@ -220,45 +247,45 @@ export function buildGlobalMarketSeries(
     return points;
   }
 
-  // Suivi incrémental de la fenêtre glissante (max 5 dernières entrées) pour chaque carte
-  const recentPricesByCard = new Map<string, number[]>();
+  // Suivi incrémental de la fenêtre glissante (max 5 dernières entrées en centimes) pour chaque carte
+  const recentCentsByCard = new Map<string, number[]>();
   let rowCursor = 0;
 
   validatedDays.forEach((dayIso, idx) => {
     while (rowCursor < normalizedRows.length && normalizedRows[rowCursor].dayIso <= dayIso) {
       const row = normalizedRows[rowCursor];
-      let queue = recentPricesByCard.get(row.card_id);
+      let queue = recentCentsByCard.get(row.card_id);
       if (!queue) {
         queue = [];
-        recentPricesByCard.set(row.card_id, queue);
+        recentCentsByCard.set(row.card_id, queue);
       }
-      queue.push(row.numericPrice);
+      queue.push(row.priceCents);
       if (queue.length > 5) {
         queue.shift();
       }
       rowCursor += 1;
     }
 
-    let dayTotal = 0;
-    let dayPrime = 0;
-    let dayLegend = 0;
-    let dayOwned = 0;
+    let dayTotalCents = 0;
+    let dayPrimeCents = 0;
+    let dayLegendCents = 0;
+    let dayOwnedCents = 0;
 
     for (const card of cards) {
-      const queue = recentPricesByCard.get(card.id);
-      const cardPrice =
+      const queue = recentCentsByCard.get(card.id);
+      const cardPriceCents =
         queue && queue.length > 0
-          ? roundCurrency(queue.reduce((sum, p) => sum + p, 0) / queue.length)
-          : roundCurrency(Number(card.initial_price || 0));
+          ? avgCentsRoundHalfUp(queue)
+          : toCents(Number(card.initial_price || 0));
 
-      dayTotal += cardPrice;
+      dayTotalCents += cardPriceCents;
       if (card.category === 'PRIME') {
-        dayPrime += cardPrice;
+        dayPrimeCents += cardPriceCents;
       } else {
-        dayLegend += cardPrice;
+        dayLegendCents += cardPriceCents;
       }
       if (card.collection?.is_owned) {
-        dayOwned += cardPrice;
+        dayOwnedCents += cardPriceCents;
       }
     }
 
@@ -269,10 +296,10 @@ export function buildGlobalMarketSeries(
       dateLabel: formatDayShortFr(dayIso),
       fullDate: formatDayFullFr(dayIso),
       isInitialReference: false,
-      total: roundCurrency(dayTotal),
-      prime: roundCurrency(dayPrime),
-      legend: roundCurrency(dayLegend),
-      owned: roundCurrency(dayOwned),
+      total: dayTotalCents / 100,
+      prime: dayPrimeCents / 100,
+      legend: dayLegendCents / 100,
+      owned: dayOwnedCents / 100,
       salesCount: validatedSalesCountByDay.get(dayIso) || 0,
     });
   });

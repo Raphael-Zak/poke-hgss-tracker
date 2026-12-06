@@ -8,7 +8,7 @@ const contentSecurityPolicy = [
     ? "script-src 'self' 'unsafe-inline' 'unsafe-eval'"
     : "script-src 'self' 'unsafe-inline'",
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https://assets.tcgdex.net https://images.pokemontcg.io",
+  "img-src 'self' data: blob: https://assets.tcgdex.net https://images.pokemontcg.io https://i.ebayimg.com",
   "font-src 'self' data:",
   "connect-src 'self' https://*.supabase.co wss://*.supabase.co",
   "frame-ancestors 'none'",

@@ -505,6 +505,27 @@ export default function GlobalMarketModal({ cards, onClose }: GlobalMarketModalP
     [visibleSeries]
   );
 
+  // Date de fraîcheur des cotes (lecture publique sur price_history)
+  const latestSaleDateLabel = useMemo(() => {
+    if (!historyRows || historyRows.length === 0) return null;
+
+    const nonManualRows = historyRows.filter((row) => row.sale_type !== 'MANUAL_INIT');
+    const sourceRows = nonManualRows.length > 0 ? nonManualRows : historyRows;
+
+    let maxIso: string | null = null;
+    for (const row of sourceRows) {
+      const match = /^(\d{4}-\d{2}-\d{2})/.exec(row.sale_date);
+      const dayIso = match ? match[1] : null;
+      if (dayIso && (!maxIso || dayIso > maxIso)) {
+        maxIso = dayIso;
+      }
+    }
+
+    if (!maxIso) return null;
+    const [year, month, day] = maxIso.split('-');
+    return `${day}/${month}/${year}`;
+  }, [historyRows]);
+
   const isPositiveVariation = periodVariation.deltaEuro >= 0;
 
   const seriesButtons: {
@@ -561,6 +582,12 @@ export default function GlobalMarketModal({ cards, onClose }: GlobalMarketModalP
                 Évolution de la valeur globale
               </h2>
             </div>
+
+            {!isLoading && !error && latestSaleDateLabel && (
+              <p className="text-[11px] text-muted">
+                Dernière vente validée le {latestSaleDateLabel}
+              </p>
+            )}
 
             {/* KPIs principaux : Valeur actuelle + Variation sur la période */}
             <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1.5 pt-0.5">
@@ -713,10 +740,7 @@ export default function GlobalMarketModal({ cards, onClose }: GlobalMarketModalP
                 <h3 className="text-xs sm:text-sm font-bold text-foreground">
                   Historique journalier · {activeMeta.label}
                 </h3>
-                <p className="hidden sm:block mobile-landscape:hidden text-[11px] text-muted">
-                  Moyenne glissante des 5 dernières ventes par carte (recalculée rétroactivement).
-                </p>
-                <div className="sm:hidden mobile-landscape:flex flex items-center gap-2 text-[11px] font-medium text-muted">
+                <div className="flex items-center gap-2 text-[11px] font-medium text-muted">
                   <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
                     <span
                       className={`w-2 h-2 rounded-full inline-block shrink-0 ${activeMeta.dotClass}`}

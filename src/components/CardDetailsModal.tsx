@@ -36,7 +36,15 @@ import {
   BookOpen,
   ChevronLeft,
   ChevronRight,
+  Pencil,
+  Check,
 } from 'lucide-react';
+import DatePicker from './DatePicker';
+import FilterSelect from './FilterSelect';
+
+const EDIT_CONDITION_OPTIONS = ['Bon état', 'Très bon état', 'Excellent', 'Near Mint', 'Mint'];
+const EDIT_PLATFORM_OPTIONS = ['eBay FR', 'Cardmarket', 'Vinted', 'Leboncoin', 'Autre'];
+const NO_CONDITION_VALUE = '__none__';
 
 interface CardDetailsModalProps {
   card: CardWithCollection | null;
@@ -264,6 +272,13 @@ export default function CardDetailsModal({
   onHistoryChanged,
 }: CardDetailsModalProps) {
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [editingSaleId, setEditingSaleId] = useState<string | null>(null);
+  const [editTitle, setEditTitle] = useState('');
+  const [editPriceStr, setEditPriceStr] = useState('');
+  const [editSaleDate, setEditSaleDate] = useState('');
+  const [editCondition, setEditCondition] = useState(NO_CONDITION_VALUE);
+  const [editPlatform, setEditPlatform] = useState('eBay FR');
+  const [savingEdit, setSavingEdit] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showAssembledDuo, setShowAssembledDuo] = useState(false);
   const [inspectedChartKey, setInspectedChartKey] = useState<string | null>(null);
@@ -508,6 +523,57 @@ export default function CardDetailsModal({
 
   // Liste inversée (plus récente en haut) pour le tableau d'historique
   const reversedHistory = [...sortedHistory].reverse();
+
+  const handleStartEditSale = (sale: PriceHistoryItem) => {
+    if (!isAdmin) return;
+    const isoMatch = /^(\d{4}-\d{2}-\d{2})/.exec(sale.sale_date);
+    setEditingSaleId(`${card.id}:${sale.id}`);
+    setEditTitle(sale.source_title || '');
+    setEditPriceStr(String(Number(sale.price)));
+    setEditSaleDate(isoMatch ? isoMatch[1] : new Date().toISOString().split('T')[0]);
+    setEditCondition(sale.condition_detected || NO_CONDITION_VALUE);
+    setEditPlatform(sale.platform || 'eBay FR');
+    setError(null);
+  };
+
+  const handleSaveEditSale = async (sale: PriceHistoryItem) => {
+    if (!isAdmin) return;
+    const parsedPrice = parseFloat(editPriceStr.replace(',', '.'));
+    if (!Number.isFinite(parsedPrice) || parsedPrice <= 0) {
+      setError('Le prix doit être supérieur à 0 €.');
+      return;
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(editSaleDate)) {
+      setError('La date de vente est invalide.');
+      return;
+    }
+
+    setSavingEdit(true);
+    setError(null);
+
+    const { error: updateErr } = await supabase
+      .from('price_history')
+      .update({
+        source_title: editTitle.trim() || null,
+        price: Number(parsedPrice.toFixed(2)),
+        sale_date: editSaleDate,
+        condition_detected: editCondition === NO_CONDITION_VALUE ? null : editCondition,
+        platform: editPlatform.trim() || 'eBay FR',
+      })
+      .eq('id', sale.id);
+
+    setSavingEdit(false);
+
+    if (updateErr) {
+      setError(`Erreur lors de la modification : ${updateErr.message}`);
+      return;
+    }
+
+    setEditingSaleId(null);
+    if (onHistoryChanged) {
+      await onHistoryChanged(card.id);
+    }
+  };
 
   // Fiabilité de la cote basée uniquement sur les ventes validées (hors cote initiale MANUAL_INIT)
   const validatedSales = sortedHistory.filter((item) => item.sale_type !== 'MANUAL_INIT');
@@ -1225,20 +1291,10 @@ export default function CardDetailsModal({
                 <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
                   <TrendingUp className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
                   <span>
-                    <span className="sm:hidden mobile-landscape:inline">
-                      Évolution ({chartData.length} pt{chartData.length > 1 ? 's' : ''})
-                    </span>
-                    <span className="hidden sm:inline mobile-landscape:hidden">
-                      Courbe d&apos;évolution de la cote et des ventes ({chartData.length} point
-                      {chartData.length > 1 ? 's' : ''})
-                    </span>
+                    Évolution ({chartData.length} pt{chartData.length > 1 ? 's' : ''})
                   </span>
                 </h3>
-                <p className="hidden sm:block mobile-landscape:hidden text-xs text-muted">
-                  La courbe émeraude représente la vente enregistrée et la ligne pointillée la moyenne
-                  glissante.
-                </p>
-                <div className="sm:hidden mobile-landscape:flex flex items-center gap-3 text-[11px] font-medium text-muted">
+                <div className="flex items-center gap-3 text-[11px] font-medium text-muted">
                   <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
                     <span className="w-2 h-2 rounded-full bg-accent inline-block shrink-0" />
                     Vente
@@ -1527,6 +1583,123 @@ export default function CardDetailsModal({
                   item.condition_detected,
                 ].filter(Boolean);
 
+                if (isAdmin && editingSaleId === `${card.id}:${item.id}`) {
+                  const conditionOptions = [
+                    { value: NO_CONDITION_VALUE, label: 'Non précisé' },
+                    ...Array.from(
+                      new Set(
+                        item.condition_detected &&
+                          !EDIT_CONDITION_OPTIONS.includes(item.condition_detected)
+                          ? [...EDIT_CONDITION_OPTIONS, item.condition_detected]
+                          : EDIT_CONDITION_OPTIONS
+                      )
+                    ).map((c) => ({ value: c, label: c })),
+                  ];
+                  const platformOptions = Array.from(
+                    new Set(
+                      item.platform && !EDIT_PLATFORM_OPTIONS.includes(item.platform)
+                        ? [...EDIT_PLATFORM_OPTIONS, item.platform]
+                        : EDIT_PLATFORM_OPTIONS
+                    )
+                  ).map((p) => ({ value: p, label: p }));
+
+                  return (
+                    <div
+                      key={item.id}
+                      data-no-swipe="true"
+                      className="p-3 sm:p-4 rounded-xl border border-accent/40 bg-accent/5 space-y-3"
+                    >
+                      <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                        <div className="sm:col-span-8">
+                          <label
+                            htmlFor={`edit-sale-title-${item.id}`}
+                            className="block text-xs font-medium text-foreground mb-1"
+                          >
+                            Titre / Description
+                          </label>
+                          <input
+                            id={`edit-sale-title-${item.id}`}
+                            type="text"
+                            value={editTitle}
+                            onChange={(e) => setEditTitle(e.target.value)}
+                            className="w-full px-3 py-2 rounded-xl bg-surface border border-border text-xs sm:text-sm text-foreground focus:outline-none focus:border-accent"
+                          />
+                        </div>
+                        <div className="sm:col-span-4">
+                          <label
+                            htmlFor={`edit-sale-price-${item.id}`}
+                            className="block text-xs font-medium text-foreground mb-1"
+                          >
+                            Prix (€)
+                          </label>
+                          <input
+                            id={`edit-sale-price-${item.id}`}
+                            type="number"
+                            step="0.01"
+                            min="0.01"
+                            value={editPriceStr}
+                            onChange={(e) => setEditPriceStr(e.target.value)}
+                            className="w-full px-3 py-2 rounded-xl bg-surface border border-border text-sm font-bold font-mono tabular-nums text-accent focus:outline-none focus:border-accent"
+                          />
+                        </div>
+                        <div className="sm:col-span-4">
+                          <span className="block text-xs font-medium text-foreground mb-1">Date</span>
+                          <DatePicker
+                            value={editSaleDate}
+                            onChange={(d) =>
+                              setEditSaleDate(d || new Date().toISOString().split('T')[0])
+                            }
+                            ariaLabel="Date de la vente"
+                            allowClear={false}
+                          />
+                        </div>
+                        <div className="sm:col-span-4">
+                          <span className="block text-xs font-medium text-foreground mb-1">État</span>
+                          <FilterSelect
+                            value={editCondition}
+                            options={conditionOptions}
+                            onChange={setEditCondition}
+                            ariaLabel="État de la vente"
+                            buttonClassName="py-2 rounded-xl bg-surface"
+                          />
+                        </div>
+                        <div className="sm:col-span-4">
+                          <span className="block text-xs font-medium text-foreground mb-1">
+                            Plateforme
+                          </span>
+                          <FilterSelect
+                            value={editPlatform}
+                            options={platformOptions}
+                            onChange={setEditPlatform}
+                            ariaLabel="Plateforme de la vente"
+                            buttonClassName="py-2 rounded-xl bg-surface"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setEditingSaleId(null)}
+                          disabled={savingEdit}
+                          className="min-h-9 px-3.5 py-2 rounded-xl text-xs font-semibold text-foreground hover:bg-foreground/10 active:scale-[0.97] transition-all disabled:opacity-50"
+                        >
+                          Annuler
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleSaveEditSale(item)}
+                          disabled={savingEdit}
+                          className="min-h-9 px-4 py-2 rounded-xl text-xs font-bold bg-accent hover:bg-accent/90 text-accent-foreground active:scale-[0.97] transition-all inline-flex items-center gap-1.5 disabled:opacity-50"
+                        >
+                          <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
+                          {savingEdit ? 'Enregistrement...' : 'Enregistrer'}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                }
+
                 return (
                   <div
                     key={item.id}
@@ -1571,7 +1744,7 @@ export default function CardDetailsModal({
                           {mobileMetaParts.join(' · ')}
                         </span>
 
-                        {(item.source_url || (isAdmin && sortedHistory.length > 1)) && (
+                        {(item.source_url || isAdmin) && (
                           <div className="flex items-center gap-2 shrink-0">
                             {item.source_url && (
                               <a
@@ -1583,6 +1756,17 @@ export default function CardDetailsModal({
                               >
                                 <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
                               </a>
+                            )}
+
+                            {isAdmin && (
+                              <button
+                                type="button"
+                                onClick={() => handleStartEditSale(item)}
+                                aria-label="Modifier cette entrée de l'historique"
+                                className="min-w-8 min-h-8 inline-flex items-center justify-center rounded-lg bg-surface hover:bg-foreground/10 text-muted hover:text-accent border border-border active:scale-95 transition-all"
+                              >
+                                <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+                              </button>
                             )}
 
                             {isAdmin && sortedHistory.length > 1 && (
@@ -1668,6 +1852,17 @@ export default function CardDetailsModal({
                           >
                             <ExternalLink className="w-4 h-4" aria-hidden="true" />
                           </a>
+                        )}
+
+                        {isAdmin && (
+                          <button
+                            type="button"
+                            onClick={() => handleStartEditSale(item)}
+                            aria-label="Modifier cette entrée de l'historique"
+                            className="p-2 rounded-lg bg-surface hover:bg-foreground/10 text-muted hover:text-accent border border-border active:scale-95 transition-all"
+                          >
+                            <Pencil className="w-4 h-4" aria-hidden="true" />
+                          </button>
                         )}
 
                         {isAdmin && sortedHistory.length > 1 && (

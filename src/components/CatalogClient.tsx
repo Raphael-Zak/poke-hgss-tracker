@@ -32,7 +32,6 @@ import {
   Lock,
   LogOut,
   Calculator,
-  PanelLeftClose,
   PanelLeftOpen,
   SlidersHorizontal,
   X,
@@ -497,25 +496,6 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
     return Array.from(sets);
   }, [cards]);
 
-  const selectedSetStats = useMemo(() => {
-    if (selectedSet === 'ALL') return null;
-    const setCards = cards.filter((c) => c.set_name === selectedSet);
-    const ownedCount = setCards.filter((c) => c.collection?.is_owned).length;
-    const totalMarketValue = setCards.reduce(
-      (sum, c) => sum + Number(c.current_market_price || 0),
-      0
-    );
-    return {
-      count: setCards.length,
-      ownedCount,
-      totalMarketValue,
-      formattedValue: `${totalMarketValue.toLocaleString('fr-FR', {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-      })}\u00A0€`,
-    };
-  }, [cards, selectedSet]);
-
   const latestAcquisition = useMemo(() => {
     let latest: { card: CardWithCollection; timestamp: number; formattedDate: string } | null = null;
     for (const card of cards) {
@@ -535,15 +515,6 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
       }
     }
     return latest;
-  }, [cards]);
-
-  const counts = useMemo(() => {
-    const total = cards.length;
-    const prime = cards.filter((c) => c.category === 'PRIME').length;
-    const legende = cards.filter((c) => c.category === 'LEGENDE').length;
-    const owned = cards.filter((c) => c.collection?.is_owned).length;
-    const missing = total - owned;
-    return { total, prime, legende, owned, missing };
   }, [cards]);
 
   const activeFiltersCount = useMemo(() => {
@@ -670,7 +641,7 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
           )}
         </div>
 
-        {isMobile ? (
+        {isMobile && (
           <button
             type="button"
             onClick={() => setIsMobileDrawerOpen(false)}
@@ -678,15 +649,6 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
             className="p-1.5 rounded-xl text-muted hover:text-foreground hover:bg-foreground/10 active:scale-95 transition-all"
           >
             <X className="w-4 h-4" />
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={handleCollapseSidebar}
-            aria-label="Replier la barre latérale"
-            className="p-1.5 rounded-xl text-muted hover:text-accent hover:bg-foreground/10 active:scale-95 transition-all"
-          >
-            <PanelLeftClose className="w-4 h-4" />
           </button>
         )}
       </div>
@@ -774,7 +736,7 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
                 categoryFilter === 'ALL' ? 'text-current' : 'text-accent'
               }`}
             />
-            <span>Toutes ({counts.total})</span>
+            <span>Toutes</span>
           </button>
 
           <div className="grid grid-cols-2 gap-1.5">
@@ -792,7 +754,7 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
                   categoryFilter === 'PRIME' ? 'text-current' : 'text-prime'
                 }`}
               />
-              <span>Prime ({counts.prime})</span>
+              <span>Prime</span>
             </button>
 
             <button
@@ -809,7 +771,7 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
                   categoryFilter === 'LEGENDE' ? 'text-current' : 'text-legend'
                 }`}
               />
-              <span>Légende ({counts.legende})</span>
+              <span>Légende</span>
             </button>
           </div>
 
@@ -830,7 +792,7 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
                   categoryFilter === 'LEGENDE_HAUT' ? 'text-current' : 'text-accent-tertiary'
                 }`}
               />
-              <span>Moitié Haut (10)</span>
+              <span>Moitié Haut</span>
             </button>
 
             <button
@@ -849,7 +811,7 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
                   categoryFilter === 'LEGENDE_BAS' ? 'text-current' : 'text-accent-secondary'
                 }`}
               />
-              <span>Moitié Bas (10)</span>
+              <span>Moitié Bas</span>
             </button>
           </div>
         </div>
@@ -870,7 +832,7 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
                 : 'bg-transparent border-border/70 text-foreground/80 hover:border-foreground'
             }`}
           >
-            Toutes ({counts.total})
+            Toutes
           </button>
 
           <div className="grid grid-cols-2 gap-1.5">
@@ -883,7 +845,7 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
                   : 'bg-transparent border-border/70 text-foreground/80 hover:border-accent'
               }`}
             >
-              Possédées ({counts.owned})
+              Possédées
             </button>
             <button
               type="button"
@@ -894,7 +856,7 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
                   : 'bg-transparent border-border/70 text-foreground/80 hover:border-negative'
               }`}
             >
-              Manquantes ({counts.missing})
+              Manquantes
             </button>
           </div>
         </div>
@@ -1017,11 +979,29 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
             }`}
           >
             <div
-              className={`w-76 xl:w-80 rounded-3xl bg-surface/50 backdrop-blur-xl border border-border/60 p-4 overflow-visible transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              className={`relative w-76 xl:w-80 rounded-3xl bg-surface/50 backdrop-blur-xl border border-border/60 p-4 overflow-visible transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                 isSidebarCollapsed ? '-translate-x-4' : 'translate-x-0'
               }`}
             >
               {renderFiltersPanelContent(false)}
+
+              <button
+                type="button"
+                onClick={handleCollapseSidebar}
+                aria-label="Replier les filtres"
+                title="Replier les filtres"
+                tabIndex={isSidebarCollapsed ? -1 : 0}
+                className={`absolute inset-y-4 -right-4 w-4 z-20 flex items-center justify-center group cursor-pointer transition-opacity duration-200 ${
+                  isSidebarCollapsed
+                    ? 'opacity-0 pointer-events-none'
+                    : 'opacity-100 pointer-events-auto'
+                }`}
+              >
+                <span
+                  aria-hidden="true"
+                  className="w-[3px] h-[35%] rounded-full bg-border/80 transition-all duration-200 group-hover:h-[60%] group-hover:bg-accent"
+                />
+              </button>
             </div>
           </aside>
 
@@ -1032,10 +1012,10 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
             title="Afficher le panneau latéral de filtres"
             aria-label="Afficher le panneau latéral de filtres"
             tabIndex={isSidebarCollapsed ? 0 : -1}
-            className={`hidden lg:flex fixed left-3 top-1/2 -translate-y-1/2 z-30 glass-panel flex-col items-center gap-2 px-2.5 py-3.5 rounded-2xl border border-border/70 text-foreground hover:border-accent hover:text-accent shadow-lg active:scale-95 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            className={`hidden lg:flex fixed lg:left-[34px] xl:left-[38px] top-1/2 -translate-y-1/2 z-30 glass-panel flex-col items-center gap-2 px-2.5 py-3.5 rounded-2xl border border-border/70 text-foreground hover:border-accent hover:text-accent shadow-lg active:scale-95 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
               isSidebarCollapsed
-                ? 'opacity-100 translate-x-0 pointer-events-auto'
-                : 'opacity-0 -translate-x-6 pointer-events-none'
+                ? 'opacity-100 -translate-x-1/2 pointer-events-auto'
+                : 'opacity-0 -translate-x-[calc(50%+1.5rem)] pointer-events-none'
             }`}
           >
             <PanelLeftOpen className="w-4 h-4 text-accent shrink-0" />
@@ -1050,54 +1030,41 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
           </button>
 
           {/* Zone Galerie Vitrine (observée par ResizeObserver debouncé à 120ms pour garantir >= 180px par carte) */}
-          <div ref={galleryRef} className="flex-1 min-w-0 space-y-4">
+          <div
+            ref={galleryRef}
+            className={`flex-1 min-w-0 space-y-4 transition-[padding] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              isSidebarCollapsed ? 'lg:pl-9' : 'lg:pl-0'
+            }`}
+          >
             <h2 className="sr-only">Catalogue des cartes</h2>
-            {/* Barre d'outils Mobile (< sm) : dernière prise et/ou cote de l'extension sélectionnée */}
-            {(selectedSetStats || latestAcquisition) && (
+            {/* Barre d'outils Mobile (< sm) : dernière prise */}
+            {latestAcquisition && (
               <div className="flex sm:hidden flex-col gap-2">
-                {latestAcquisition && (
-                  <button
-                    type="button"
-                    onClick={() => setDetailsCardId(latestAcquisition.card.id)}
-                    title={`Ouvrir la fiche de ${latestAcquisition.card.name}`}
-                    className="w-full inline-flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-surface/50 hover:bg-surface/80 backdrop-blur-md border border-border/60 hover:border-accent/50 text-xs transition-all active:scale-[0.98]"
-                  >
-                    <span className="inline-flex items-center gap-1.5 min-w-0">
-                      <Clock className="w-3.5 h-3.5 text-accent shrink-0" />
-                      <span className="text-muted shrink-0">Dernière prise :</span>
-                      <span className="font-semibold text-foreground truncate">
-                        {latestAcquisition.card.name}
-                      </span>
+                <button
+                  type="button"
+                  onClick={() => setDetailsCardId(latestAcquisition.card.id)}
+                  title={`Ouvrir la fiche de ${latestAcquisition.card.name}`}
+                  className="w-full inline-flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-surface/50 hover:bg-surface/80 backdrop-blur-md border border-border/60 hover:border-accent/50 text-xs transition-all active:scale-[0.98]"
+                >
+                  <span className="inline-flex items-center gap-1.5 min-w-0">
+                    <Clock className="w-3.5 h-3.5 text-accent shrink-0" />
+                    <span className="text-muted shrink-0">Dernière prise :</span>
+                    <span className="font-semibold text-foreground truncate">
+                      {latestAcquisition.card.name}
                     </span>
-                    <span className="font-mono text-[11px] text-muted tabular-nums whitespace-nowrap shrink-0">
-                      {latestAcquisition.formattedDate}
-                    </span>
-                  </button>
-                )}
-
-                {selectedSetStats && (
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-medium text-muted tabular-nums">
-                      {filteredCards.length} carte{filteredCards.length > 1 ? 's' : ''}
-                    </span>
-                    <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-surface/50 backdrop-blur-md border border-border/60 text-xs whitespace-nowrap ml-auto">
-                      <span className="text-muted">
-                        Cote ext. ({selectedSetStats.ownedCount}/{selectedSetStats.count}) :
-                      </span>
-                      <span className="font-mono font-semibold tabular-nums text-foreground">
-                        {selectedSetStats.formattedValue}
-                      </span>
-                    </div>
-                  </div>
-                )}
+                  </span>
+                  <span className="font-mono text-[11px] text-muted tabular-nums whitespace-nowrap shrink-0">
+                    {latestAcquisition.formattedDate}
+                  </span>
+                </button>
               </div>
             )}
 
-            {/* Barre d'outils Desktop (sm: et plus) : Dernière prise (à gauche) + Cote totale d'extension & Sélecteur de colonnes (à droite) */}
-            {(latestAcquisition || selectedSetStats || maxAllowedCols >= 5) && (
+            {/* Barre d'outils Desktop (sm: et plus) : Dernière prise (à gauche) + Sélecteur de colonnes (à droite) */}
+            {(latestAcquisition || maxAllowedCols >= 5) && (
               <div
                 className={`${
-                  latestAcquisition || selectedSetStats ? 'hidden sm:flex' : 'hidden lg:flex'
+                  latestAcquisition ? 'hidden sm:flex' : 'hidden lg:flex'
                 } flex-wrap items-center justify-end gap-2.5`}
               >
                 {latestAcquisition && (
@@ -1117,18 +1084,6 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
                       {latestAcquisition.formattedDate}
                     </span>
                   </button>
-                )}
-
-                {selectedSetStats && (
-                  <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-surface/50 backdrop-blur-md border border-border/60 text-xs max-w-full">
-                    <span className="text-muted font-medium truncate">
-                      Cote {selectedSet} ({selectedSetStats.ownedCount}/{selectedSetStats.count}{' '}
-                      possédées) :
-                    </span>
-                    <span className="font-mono font-semibold tabular-nums text-foreground whitespace-nowrap shrink-0">
-                      {selectedSetStats.formattedValue}
-                    </span>
-                  </div>
                 )}
 
                 {maxAllowedCols >= 5 && (
@@ -1187,7 +1142,7 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
                   </button>
                 )}
               </div>
-            ) : sortBy === 'SORT_ORDER' && selectedSet === 'ALL' ? (
+            ) : sortBy === 'SORT_ORDER' || selectedSet !== 'ALL' ? (
               <div className="space-y-8 sm:space-y-10">
                 {(() => {
                   const setGroups: {
@@ -1214,9 +1169,20 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
                   return setGroups.map((group) => {
                     const allInSet = cards.filter((c) => c.set_name === group.setName);
                     const ownedInSet = allInSet.filter((c) => c.collection?.is_owned).length;
-                    const countLabel = hasFilterCriteria
-                      ? `${group.cards.length} carte${group.cards.length > 1 ? 's' : ''} · ${ownedInSet}/${allInSet.length}`
-                      : `${ownedInSet}/${allInSet.length}`;
+                    const countLabel =
+                      group.cards.length !== allInSet.length
+                        ? `${group.cards.length} carte${group.cards.length > 1 ? 's' : ''} · ${ownedInSet}/${allInSet.length}`
+                        : `${ownedInSet}/${allInSet.length}`;
+
+                    const remainingCost = allInSet.reduce(
+                      (sum, c) =>
+                        c.collection?.is_owned ? sum : sum + Number(c.current_market_price || 0),
+                      0
+                    );
+                    const remainingLabel = `Reste ${remainingCost.toLocaleString('fr-FR', {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2,
+                    })}\u00A0€`;
 
                     return (
                       <section key={group.setName} className="space-y-3.5 sm:space-y-4">
@@ -1227,6 +1193,11 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
                           <span className="text-[11px] font-mono font-semibold tabular-nums text-muted px-2 py-0.5 rounded-full bg-surface/60 border border-border/60 whitespace-nowrap">
                             {countLabel}
                           </span>
+                          {ownedInSet < allInSet.length && (
+                            <span className="text-[11px] font-mono tabular-nums text-muted whitespace-nowrap">
+                              · {remainingLabel}
+                            </span>
+                          )}
                           <div className="h-px flex-1 bg-border/60" aria-hidden="true" />
                         </div>
 
@@ -1287,17 +1258,17 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
           <ArrowUp className="w-4 h-4" />
         </button>
 
-        {/* Languette verticale unique Mobile / Tablette fixée au bord gauche (icône seule + pastille numérique) */}
+        {/* Bouton rond flottant Mobile / Tablette en bas à gauche (icône seule + pastille numérique), symétrique au bouton « Retour en haut » */}
         <button
           type="button"
           onClick={() => setIsMobileDrawerOpen(true)}
           aria-label="Ouvrir le tiroir des filtres"
           title="Filtres et tri"
-          className="lg:hidden fixed left-0 top-1/2 -translate-y-1/2 z-30 glass-panel flex flex-col items-center gap-1.5 pl-2 pr-2.5 py-3 rounded-r-2xl border border-l-0 border-border/70 text-foreground hover:border-accent hover:text-accent shadow-lg active:scale-95 transition-all"
+          className="lg:hidden fixed bottom-5 left-4 z-30 glass-panel p-3 rounded-full border border-border text-foreground hover:text-accent hover:border-accent/60 shadow-lg active:scale-95 transition-all"
         >
           <SlidersHorizontal className="w-4 h-4 text-accent shrink-0" />
           {activeFiltersCount > 0 && (
-            <span className="min-w-4 h-4 px-1 rounded-full text-[9px] font-black bg-accent text-accent-foreground flex items-center justify-center leading-none">
+            <span className="absolute -top-1 -right-1 min-w-4 h-4 px-1 rounded-full text-[9px] font-black bg-accent text-accent-foreground flex items-center justify-center leading-none">
               {activeFiltersCount}
             </span>
           )}

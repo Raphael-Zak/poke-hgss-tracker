@@ -23,6 +23,26 @@ export interface RawScrapedListingInput {
   conditionText?: string | null;
   itemUrl?: string;
   imageUrl?: string | null;
+  image_url?: string | null;
+}
+
+/**
+ * Valide une URL de miniature eBay : uniquement https:// issu de *.ebayimg.com, sinon null.
+ */
+export function sanitizeEbayImageUrl(rawUrl: unknown): string | null {
+  if (typeof rawUrl !== 'string') return null;
+  const trimmed = rawUrl.trim();
+  if (!trimmed || trimmed.length > 1024) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:') return null;
+    const host = parsed.hostname.toLowerCase();
+    if (host !== 'ebayimg.com' && !host.endsWith('.ebayimg.com')) return null;
+    parsed.hash = '';
+    return parsed.toString();
+  } catch {
+    return null;
+  }
 }
 
 export async function writeLastScrapeHealth(
@@ -550,7 +570,7 @@ export async function processAndImportCardListings(
       item_url:
         normalizeEbayItemUrl(raw.itemUrl, ebayItemId) ||
         `https://www.ebay.fr/itm/${ebayItemId}?nordt=true&orig_cvip=true`,
-      image_url: raw.imageUrl || null,
+      image_url: sanitizeEbayImageUrl(raw.imageUrl ?? raw.image_url),
       is_lot_suspected: evaluation.isLotSuspected,
       matched_card_ids: evaluation.matchedCardIds,
       status: 'PENDING',

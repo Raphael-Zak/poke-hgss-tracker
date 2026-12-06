@@ -5,6 +5,7 @@ import { HGSS_CARDS_SEED } from '@/data/hgss-cards';
 import { Card } from '@/types/database';
 import {
   processAndImportCardListings,
+  sanitizeEbayImageUrl,
   writeLastScrapeHealth,
   type RawScrapedListingInput,
   type ScrapeHealthStatus,
@@ -60,10 +61,19 @@ export async function POST(req: NextRequest) {
         );
       }
 
+      const sanitizedListings = listings.map((listing) => {
+        const rawListing = (listing && typeof listing === 'object' ? listing : {}) as RawScrapedListingInput;
+        return {
+          ...rawListing,
+          imageUrl: sanitizeEbayImageUrl(rawListing.imageUrl ?? rawListing.image_url),
+          image_url: undefined,
+        };
+      });
+
       const result = await processAndImportCardListings(
         targetCard,
         allCards,
-        listings,
+        sanitizedListings,
         supabase
       );
 
