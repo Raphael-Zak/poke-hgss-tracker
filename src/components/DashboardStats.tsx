@@ -383,12 +383,7 @@ export default function DashboardStats({ cards, onOpenGlobalHistory }: Dashboard
                           {stats.ownedCount} / {stats.totalCards}
                           <span className="text-muted font-normal"> · </span>
                           <span className="text-accent">{stats.globalPercent}%</span>
-                          {stats.remainingBudget > 0 && (
-                            <span className="font-normal text-muted">
-                              {' · Reste '}
-                              <AnimatedCounter value={stats.remainingBudget} decimals={2} suffix=" €" />
-                            </span>
-                          )}
+                          
                         </span>
                       </div>
                       <div className="h-1.5 w-full rounded-full bg-foreground/10 overflow-hidden">
@@ -640,12 +635,7 @@ export default function DashboardStats({ cards, onOpenGlobalHistory }: Dashboard
                   <span className="text-accent font-bold">
                     <AnimatedCounter value={stats.globalPercent} suffix="%" />
                   </span>
-                  {stats.remainingBudget > 0 && (
-                    <span className="text-xs font-normal text-muted">
-                      {' · Reste '}
-                      <AnimatedCounter value={stats.remainingBudget} decimals={2} suffix=" €" />
-                    </span>
-                  )}
+                  
                 </span>
               </div>
               <div className="h-2 w-full rounded-full bg-foreground/10 overflow-hidden">

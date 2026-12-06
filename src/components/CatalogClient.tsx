@@ -1241,39 +1241,6 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
           </div>
         </div>
 
-        {/* Bouton discret « Retour en haut » : coin inférieur droit sur mobile, centré en bas sur desktop */}
-        <button
-          type="button"
-          onClick={handleScrollToTop}
-          aria-label="Remonter en haut de la page"
-          title="Remonter en haut de la page"
-          tabIndex={showScrollTop ? 0 : -1}
-          aria-hidden={!showScrollTop}
-          className={`fixed bottom-5 right-4 md:bottom-6 md:right-auto md:left-1/2 md:-translate-x-1/2 z-30 glass-panel p-3 rounded-full border border-border text-foreground hover:text-accent hover:border-accent/60 active:scale-95 transition-all duration-300 ${
-            showScrollTop
-              ? 'opacity-100 translate-y-0'
-              : 'opacity-0 translate-y-3 pointer-events-none'
-          }`}
-        >
-          <ArrowUp className="w-4 h-4" />
-        </button>
-
-        {/* Bouton rond flottant Mobile / Tablette en bas à gauche (icône seule + pastille numérique), symétrique au bouton « Retour en haut » */}
-        <button
-          type="button"
-          onClick={() => setIsMobileDrawerOpen(true)}
-          aria-label="Ouvrir le tiroir des filtres"
-          title="Filtres et tri"
-          className="lg:hidden fixed bottom-5 left-4 z-30 glass-panel p-3 rounded-full border border-border text-foreground hover:text-accent hover:border-accent/60 shadow-lg active:scale-95 transition-all"
-        >
-          <SlidersHorizontal className="w-4 h-4 text-accent shrink-0" />
-          {activeFiltersCount > 0 && (
-            <span className="absolute -top-1 -right-1 min-w-4 h-4 px-1 rounded-full text-[9px] font-black bg-accent text-accent-foreground flex items-center justify-center leading-none">
-              {activeFiltersCount}
-            </span>
-          )}
-        </button>
-
         {/* Tiroir coulissant (Drawer) Mobile / Tablette */}
         {isMobileDrawerOpen && (
           <div
@@ -1368,6 +1335,39 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
           />
         )}
       </div>
+
+      {/* Bouton rond flottant Mobile / Tablette en bas à gauche (frère direct à la racine, hors space-y-6) */}
+      <button
+        type="button"
+        onClick={() => setIsMobileDrawerOpen(true)}
+        aria-label="Ouvrir le tiroir des filtres"
+        title="Filtres et tri"
+        className="lg:hidden fixed bottom-5 md:bottom-6 left-4 z-30 flex h-11 w-11 items-center justify-center rounded-full glass-panel border border-border/60 text-foreground hover:border-accent hover:text-accent active:scale-95 transition-all"
+      >
+        <SlidersHorizontal className="w-4 h-4 shrink-0" />
+        {activeFiltersCount > 0 && (
+          <span className="absolute -top-1 -right-1 min-w-4 h-4 px-1 rounded-full text-[9px] font-black bg-accent text-accent-foreground flex items-center justify-center leading-none">
+            {activeFiltersCount}
+          </span>
+        )}
+      </button>
+
+      {/* Bouton discret « Retour en haut » : coin inférieur droit sur mobile, centré en bas sur desktop */}
+      <button
+        type="button"
+        onClick={handleScrollToTop}
+        aria-label="Remonter en haut de la page"
+        title="Remonter en haut de la page"
+        tabIndex={showScrollTop ? 0 : -1}
+        aria-hidden={!showScrollTop}
+        className={`fixed bottom-5 right-4 md:bottom-6 md:right-auto md:left-1/2 md:-translate-x-1/2 z-30 flex h-11 w-11 items-center justify-center rounded-full glass-panel border border-border/60 text-foreground hover:border-accent hover:text-accent active:scale-95 transition-all duration-300 ${
+          showScrollTop
+            ? 'opacity-100 translate-y-0'
+            : 'opacity-0 translate-y-3 pointer-events-none'
+        }`}
+      >
+        <ArrowUp className="w-4 h-4 shrink-0" />
+      </button>
     </>
   );
 }
