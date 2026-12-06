@@ -38,6 +38,7 @@ import {
   ChevronRight,
   Pencil,
   Check,
+  ZoomIn,
 } from 'lucide-react';
 import DatePicker from './DatePicker';
 import FilterSelect from './FilterSelect';
@@ -94,6 +95,25 @@ function ModalCardImage({ card, sizes, className }: ModalCardImageProps) {
         setSourceIndex((prev) => (prev + 1 < sources.length ? prev + 1 : prev))
       }
       className={className}
+    />
+  );
+}
+
+function LightboxCardImage({ card }: { card: CardWithCollection }) {
+  const sources = useMemo(() => getCardImageFallbackChain(card), [card]);
+  const [sourceIndex, setSourceIndex] = useState(0);
+  const currentSrc = sources[Math.min(sourceIndex, sources.length - 1)];
+
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={currentSrc}
+      alt={`${card.name} ${card.card_number}`}
+      draggable={false}
+      onError={() =>
+        setSourceIndex((prev) => (prev + 1 < sources.length ? prev + 1 : prev))
+      }
+      className="modal-panel-enter max-h-[84vh] max-w-[90vw] object-contain rounded-2xl border border-border/60 shadow-2xl select-none"
     />
   );
 }
@@ -281,14 +301,17 @@ export default function CardDetailsModal({
   const [savingEdit, setSavingEdit] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showAssembledDuo, setShowAssembledDuo] = useState(false);
+  const [isLightboxOpen, setIsLightboxOpen] = useState(false);
   const [inspectedChartKey, setInspectedChartKey] = useState<string | null>(null);
   const [chartRange, setChartRange] = useState<ChartRange>('ALL');
   const swipeStartRef = useRef<{ x: number; y: number; ignored: boolean } | null>(null);
+  const tiltPointerDownRef = useRef<{ x: number; y: number } | null>(null);
   const { targetRef: tiltRef, handlers: tiltHandlers } = useCardTilt<HTMLDivElement>({
     touchMode: 'immediate',
   });
 
   const handleClose = () => {
+    setIsLightboxOpen(false);
     setShowAssembledDuo(false);
     setInspectedChartKey(null);
     onClose();
@@ -310,6 +333,7 @@ export default function CardDetailsModal({
 
   const handleNavigatePrev = () => {
     if (!prevCard || !onSelectCard) return;
+    setIsLightboxOpen(false);
     setShowAssembledDuo(false);
     setInspectedChartKey(null);
     onSelectCard(prevCard.id);
@@ -317,6 +341,7 @@ export default function CardDetailsModal({
 
   const handleNavigateNext = () => {
     if (!nextCard || !onSelectCard) return;
+    setIsLightboxOpen(false);
     setShowAssembledDuo(false);
     setInspectedChartKey(null);
     onSelectCard(nextCard.id);
@@ -326,11 +351,18 @@ export default function CardDetailsModal({
     if (!card) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        if (isLightboxOpen) {
+          e.stopPropagation();
+          setIsLightboxOpen(false);
+          return;
+        }
         setShowAssembledDuo(false);
         setInspectedChartKey(null);
         onClose();
         return;
       }
+
+      if (isLightboxOpen) return;
 
       const target = e.target as HTMLElement | null;
       const isEditable =
@@ -343,11 +375,13 @@ export default function CardDetailsModal({
 
       if (e.key === 'ArrowLeft' && prevCard && onSelectCard) {
         e.preventDefault();
+        setIsLightboxOpen(false);
         setShowAssembledDuo(false);
         setInspectedChartKey(null);
         onSelectCard(prevCard.id);
       } else if (e.key === 'ArrowRight' && nextCard && onSelectCard) {
         e.preventDefault();
+        setIsLightboxOpen(false);
         setShowAssembledDuo(false);
         setInspectedChartKey(null);
         onSelectCard(nextCard.id);
@@ -355,7 +389,7 @@ export default function CardDetailsModal({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [card, onClose, prevCard, nextCard, onSelectCard]);
+  }, [card, onClose, prevCard, nextCard, onSelectCard, isLightboxOpen]);
 
   useEffect(() => {
     if (!card) return;
@@ -718,23 +752,53 @@ export default function CardDetailsModal({
         <div className="hidden sm:flex mobile-landscape:hidden items-start justify-between gap-4 p-7 border-b border-border/50 bg-surface/40 shrink-0">
           <div className="flex items-center gap-5 min-w-0">
             <div className="flex flex-col items-center gap-2 shrink-0">
-              <div
-                {...tiltHandlers}
-                className="card-no-callout relative shrink-0 touch-none select-none cursor-grab active:cursor-grabbing"
-                title="Inclinez la carte au survol ou au doigt"
-              >
-                <div ref={tiltRef} data-touch-tilt="true" className="card-tilt w-24">
-                  <div className="card-scan-float rounded-[4.5%/3.2%] w-full">
-                    <div className="card-holo relative w-full aspect-[2.5/3.5]">
-                      <ModalCardImage
-                        key={card.id}
-                        card={card}
-                        sizes="(max-width: 640px) 160px, 240px"
-                        className="object-cover rounded-[4.5%/3.2%]"
-                      />
+              <div className="relative shrink-0">
+                <div
+                  {...tiltHandlers}
+                  onPointerDown={(e) => {
+                    tiltPointerDownRef.current = { x: e.clientX, y: e.clientY };
+                    tiltHandlers.onPointerDown?.(e);
+                  }}
+                  onPointerUp={(e) => {
+                    const start = tiltPointerDownRef.current;
+                    tiltPointerDownRef.current = null;
+                    tiltHandlers.onPointerUp?.(e);
+                    if (
+                      start &&
+                      Math.hypot(e.clientX - start.x, e.clientY - start.y) < 6
+                    ) {
+                      setIsLightboxOpen(true);
+                    }
+                  }}
+                  onPointerCancel={(e) => {
+                    tiltPointerDownRef.current = null;
+                    tiltHandlers.onPointerCancel?.(e);
+                  }}
+                  className="card-no-callout relative shrink-0 touch-none select-none cursor-zoom-in"
+                  title="Cliquer pour agrandir ou incliner au survol"
+                >
+                  <div ref={tiltRef} data-touch-tilt="true" className="card-tilt w-24">
+                    <div className="card-scan-float rounded-[4.5%/3.2%] w-full">
+                      <div className="card-holo relative w-full aspect-[2.5/3.5]">
+                        <ModalCardImage
+                          key={card.id}
+                          card={card}
+                          sizes="(max-width: 640px) 160px, 240px"
+                          className="object-cover rounded-[4.5%/3.2%]"
+                        />
+                      </div>
                     </div>
                   </div>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => setIsLightboxOpen(true)}
+                  aria-label="Agrandir la carte"
+                  title="Agrandir la carte"
+                  className="absolute -bottom-1.5 -right-1.5 z-20 inline-flex items-center justify-center w-7 h-7 rounded-full glass-panel border border-border/70 text-muted hover:text-accent hover:border-accent/60 active:scale-95 transition-all shadow-md"
+                >
+                  <ZoomIn className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
               </div>
 
               {canShowLegendDuo && (
@@ -931,15 +995,29 @@ export default function CardDetailsModal({
             {/* Ligne 1 : miniature à gauche + infos (en paysage mobile, cote + évolution + liens sont aussi à droite) */}
             <div className="flex items-start gap-3 min-w-0">
               <div className="flex flex-col items-center gap-1.5 shrink-0">
-                <div className="w-16 mobile-landscape:w-20 card-scan-float rounded-[4.5%/3.2%]">
-                  <div className="card-holo relative w-full aspect-[2.5/3.5]">
-                    <ModalCardImage
-                      key={`mobile-${card.id}`}
-                      card={card}
-                      sizes="160px"
-                      className="object-cover rounded-[4.5%/3.2%]"
-                    />
+                <div className="relative shrink-0">
+                  <div
+                    onClick={() => setIsLightboxOpen(true)}
+                    className="w-16 mobile-landscape:w-20 card-scan-float rounded-[4.5%/3.2%] cursor-zoom-in"
+                  >
+                    <div className="card-holo relative w-full aspect-[2.5/3.5]">
+                      <ModalCardImage
+                        key={`mobile-${card.id}`}
+                        card={card}
+                        sizes="160px"
+                        className="object-cover rounded-[4.5%/3.2%]"
+                      />
+                    </div>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsLightboxOpen(true)}
+                    aria-label="Agrandir la carte"
+                    title="Agrandir la carte"
+                    className="absolute -bottom-1 -right-1 z-10 inline-flex items-center justify-center w-6 h-6 rounded-full glass-panel border border-border/70 text-muted hover:text-accent hover:border-accent/60 active:scale-95 transition-all shadow-sm"
+                  >
+                    <ZoomIn className="w-3 h-3" aria-hidden="true" />
+                  </button>
                 </div>
                 {canShowLegendDuo && (
                   <button
@@ -1885,6 +1963,78 @@ export default function CardDetailsModal({
           </div>
         </div>
       </div>
+
+      {/* Lightbox plein écran de la carte (ou du duo Légende assemblé) */}
+      {isLightboxOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Aperçu plein écran de ${card.name}`}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setIsLightboxOpen(false);
+          }}
+          className="modal-backdrop-enter fixed inset-0 z-[60] bg-background/85 backdrop-blur-md flex flex-col items-center justify-center gap-3 p-4 sm:p-6"
+        >
+          <button
+            type="button"
+            onClick={() => setIsLightboxOpen(false)}
+            aria-label="Fermer l'aperçu plein écran"
+            className="fixed top-4 right-4 z-10 glass-panel min-w-10 min-h-10 inline-flex items-center justify-center rounded-xl border border-border/70 text-foreground hover:text-accent hover:border-accent/60 active:scale-95 transition-all"
+          >
+            <X className="w-5 h-5" aria-hidden="true" />
+          </button>
+
+          {isDuoMode && duoHalves ? (
+            <div className="modal-panel-enter w-[min(86vw,500px)] max-h-[82vh] card-scan-float rounded-2xl overflow-hidden flex flex-col gap-0 border border-border/60 shadow-2xl">
+              {[duoHalves.top, duoHalves.bottom].map((half, idx) => {
+                const isTop = idx === 0;
+                const roundingClass = isTop ? 'rounded-t-2xl' : 'rounded-b-2xl';
+                return (
+                  <div
+                    key={half.card.id}
+                    className={`relative w-full aspect-[88/63] overflow-hidden ${roundingClass}`}
+                  >
+                    <div
+                      style={{
+                        width: 'calc(100% * 63 / 88)',
+                        height: 'calc(100% * 88 / 63)',
+                      }}
+                      className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rotate-90"
+                    >
+                      <ModalCardImage
+                        key={`lightbox-${half.card.id}`}
+                        card={half.card}
+                        sizes="(max-width: 640px) 90vw, 600px"
+                        className={`object-cover ${
+                          half.owned ? 'opacity-100' : 'opacity-50 grayscale-[40%]'
+                        }`}
+                      />
+                    </div>
+                    {!half.owned && (
+                      <span className="pointer-events-none absolute top-2.5 right-2.5 z-10 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-background/85 text-foreground border border-border/70 backdrop-blur-sm">
+                        Manquante
+                      </span>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <LightboxCardImage key={`lightbox-${card.id}`} card={card} />
+          )}
+
+          <div className="glass-panel px-4 py-1.5 rounded-full border border-border/70 text-xs sm:text-sm font-bold text-foreground flex items-center gap-2 max-w-[90vw]">
+            <span className="truncate">
+              {isDuoMode && duoHalves ? `${duoHalves.top.card.name} + ${duoHalves.bottom.card.name}` : card.name}
+            </span>
+            <span className="font-mono text-muted shrink-0">
+              {isDuoMode && duoHalves
+                ? `${duoHalves.top.card.card_number} · ${duoHalves.bottom.card.card_number}`
+                : card.card_number}
+            </span>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -1186,19 +1186,19 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
 
                     return (
                       <section key={group.setName} className="space-y-3.5 sm:space-y-4">
-                        <div className="flex items-center gap-3">
-                          <h2 className="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-foreground whitespace-nowrap">
+                        <div className="flex flex-wrap sm:flex-nowrap items-center gap-x-2 gap-y-1 sm:gap-3 min-w-0">
+                          <h2 className="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-foreground sm:whitespace-nowrap">
                             {group.setName}
                           </h2>
-                          <span className="text-[11px] font-mono font-semibold tabular-nums text-muted px-2 py-0.5 rounded-full bg-surface/60 border border-border/60 whitespace-nowrap">
+                          <span className="text-[11px] font-mono font-semibold tabular-nums text-muted px-2 py-0.5 rounded-full bg-surface/60 border border-border/60 shrink-0 whitespace-nowrap">
                             {countLabel}
                           </span>
                           {ownedInSet < allInSet.length && (
-                            <span className="text-[11px] font-mono tabular-nums text-muted whitespace-nowrap">
+                            <span className="text-[11px] font-mono tabular-nums text-muted shrink-0 whitespace-nowrap">
                               · {remainingLabel}
                             </span>
                           )}
-                          <div className="h-px flex-1 bg-border/60" aria-hidden="true" />
+                          <div className="h-px flex-1 min-w-6 bg-border/60" aria-hidden="true" />
                         </div>
 
                         <div
