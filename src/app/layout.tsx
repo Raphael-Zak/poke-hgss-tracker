@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/ThemeProvider";
@@ -40,6 +40,18 @@ export const metadata: Metadata = {
     description:
       'Suivi en temps réel de la cote française et de ma collection des 32 cartes Prime et 20 moitiés Légende du bloc HGSS.',
   },
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'black-translucent',
+    title: 'PokéHGSS',
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#f6faf6' },
+    { media: '(prefers-color-scheme: dark)', color: '#050a07' },
+  ],
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
