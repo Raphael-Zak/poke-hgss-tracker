@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Calendar, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 
 interface DatePickerProps {
@@ -27,6 +28,10 @@ const MONTHS_FR = [
 ];
 
 const WEEKDAYS_FR = ['lu', 'ma', 'me', 'je', 've', 'sa', 'di'];
+const POPOVER_WIDTH = 288;
+const POPOVER_FALLBACK_HEIGHT = 336;
+const VIEWPORT_MARGIN = 12;
+const POPOVER_OFFSET_Y = 6;
 
 function toIsoDateString(year: number, monthIndex: number, day: number): string {
   const y = String(year).padStart(4, '0');
@@ -64,7 +69,13 @@ export default function DatePicker({
 }: DatePickerProps) {
   const [open, setOpen] = useState(false);
   const [pickingYear, setPickingYear] = useState(false);
+  const [popoverPos, setPopoverPos] = useState<{
+    top: number;
+    left: number;
+    placement: 'bottom' | 'top';
+  } | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
 
   const parsedValue = useMemo(() => parseIsoDate(value), [value]);
   const todayIso = useMemo(() => getTodayIso(), []);
@@ -77,12 +88,67 @@ export default function DatePicker({
     () => parsedValue?.month ?? parsedToday.month
   );
 
-  // Fermeture au clic extérieur et à la touche Escape
+  const updatePopoverPosition = useCallback(() => {
+    const triggerEl = rootRef.current;
+    if (!triggerEl) return;
+
+    const triggerRect = triggerEl.getBoundingClientRect();
+    const popoverRect = popoverRef.current?.getBoundingClientRect();
+    const viewportW = window.innerWidth;
+    const viewportH = window.innerHeight;
+
+    const maxAllowedWidth = Math.max(200, viewportW - VIEWPORT_MARGIN * 2);
+    const width = popoverRect?.width
+      ? Math.min(popoverRect.width, maxAllowedWidth)
+      : Math.min(POPOVER_WIDTH, maxAllowedWidth);
+    const height = popoverRect?.height || POPOVER_FALLBACK_HEIGHT;
+
+    let left = triggerRect.left;
+    if (left + width > viewportW - VIEWPORT_MARGIN) {
+      left = triggerRect.right - width;
+    }
+    const maxLeft = Math.max(VIEWPORT_MARGIN, viewportW - width - VIEWPORT_MARGIN);
+    left = Math.min(Math.max(VIEWPORT_MARGIN, left), maxLeft);
+
+    const spaceBelow = viewportH - triggerRect.bottom - VIEWPORT_MARGIN;
+    const spaceAbove = triggerRect.top - VIEWPORT_MARGIN;
+
+    let placement: 'bottom' | 'top' = 'bottom';
+    let top = triggerRect.bottom + POPOVER_OFFSET_Y;
+
+    if (spaceBelow < height + POPOVER_OFFSET_Y && spaceAbove > spaceBelow) {
+      placement = 'top';
+      top = Math.max(VIEWPORT_MARGIN, triggerRect.top - height - POPOVER_OFFSET_Y);
+    } else {
+      const maxTop = Math.max(VIEWPORT_MARGIN, viewportH - height - VIEWPORT_MARGIN);
+      top = Math.min(Math.max(VIEWPORT_MARGIN, top), maxTop);
+    }
+
+    setPopoverPos({ top, left, placement });
+  }, []);
+
+  // Recalcul dynamique de la position fixed à l'ouverture, au resize et au scroll (capture)
+  useLayoutEffect(() => {
+    if (!open) return;
+
+    const rafId = requestAnimationFrame(() => updatePopoverPosition());
+    window.addEventListener('resize', updatePopoverPosition, { passive: true });
+    window.addEventListener('scroll', updatePopoverPosition, true);
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.removeEventListener('resize', updatePopoverPosition);
+      window.removeEventListener('scroll', updatePopoverPosition, true);
+    };
+  }, [open, pickingYear, updatePopoverPosition]);
+
+  // Fermeture au clic extérieur (en ignorant le popover portalé) et à la touche Escape
   useEffect(() => {
     if (!open) return;
 
     const handleMouseDown = (e: MouseEvent) => {
-      if (!rootRef.current?.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (!rootRef.current?.contains(target) && !popoverRef.current?.contains(target)) {
         setOpen(false);
         setPickingYear(false);
       }
@@ -91,6 +157,7 @@ export default function DatePicker({
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.stopPropagation();
+        e.preventDefault();
         setOpen(false);
         setPickingYear(false);
       }
@@ -110,6 +177,7 @@ export default function DatePicker({
       setViewYear(target.year);
       setViewMonth(target.month);
       setPickingYear(false);
+      updatePopoverPosition();
     }
     setOpen((prev) => !prev);
   };
@@ -218,11 +286,19 @@ export default function DatePicker({
         />
       </button>
 
-      {open && (
-        <div
-          style={{ backgroundColor: 'var(--surface-glass)' }}
-          className="glass-panel dropdown-enter absolute left-0 top-full mt-1.5 z-50 w-72 p-3.5 rounded-2xl border border-border/80 shadow-2xl select-none"
-        >
+      {open &&
+        popoverPos &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            ref={popoverRef}
+            style={{
+              top: popoverPos.top,
+              left: popoverPos.left,
+              transformOrigin: popoverPos.placement === 'top' ? 'bottom center' : 'top center',
+            }}
+            className="glass-panel dropdown-enter fixed z-[70] w-72 max-w-[calc(100vw-24px)] p-3.5 rounded-2xl border border-border/80 shadow-2xl select-none"
+          >
           {/* En-tête : Navigation Mois & Sélection rapide d'année */}
           <div className="flex items-center justify-between gap-1 pb-2.5 mb-2 border-b border-border/60">
             <button
@@ -361,8 +437,9 @@ export default function DatePicker({
               Aujourd&apos;hui
             </button>
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
     </div>
   );
 }

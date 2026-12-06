@@ -502,6 +502,19 @@ button:disabled {
   animation: dropdown-in 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+/* ===== DashboardStats : halo discret des jauges ===== */
+.progress-glow-accent {
+  box-shadow: 0 0 8px color-mix(in srgb, var(--accent-primary) 45%, transparent);
+}
+
+.progress-glow-prime {
+  box-shadow: 0 0 8px color-mix(in srgb, var(--accent-prime) 45%, transparent);
+}
+
+.progress-glow-legend {
+  box-shadow: 0 0 8px color-mix(in srgb, var(--accent-legend) 45%, transparent);
+}
+
 /* ===== Mode léger CPU (accélération matérielle désactivée : data-low-gpu="true") ===== */
 html[data-low-gpu="true"] .glass-panel,
 html[data-low-gpu="true"] .glass-tooltip,
@@ -574,4 +587,10 @@ html[data-low-gpu="true"] .card-grid-item {
 html[data-low-gpu="true"] .card-grid-item:hover {
   content-visibility: visible;
   z-index: 10;
+}
+
+html[data-low-gpu="true"] .progress-glow-accent,
+html[data-low-gpu="true"] .progress-glow-prime,
+html[data-low-gpu="true"] .progress-glow-legend {
+  box-shadow: none !important;
 }

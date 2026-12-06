@@ -38,6 +38,7 @@ import {
   RotateCcw,
   LayoutGrid,
   Clock,
+  Contrast,
 } from 'lucide-react';
 
 interface CatalogClientProps {
@@ -77,6 +78,7 @@ const VALID_SORT_OPTIONS = new Set<SortOption>([
 ]);
 
 const DESKTOP_COLS_STORAGE_KEY = 'poke-hgss-desktop-cols';
+const DIM_MISSING_STORAGE_KEY = 'poke-hgss-dim-missing';
 const MIN_CARD_WIDTH_PX = 180;
 const GRID_GAP_X_PX = 28;
 
@@ -225,6 +227,7 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
   const [isSidebarOverflowVisible, setIsSidebarOverflowVisible] = useState(true);
   const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState(false);
   const [desktopCols, setDesktopCols] = useState<DesktopCols>(6);
+  const [dimMissingCards, setDimMissingCards] = useState(false);
   const sidebarRef = useRef<HTMLElement>(null);
   const galleryRef = useRef<HTMLDivElement>(null);
   const [sidebarHeight, setSidebarHeight] = useState<number>(0);
@@ -286,6 +289,19 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
         // Ancienne valeur '4' ou hors plage : bascule automatique sur 6 colonnes
         window.localStorage.setItem(DESKTOP_COLS_STORAGE_KEY, '6');
         const rafId = requestAnimationFrame(() => setDesktopCols(6));
+        return () => cancelAnimationFrame(rafId);
+      }
+    } catch {
+      // Ignore les erreurs d'accès localStorage
+    }
+  }, []);
+
+  // Lecture hydratation-safe du toggle « Avancement » (désactivé par défaut)
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(DIM_MISSING_STORAGE_KEY);
+      if (saved === 'true') {
+        const rafId = requestAnimationFrame(() => setDimMissingCards(true));
         return () => cancelAnimationFrame(rafId);
       }
     } catch {
@@ -364,6 +380,18 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
     } catch {
       // Ignore les erreurs d'écriture localStorage
     }
+  };
+
+  const handleToggleDimMissing = () => {
+    setDimMissingCards((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(DIM_MISSING_STORAGE_KEY, String(next));
+      } catch {
+        // Ignore les erreurs d'écriture localStorage
+      }
+      return next;
+    });
   };
 
   // Fermeture du tiroir mobile via la touche Escape
@@ -716,7 +744,7 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
         </div>
       </div>
 
-      {/* Filtres Catégories en 3 états : neutre au repos (icône colorée), bordure colorée au survol, fond coloré si actif */}
+      {/* Filtres Catégories en 3 états : neutre au repos (icône colorée), bordure colorée au survol, fond translucide teinté si actif */}
       <div className="space-y-1.5 pt-2.5 border-t border-border/60">
         <span className="block text-[10px] font-bold uppercase tracking-wider text-muted">
           Catégorie
@@ -727,7 +755,7 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
             onClick={() => setCategoryFilter('ALL')}
             className={`w-full px-2 py-1.5 rounded-xl text-[11px] font-semibold border whitespace-nowrap active:scale-[0.97] transition-all flex items-center justify-center gap-1 ${
               categoryFilter === 'ALL'
-                ? 'bg-accent border-accent text-accent-foreground shadow-sm'
+                ? 'bg-accent/15 text-accent border-accent/60'
                 : 'bg-transparent border-border/70 text-foreground/80 hover:border-accent'
             }`}
           >
@@ -745,7 +773,7 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
               onClick={() => setCategoryFilter((prev) => (prev === 'PRIME' ? 'ALL' : 'PRIME'))}
               className={`px-2 py-1.5 rounded-xl text-[11px] font-semibold border whitespace-nowrap active:scale-[0.97] transition-all flex items-center justify-center gap-1 ${
                 categoryFilter === 'PRIME'
-                  ? 'bg-prime border-prime text-accent-foreground shadow-sm'
+                  ? 'bg-prime/15 text-prime border-prime/60'
                   : 'bg-transparent border-border/70 text-foreground/80 hover:border-prime'
               }`}
             >
@@ -762,7 +790,7 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
               onClick={() => setCategoryFilter((prev) => (prev === 'LEGENDE' ? 'ALL' : 'LEGENDE'))}
               className={`px-2 py-1.5 rounded-xl text-[11px] font-semibold border whitespace-nowrap active:scale-[0.97] transition-all flex items-center justify-center gap-1 ${
                 categoryFilter === 'LEGENDE'
-                  ? 'bg-legend border-legend text-accent-foreground shadow-sm'
+                  ? 'bg-legend/15 text-legend border-legend/60'
                   : 'bg-transparent border-border/70 text-foreground/80 hover:border-legend'
               }`}
             >
@@ -783,7 +811,7 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
               }
               className={`px-2 py-1.5 rounded-xl text-[11px] font-semibold border whitespace-nowrap active:scale-[0.97] transition-all flex items-center justify-center gap-1 ${
                 categoryFilter === 'LEGENDE_HAUT'
-                  ? 'bg-accent-tertiary border-accent-tertiary text-accent-foreground shadow-sm'
+                  ? 'bg-accent-tertiary/15 text-accent-tertiary border-accent-tertiary/60'
                   : 'bg-transparent border-border/70 text-foreground/80 hover:border-accent-tertiary'
               }`}
             >
@@ -802,7 +830,7 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
               }
               className={`px-2 py-1.5 rounded-xl text-[11px] font-semibold border whitespace-nowrap active:scale-[0.97] transition-all flex items-center justify-center gap-1 ${
                 categoryFilter === 'LEGENDE_BAS'
-                  ? 'bg-accent-secondary border-accent-secondary text-accent-foreground shadow-sm'
+                  ? 'bg-accent-secondary/15 text-accent-secondary border-accent-secondary/60'
                   : 'bg-transparent border-border/70 text-foreground/80 hover:border-accent-secondary'
               }`}
             >
@@ -828,7 +856,7 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
             onClick={() => setOwnershipFilter('ALL')}
             className={`w-full px-2 py-1.5 rounded-xl text-[11px] font-semibold border whitespace-nowrap active:scale-[0.97] transition-all text-center ${
               ownershipFilter === 'ALL'
-                ? 'bg-foreground border-foreground text-background shadow-sm'
+                ? 'bg-foreground/20 text-foreground border-foreground/60'
                 : 'bg-transparent border-border/70 text-foreground/80 hover:border-foreground'
             }`}
           >
@@ -841,7 +869,7 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
               onClick={() => setOwnershipFilter((prev) => (prev === 'OWNED' ? 'ALL' : 'OWNED'))}
               className={`px-2 py-1.5 rounded-xl text-[11px] font-semibold border whitespace-nowrap active:scale-[0.97] transition-all text-center ${
                 ownershipFilter === 'OWNED'
-                  ? 'bg-accent border-accent text-accent-foreground shadow-sm'
+                  ? 'bg-accent/15 text-accent border-accent/60'
                   : 'bg-transparent border-border/70 text-foreground/80 hover:border-accent'
               }`}
             >
@@ -852,7 +880,7 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
               onClick={() => setOwnershipFilter((prev) => (prev === 'MISSING' ? 'ALL' : 'MISSING'))}
               className={`px-2 py-1.5 rounded-xl text-[11px] font-semibold border whitespace-nowrap active:scale-[0.97] transition-all text-center ${
                 ownershipFilter === 'MISSING'
-                  ? 'bg-negative border-negative text-accent-foreground shadow-sm'
+                  ? 'bg-negative/15 text-negative border-negative/60'
                   : 'bg-transparent border-border/70 text-foreground/80 hover:border-negative'
               }`}
             >
@@ -1037,96 +1065,129 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
             }`}
           >
             <h2 className="sr-only">Catalogue des cartes</h2>
-            {/* Barre d'outils Mobile (< sm) : dernière prise */}
-            {latestAcquisition && (
-              <div className="flex sm:hidden flex-col gap-2">
+            {/* Barre d'outils Mobile (< sm) : dernière prise + toggle Avancement */}
+            <div className="flex sm:hidden items-center justify-between gap-2">
+              {latestAcquisition ? (
                 <button
                   type="button"
                   onClick={() => setDetailsCardId(latestAcquisition.card.id)}
                   title={`Ouvrir la fiche de ${latestAcquisition.card.name}`}
-                  className="w-full inline-flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-surface/50 hover:bg-surface/80 backdrop-blur-md border border-border/60 hover:border-accent/50 text-xs transition-all active:scale-[0.98]"
+                  className="flex-1 min-w-0 inline-flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-surface/50 hover:bg-surface/80 backdrop-blur-md border border-border/60 hover:border-accent/50 text-xs transition-all active:scale-[0.98]"
                 >
                   <span className="inline-flex items-center gap-1.5 min-w-0">
                     <Clock className="w-3.5 h-3.5 text-accent shrink-0" />
-                    <span className="text-muted shrink-0">Dernière prise :</span>
                     <span className="font-semibold text-foreground truncate">
                       {latestAcquisition.card.name}
                     </span>
                   </span>
-                  <span className="font-mono text-[11px] text-muted tabular-nums whitespace-nowrap shrink-0">
+                  <span className="font-mono text-[10px] text-muted tabular-nums whitespace-nowrap shrink-0">
                     {latestAcquisition.formattedDate}
                   </span>
                 </button>
-              </div>
-            )}
+              ) : (
+                <span className="text-[11px] font-medium text-muted">Collection</span>
+              )}
 
-            {/* Barre d'outils Desktop (sm: et plus) : Dernière prise (à gauche) + Sélecteur de colonnes (à droite) */}
-            {(latestAcquisition || maxAllowedCols >= 5) && (
-              <div
-                className={`${
-                  latestAcquisition ? 'hidden sm:flex' : 'hidden lg:flex'
-                } flex-wrap items-center justify-end gap-2.5`}
+              <button
+                type="button"
+                onClick={handleToggleDimMissing}
+                aria-pressed={dimMissingCards}
+                title={
+                  dimMissingCards
+                    ? 'Désactiver l’atténuation des cartes manquantes'
+                    : 'Atténuer les cartes manquantes pour visualiser l’avancement'
+                }
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border whitespace-nowrap shrink-0 active:scale-[0.97] transition-all ${
+                  dimMissingCards
+                    ? 'bg-accent/15 text-accent border-accent/60'
+                    : 'bg-surface/50 text-muted hover:text-foreground border-border/60 hover:border-accent/50'
+                }`}
               >
-                {latestAcquisition && (
-                  <button
-                    type="button"
-                    onClick={() => setDetailsCardId(latestAcquisition.card.id)}
-                    title={`Ouvrir la fiche de ${latestAcquisition.card.name}`}
-                    className="mr-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-surface/50 hover:bg-surface/80 backdrop-blur-md border border-border/60 hover:border-accent/50 text-xs transition-all active:scale-[0.98] max-w-full group"
-                  >
-                    <Clock className="w-3.5 h-3.5 text-accent shrink-0" />
-                    <span className="text-muted whitespace-nowrap">Dernière prise :</span>
-                    <span className="font-semibold text-foreground group-hover:text-accent transition-colors truncate">
-                      {latestAcquisition.card.name}
-                    </span>
-                    <span className="text-border">·</span>
-                    <span className="font-mono text-muted tabular-nums whitespace-nowrap shrink-0">
-                      {latestAcquisition.formattedDate}
-                    </span>
-                  </button>
-                )}
+                <Contrast className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Avancement</span>
+              </button>
+            </div>
 
-                {maxAllowedCols >= 5 && (
-                  <div
-                    role="group"
-                    aria-label="Nombre de cartes par ligne"
-                    className="hidden lg:inline-flex items-center gap-1 p-1 rounded-2xl bg-surface/50 backdrop-blur-md border border-border/60"
-                  >
-                    <span className="px-2 text-[11px] font-semibold text-muted flex items-center gap-1.5 select-none">
-                      <LayoutGrid className="w-3.5 h-3.5 text-accent" />
-                      Colonnes
-                    </span>
-                    {([5, 6, 7, 8] as DesktopCols[]).map((cols) => {
-                      const isImpossibleAtCurrentWidth = galleryWidth > 0 && cols > maxAllowedCols;
-                      const isActive = effectiveCols === cols;
-                      return (
-                        <button
-                          key={cols}
-                          type="button"
-                          disabled={isImpossibleAtCurrentWidth}
-                          onClick={() => handleSelectDesktopCols(cols)}
-                          title={
-                            isImpossibleAtCurrentWidth
-                              ? `Largeur insuffisante pour ${cols} colonnes (replie la sidebar ou agrandis la fenêtre)`
-                              : `Afficher ${cols} cartes par ligne`
-                          }
-                          aria-pressed={isActive}
-                          className={`min-w-7 px-2 py-1 rounded-xl text-xs font-mono font-bold transition-all ${
-                            isImpossibleAtCurrentWidth
-                              ? 'opacity-30 cursor-not-allowed text-muted'
-                              : isActive
-                                ? 'bg-accent text-accent-foreground shadow-sm active:scale-95'
-                                : 'text-muted hover:text-foreground hover:bg-foreground/5 active:scale-95'
-                          }`}
-                        >
-                          {cols}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            )}
+            {/* Barre d'outils Desktop (sm: et plus) : Dernière prise (à gauche) + Avancement & Sélecteur de colonnes (à droite) */}
+            <div className="hidden sm:flex flex-wrap items-center justify-end gap-2.5">
+              {latestAcquisition && (
+                <button
+                  type="button"
+                  onClick={() => setDetailsCardId(latestAcquisition.card.id)}
+                  title={`Ouvrir la fiche de ${latestAcquisition.card.name}`}
+                  className="mr-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-surface/50 hover:bg-surface/80 backdrop-blur-md border border-border/60 hover:border-accent/50 text-xs transition-all active:scale-[0.98] max-w-full group"
+                >
+                  <Clock className="w-3.5 h-3.5 text-accent shrink-0" />
+                  <span className="text-muted whitespace-nowrap">Dernière prise :</span>
+                  <span className="font-semibold text-foreground group-hover:text-accent transition-colors truncate">
+                    {latestAcquisition.card.name}
+                  </span>
+                  <span className="text-border">·</span>
+                  <span className="font-mono text-muted tabular-nums whitespace-nowrap shrink-0">
+                    {latestAcquisition.formattedDate}
+                  </span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={handleToggleDimMissing}
+                aria-pressed={dimMissingCards}
+                title={
+                  dimMissingCards
+                    ? 'Désactiver l’atténuation des cartes manquantes'
+                    : 'Atténuer les cartes manquantes pour visualiser l’avancement'
+                }
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-2xl text-xs font-semibold backdrop-blur-md border whitespace-nowrap active:scale-[0.97] transition-all ${
+                  dimMissingCards
+                    ? 'bg-accent/15 text-accent border-accent/60'
+                    : 'bg-surface/50 text-muted hover:text-foreground border-border/60 hover:border-accent/50'
+                }`}
+              >
+                <Contrast className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>Avancement</span>
+              </button>
+
+              {maxAllowedCols >= 5 && (
+                <div
+                  role="group"
+                  aria-label="Nombre de cartes par ligne"
+                  className="hidden lg:inline-flex items-center gap-1 p-1 rounded-2xl bg-surface/50 backdrop-blur-md border border-border/60"
+                >
+                  <span className="px-2 text-[11px] font-semibold text-muted flex items-center gap-1.5 select-none">
+                    <LayoutGrid className="w-3.5 h-3.5 text-accent" />
+                    Colonnes
+                  </span>
+                  {([5, 6, 7, 8] as DesktopCols[]).map((cols) => {
+                    const isImpossibleAtCurrentWidth = galleryWidth > 0 && cols > maxAllowedCols;
+                    const isActive = effectiveCols === cols;
+                    return (
+                      <button
+                        key={cols}
+                        type="button"
+                        disabled={isImpossibleAtCurrentWidth}
+                        onClick={() => handleSelectDesktopCols(cols)}
+                        title={
+                          isImpossibleAtCurrentWidth
+                            ? `Largeur insuffisante pour ${cols} colonnes (replie la sidebar ou agrandis la fenêtre)`
+                            : `Afficher ${cols} cartes par ligne`
+                        }
+                        aria-pressed={isActive}
+                        className={`min-w-7 px-2 py-1 rounded-xl text-xs font-mono font-bold transition-all ${
+                          isImpossibleAtCurrentWidth
+                            ? 'opacity-30 cursor-not-allowed text-muted'
+                            : isActive
+                              ? 'bg-accent text-accent-foreground shadow-sm active:scale-95'
+                              : 'text-muted hover:text-foreground hover:bg-foreground/5 active:scale-95'
+                        }`}
+                      >
+                        {cols}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
 
             {/* Grille fluide haute densité (regroupée par extension si tri officiel sans filtre d'extension) */}
             {filteredCards.length === 0 ? (
@@ -1169,6 +1230,8 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
                   return setGroups.map((group) => {
                     const allInSet = cards.filter((c) => c.set_name === group.setName);
                     const ownedInSet = allInSet.filter((c) => c.collection?.is_owned).length;
+                    const ownedPercent =
+                      allInSet.length > 0 ? Math.round((ownedInSet / allInSet.length) * 100) : 0;
                     const countLabel =
                       group.cards.length !== allInSet.length
                         ? `${group.cards.length} carte${group.cards.length > 1 ? 's' : ''} · ${ownedInSet}/${allInSet.length}`
@@ -1186,8 +1249,8 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
 
                     return (
                       <section key={group.setName} className="space-y-3.5 sm:space-y-4">
-                        <div className="flex flex-wrap sm:flex-nowrap items-center gap-x-2 gap-y-1 sm:gap-3 min-w-0">
-                          <h2 className="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-foreground sm:whitespace-nowrap">
+                        <div className="flex flex-wrap sm:flex-nowrap items-center gap-x-2 gap-y-1.5 sm:gap-3 min-w-0">
+                          <h2 className="text-xs sm:text-sm font-semibold uppercase tracking-wider text-foreground sm:whitespace-nowrap">
                             {group.setName}
                           </h2>
                           <span className="text-[11px] font-mono font-semibold tabular-nums text-muted px-2 py-0.5 rounded-full bg-surface/60 border border-border/60 shrink-0 whitespace-nowrap">
@@ -1198,7 +1261,15 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
                               · {remainingLabel}
                             </span>
                           )}
-                          <div className="h-px flex-1 min-w-6 bg-border/60" aria-hidden="true" />
+                          <div
+                            className="h-[2px] flex-1 min-w-[32px] rounded-full bg-border/50 overflow-hidden"
+                            aria-hidden="true"
+                          >
+                            <div
+                              className="h-full rounded-full bg-accent transition-[width] duration-500"
+                              style={{ width: `${ownedPercent}%` }}
+                            />
+                          </div>
                         </div>
 
                         <div
@@ -1210,6 +1281,7 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
                               card={card}
                               priority={group.startIndex + localIdx < 6}
                               isAdmin={isAdmin}
+                              dimMissing={dimMissingCards}
                               onEdit={
                                 isAdmin ? (selectedCard) => setEditingCard(selectedCard) : undefined
                               }
@@ -1232,6 +1304,7 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
                     card={card}
                     priority={index < 6}
                     isAdmin={isAdmin}
+                    dimMissing={dimMissingCards}
                     onEdit={isAdmin ? (selectedCard) => setEditingCard(selectedCard) : undefined}
                     onViewDetails={(selectedCard) => setDetailsCardId(selectedCard.id)}
                   />

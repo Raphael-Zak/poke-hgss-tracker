@@ -20,6 +20,7 @@ interface CardItemProps {
   card: CardWithCollection;
   priority?: boolean;
   isAdmin?: boolean;
+  dimMissing?: boolean;
   onEdit?: (card: CardWithCollection) => void;
   onViewDetails?: (card: CardWithCollection) => void;
 }
@@ -78,10 +79,12 @@ export default function CardItem({
   card,
   priority = false,
   isAdmin = false,
+  dimMissing = false,
   onEdit,
   onViewDetails,
 }: CardItemProps) {
   const isOwned = card.collection?.is_owned ?? false;
+  const shouldDimMissing = dimMissing && !isOwned;
   const {
     containerRef: tiltContainerRef,
     targetRef: tiltRef,
@@ -130,10 +133,10 @@ export default function CardItem({
                 preload={priority}
                 fetchPriority={priority ? 'high' : undefined}
                 draggable={false}
-                data-missing={!isOwned ? 'true' : undefined}
+                data-missing={shouldDimMissing ? 'true' : undefined}
                 onError={handleImageError}
                 className={`object-cover rounded-[4.5%/3.2%] transition-[opacity,filter] duration-300 ${
-                  !isOwned
+                  shouldDimMissing
                     ? 'opacity-80 saturate-[0.80] group-hover:opacity-100 group-hover:saturate-100'
                     : 'opacity-100 saturate-100'
                 }`}
@@ -172,7 +175,7 @@ export default function CardItem({
 
         {/* Ligne 2 : Prix à gauche + bouton rapide Admin (+ / ✓) ou indicateur lecture seule Possédée à droite */}
         <div className="flex items-center justify-between gap-1 min-w-0">
-          <span className="text-[11px] font-semibold font-mono tabular-nums text-accent whitespace-nowrap">
+          <span className="text-[11px] font-semibold font-mono tabular-nums text-foreground whitespace-nowrap">
             {Number(card.current_market_price).toFixed(2)}&nbsp;€
           </span>
 
@@ -217,7 +220,7 @@ export default function CardItem({
             {gridDisplayName}
           </h3>
           <div className="flex items-center gap-1 shrink-0 whitespace-nowrap">
-            <span className="font-mono tabular-nums text-sm font-extrabold text-accent whitespace-nowrap">
+            <span className="font-mono tabular-nums text-sm font-extrabold text-foreground whitespace-nowrap">
               {Number(card.current_market_price).toFixed(2)}&nbsp;€
             </span>
             {priceTrend && (
