@@ -453,11 +453,11 @@ export default function DashboardStats({ cards, onOpenGlobalHistory }: Dashboard
         className="hidden md:block mobile-landscape:hidden w-full max-w-none glass-panel rounded-3xl border border-border/60 px-6 py-4"
       >
         {/* Partie haute : 2×2 (md → 1599px) puis 4 colonnes symétriques dès 1600px */}
-        <div className="grid grid-cols-2 min-[1600px]:grid-cols-4 min-[1600px]:divide-x min-[1600px]:divide-border/50">
+        <div className="grid grid-cols-2 min-[1600px]:grid-cols-4">
           {/* Colonne 1 : MASTER SET */}
-          <div className="flex items-center justify-between gap-3 pb-3.5 pr-6 border-b border-r border-border/50 min-[1600px]:pb-0 min-[1600px]:border-b-0 min-[1600px]:border-r-0 min-[1600px]:pl-0 min-[1600px]:pr-6 min-w-0">
+          <div className="flex items-center justify-between gap-3 pb-3.5 pr-6 border-b border-r border-border/50 min-[1600px]:pb-0 min-[1600px]:border-t-0 min-[1600px]:border-b-0 min-[1600px]:pl-0 min-[1600px]:pr-6 min-w-0">
             <div className="flex flex-col gap-1 min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
+              <div className="flex items-center gap-2.5 min-[1600px]:gap-3 flex-wrap">
                 <span className="text-base xl:text-[17px] 2xl:text-lg font-semibold tracking-tight text-foreground/90 whitespace-nowrap">
                   Master Set
                 </span>
@@ -493,9 +493,9 @@ export default function DashboardStats({ cards, onOpenGlobalHistory }: Dashboard
           </div>
 
           {/* Colonne 2 : MA COLLECTION */}
-          <div className="flex items-center justify-between gap-3 pb-3.5 pl-6 border-b border-border/50 min-[1600px]:pb-0 min-[1600px]:border-b-0 min-[1600px]:px-6 min-w-0">
+          <div className="flex items-center justify-between gap-3 pb-3.5 pl-6 border-b border-border/50 min-[1600px]:pb-0 min-[1600px]:border-t-0 min-[1600px]:border-b-0 min-[1600px]:border-r min-[1600px]:px-6 min-w-0">
             <div className="flex flex-col gap-1 min-w-0">
-              <div className="flex items-baseline gap-2 flex-wrap">
+              <div className="flex items-baseline gap-2.5 min-[1600px]:gap-3 flex-wrap">
                 <span className="text-base xl:text-[17px] 2xl:text-lg font-semibold tracking-tight text-foreground/90 whitespace-nowrap">
                   Ma collection
                 </span>
@@ -527,9 +527,9 @@ export default function DashboardStats({ cards, onOpenGlobalHistory }: Dashboard
           </div>
 
           {/* Colonne 3 : COÛT INVESTI */}
-          <div className="flex items-center justify-between gap-3 pt-3.5 pr-6 border-r border-border/50 min-[1600px]:pt-0 min-[1600px]:border-r-0 min-[1600px]:px-6 min-w-0">
+          <div className="flex items-center justify-between gap-3 pt-3.5 pr-6 border-r border-border/50 min-[1600px]:pt-0 min-[1600px]:border-t-0 min-[1600px]:border-b-0 min-[1600px]:px-6 min-w-0">
             <div className="flex flex-col gap-1 min-w-0">
-              <div className="flex items-baseline gap-2 flex-wrap">
+              <div className="flex items-baseline gap-2.5 min-[1600px]:gap-3 flex-wrap">
                 <span className="text-base xl:text-[17px] 2xl:text-lg font-semibold tracking-tight text-foreground/90 whitespace-nowrap">
                   Coût investi
                 </span>
@@ -554,9 +554,9 @@ export default function DashboardStats({ cards, onOpenGlobalHistory }: Dashboard
           </div>
 
           {/* Colonne 4 : PNL LATENT */}
-          <div className="flex items-center justify-between gap-3 pt-3.5 pl-6 min-[1600px]:pt-0 min-[1600px]:pl-6 min-[1600px]:pr-0 min-w-0">
+          <div className="flex items-center justify-between gap-3 pt-3.5 pl-6 min-[1600px]:pt-0 min-[1600px]:border-t-0 min-[1600px]:border-b-0 min-[1600px]:pl-6 min-[1600px]:pr-0 min-w-0">
             <div className="flex flex-col gap-1 min-w-0">
-              <div className="flex items-baseline gap-2 flex-wrap">
+              <div className="flex items-baseline gap-2.5 min-[1600px]:gap-3 flex-wrap">
                 <span className="text-base xl:text-[17px] 2xl:text-lg font-semibold tracking-tight text-foreground/90 whitespace-nowrap">
                   PNL latent
                 </span>

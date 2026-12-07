@@ -137,8 +137,8 @@ export default function CardItem({
                 onError={handleImageError}
                 className={`object-cover rounded-[4.5%/3.2%] transition-[opacity,filter] duration-300 ${
                   shouldDimMissing
-                    ? 'opacity-80 saturate-[0.80] group-hover:opacity-100 group-hover:saturate-100'
-                    : 'opacity-100 saturate-100'
+                    ? 'opacity-55 grayscale-[75%] brightness-75 group-hover:opacity-100 group-hover:grayscale-0 group-hover:brightness-100'
+                    : 'opacity-100 grayscale-0 brightness-100'
                 }`}
               />
             </div>
