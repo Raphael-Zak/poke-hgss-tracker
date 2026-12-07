@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { CardWithCollection } from '@/types/database';
+import { computePortfolioStats } from '@/lib/calculations';
 import AnimatedCounter from './AnimatedCounter';
 import {
   Trophy,
@@ -20,144 +21,7 @@ interface DashboardStatsProps {
 export default function DashboardStats({ cards, onOpenGlobalHistory }: DashboardStatsProps) {
   const [isMobileCollectionExpanded, setIsMobileCollectionExpanded] = useState(false);
 
-  const stats = useMemo(() => {
-    const totalCards = cards.length;
-    const ownedCards = cards.filter((c) => c.collection?.is_owned);
-    const missingCards = cards.filter((c) => !c.collection?.is_owned);
-
-    // Progression globale
-    const ownedCount = ownedCards.length;
-    const missingCount = missingCards.length;
-    const globalPercent = totalCards > 0 ? Math.round((ownedCount / totalCards) * 100) : 0;
-
-    // Progression & sous-totaux Prime (32 cartes)
-    const primeCards = cards.filter((c) => c.category === 'PRIME');
-    const primeTotal = primeCards.length;
-    const primeOwnedCards = primeCards.filter((c) => c.collection?.is_owned);
-    const primeOwned = primeOwnedCards.length;
-    const primePercent = primeTotal > 0 ? Math.round((primeOwned / primeTotal) * 100) : 0;
-    const primeMarketValue = primeCards.reduce(
-      (sum, c) => sum + Number(c.current_market_price || 0),
-      0
-    );
-    const ownedPrimeMarketValue = primeOwnedCards.reduce(
-      (sum, c) => sum + Number(c.current_market_price || 0),
-      0
-    );
-
-    // Progression & sous-totaux Légende (20 moitiés)
-    const legendeCards = cards.filter((c) => c.category === 'LEGENDE');
-    const legendeTotal = legendeCards.length;
-    const legendeOwnedCards = legendeCards.filter((c) => c.collection?.is_owned);
-    const legendeOwned = legendeOwnedCards.length;
-    const legendePercent = legendeTotal > 0 ? Math.round((legendeOwned / legendeTotal) * 100) : 0;
-    const legendeMarketValue = legendeCards.reduce(
-      (sum, c) => sum + Number(c.current_market_price || 0),
-      0
-    );
-    const ownedLegendeMarketValue = legendeOwnedCards.reduce(
-      (sum, c) => sum + Number(c.current_market_price || 0),
-      0
-    );
-
-    // Valeurs de marché globales
-    const totalSetMarketValue = cards.reduce(
-      (sum, c) => sum + Number(c.current_market_price || 0),
-      0
-    );
-    const ownedMarketValue = ownedCards.reduce(
-      (sum, c) => sum + Number(c.current_market_price || 0),
-      0
-    );
-    const remainingBudget = missingCards.reduce(
-      (sum, c) => sum + Number(c.current_market_price || 0),
-      0
-    );
-    const valueCoveragePercent =
-      totalSetMarketValue > 0
-        ? Math.round((ownedMarketValue / totalSetMarketValue) * 100)
-        : 0;
-
-    // Indicateurs financiers privés (Option A : PNL calculé uniquement sur les cartes possédées avec un prix d'achat renseigné)
-    const ownedWithPurchasePrice = ownedCards.filter(
-      (c) => c.collection?.purchase_price !== null && c.collection?.purchase_price !== undefined
-    );
-
-    const totalInvested = ownedWithPurchasePrice.reduce(
-      (sum, c) => sum + Number(c.collection?.purchase_price || 0),
-      0
-    );
-
-    const investedPrime = ownedWithPurchasePrice
-      .filter((c) => c.category === 'PRIME')
-      .reduce((sum, c) => sum + Number(c.collection?.purchase_price || 0), 0);
-
-    const investedLegende = ownedWithPurchasePrice
-      .filter((c) => c.category === 'LEGENDE')
-      .reduce((sum, c) => sum + Number(c.collection?.purchase_price || 0), 0);
-
-    const marketValueForPnl = ownedWithPurchasePrice.reduce(
-      (sum, c) => sum + Number(c.current_market_price || 0),
-      0
-    );
-
-    const marketValueForPrimePnl = ownedWithPurchasePrice
-      .filter((c) => c.category === 'PRIME')
-      .reduce((sum, c) => sum + Number(c.current_market_price || 0), 0);
-
-    const marketValueForLegendPnl = ownedWithPurchasePrice
-      .filter((c) => c.category === 'LEGENDE')
-      .reduce((sum, c) => sum + Number(c.current_market_price || 0), 0);
-
-    const pnlEuro = Number((marketValueForPnl - totalInvested).toFixed(2));
-    const primePnl = Number((marketValueForPrimePnl - investedPrime).toFixed(2));
-    const legendPnl = Number((marketValueForLegendPnl - investedLegende).toFixed(2));
-    const pnlPercent =
-      totalInvested > 0 ? Number(((pnlEuro / totalInvested) * 100).toFixed(1)) : null;
-
-    // Moyennes et parts de marché (Vitrine Public)
-    const avgSetPrice = totalCards > 0 ? totalSetMarketValue / totalCards : 0;
-    const primeAvgPrice = primeTotal > 0 ? primeMarketValue / primeTotal : 0;
-    const primeSharePercent =
-      totalSetMarketValue > 0 ? Math.round((primeMarketValue / totalSetMarketValue) * 100) : 0;
-    const legendeAvgPrice = legendeTotal > 0 ? legendeMarketValue / legendeTotal : 0;
-    const legendeSharePercent =
-      totalSetMarketValue > 0 ? Math.round((legendeMarketValue / totalSetMarketValue) * 100) : 0;
-
-    return {
-      totalCards,
-      ownedCount,
-      missingCount,
-      globalPercent,
-      primeTotal,
-      primeOwned,
-      primePercent,
-      primeMarketValue,
-      ownedPrimeMarketValue,
-      legendeTotal,
-      legendeOwned,
-      legendePercent,
-      legendeMarketValue,
-      ownedLegendeMarketValue,
-      totalSetMarketValue,
-      ownedMarketValue,
-      remainingBudget,
-      valueCoveragePercent,
-      totalInvested,
-      investedPrime,
-      investedLegende,
-      pnlEuro,
-      primePnl,
-      legendPnl,
-      pnlPercent,
-      pricedOwnedCount: ownedWithPurchasePrice.length,
-      avgSetPrice,
-      primeAvgPrice,
-      primeSharePercent,
-      legendeAvgPrice,
-      legendeSharePercent,
-    };
-  }, [cards]);
+  const stats = useMemo(() => computePortfolioStats(cards), [cards]);
 
   const isPositivePnl = stats.pnlEuro >= 0;
 

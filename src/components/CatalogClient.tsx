@@ -4,6 +4,7 @@ import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import dynamic from 'next/dynamic';
 import { supabase } from '@/lib/supabase';
 import { invalidateGlobalPriceHistoryCache } from '@/lib/globalHistory';
+import { computeAverageCardPrice } from '@/lib/calculations';
 import {
   Card,
   CardWithCollection,
@@ -524,12 +525,7 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
     return Array.from(sets);
   }, [cards]);
 
-  const avgMasterSetPrice = useMemo(() => {
-    const pricedCards = cards.filter((c) => Number(c.current_market_price) > 0);
-    if (pricedCards.length === 0) return null;
-    const total = pricedCards.reduce((sum, c) => sum + Number(c.current_market_price), 0);
-    return total / pricedCards.length;
-  }, [cards]);
+  const avgMasterSetPrice = useMemo(() => computeAverageCardPrice(cards), [cards]);
 
   const latestAcquisition = useMemo(() => {
     let latest: { card: CardWithCollection; timestamp: number; formattedDate: string } | null = null;

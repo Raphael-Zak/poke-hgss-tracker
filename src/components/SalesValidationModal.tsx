@@ -3,6 +3,7 @@
 import { useState, useEffect, useMemo, useCallback, useRef, useSyncExternalStore } from 'react';
 import { supabase } from '@/lib/supabase';
 import { normalizeEbayItemUrl } from '@/lib/ebay-url';
+import { computeLotWeightingBreakdown } from '@/lib/calculations';
 import {
   CardWithCollection,
   PendingScrapedSale,
@@ -548,64 +549,14 @@ function SalesValidationContent({
       .map((id) => cardsMap.get(id))
       .filter((c): c is CardWithCollection => !!c);
 
-    const trackedRefSum = selectedCards.reduce(
-      (sum, c) => sum + Number(c.current_market_price || 0),
-      0
-    );
-
-    const totalReferenceValue = trackedRefSum + externalRefValue;
-    const isLot =
-      selectedCards.length > 1 ||
-      externalRefValue > 0 ||
-      (activeTab === 'PENDING_QUEUE' && !!selectedPendingSale?.is_lot_suspected);
-
-    const items = selectedCards.map((card) => {
-      const refPrice = Number(card.current_market_price || 0);
-      const weight =
-        totalReferenceValue > 0
-          ? refPrice / totalReferenceValue
-          : selectedCards.length > 0
-          ? 1 / selectedCards.length
-          : 0;
-
-      const autoAllocatedPrice = Number((totalLotPrice * weight).toFixed(2));
-      const overrideStr = customOverrides[card.id];
-      const hasOverride = overrideStr !== undefined && overrideStr.trim() !== '';
-      const finalPrice = hasOverride
-        ? Math.max(0, Number((parseFloat(overrideStr.replace(',', '.')) || 0).toFixed(2)))
-        : autoAllocatedPrice;
-
-      return {
-        card,
-        refPrice,
-        weightPercent: Number((weight * 100).toFixed(1)),
-        autoAllocatedPrice,
-        finalPrice,
-        hasOverride,
-      };
-    });
-
-    const externalWeight =
-      totalReferenceValue > 0 ? externalRefValue / totalReferenceValue : 0;
-    const externalAllocatedPrice = Number(
-      (totalLotPrice * externalWeight).toFixed(2)
-    );
-
-    const sumFinalTracked = Number(
-      items.reduce((sum, item) => sum + item.finalPrice, 0).toFixed(2)
-    );
-
-    return {
+    return computeLotWeightingBreakdown({
       totalLotPrice,
       externalRefValue,
-      trackedRefSum: Number(trackedRefSum.toFixed(2)),
-      totalReferenceValue: Number(totalReferenceValue.toFixed(2)),
-      isLot,
-      items,
-      externalWeightPercent: Number((externalWeight * 100).toFixed(1)),
-      externalAllocatedPrice,
-      sumFinalTracked,
-    };
+      selectedCards,
+      customOverrides,
+      isLotSuspected:
+        activeTab === 'PENDING_QUEUE' && !!selectedPendingSale?.is_lot_suspected,
+    });
   }, [
     totalPriceStr,
     externalCardsRefValueStr,

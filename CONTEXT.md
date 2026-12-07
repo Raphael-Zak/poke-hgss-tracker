@@ -30,6 +30,7 @@ Ce document constitue la référence technique absolue du projet. Il décrit l'a
 * **Graphiques :** Recharts (courbes d'évolution, moyenne glissante et repère d'achat)
 * **Base de données & Auth :** Supabase (PostgreSQL Cloud + Row Level Security + Supabase Auth)
 * **Synchronisation eBay FR :** Extension Brave / Chrome Manifest V3 (`extension/`) + filtrage/import serveur (`src/lib/ebay-filtering.ts`, `/api/extension/*`)
+* **Tests unitaires & CI :** Vitest (`vitest.config.ts`, tests purs sous `src/lib/__tests__/`, commandes `npm test` et `npm run test:watch`) + pipeline GitHub Actions (`.github/workflows/ci.yml` sur `push` / `pull_request` vers `main` : `npm ci`, `npm run lint`, `npx tsc --noEmit`, `npm test`, `npm run build`).
 * **Workflow Multi-PC :** Dépôt Git configuré pour la synchronisation sans conflit entre deux postes de travail Windows.
 
 ### Infrastructure de Production & SEO

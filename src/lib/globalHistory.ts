@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase';
+import { avgCentsRoundHalfUp, compareCreatedAt, toCents } from '@/lib/calculations';
 import { CardWithCollection, SaleType } from '@/types/database';
 
 export interface GlobalPriceHistoryRow {
@@ -120,36 +121,6 @@ function formatDayFullFr(dayIso: string): string {
     month: 'long',
     year: 'numeric',
   });
-}
-
-function toCents(value: number): number {
-  return Math.round((value + Number.EPSILON) * 100);
-}
-
-/**
- * Reproduit exactement `ROUND(AVG(price)::numeric, 2)` de PostgreSQL (arrondi demi-centime
- * vers le haut sur arithmétique décimale exacte, sans erreur flottante IEEE 754).
- */
-function avgCentsRoundHalfUp(centsQueue: number[]): number {
-  const n = centsQueue.length;
-  if (n === 0) return 0;
-  const sumCents = centsQueue.reduce((sum, c) => sum + c, 0);
-  if (sumCents >= 0) {
-    return Math.floor((2 * sumCents + n) / (2 * n));
-  }
-  return -Math.floor((2 * Math.abs(sumCents) + n) / (2 * n));
-}
-
-function compareCreatedAt(a?: string, b?: string): number {
-  if (!a && !b) return 0;
-  if (!a) return -1;
-  if (!b) return 1;
-  const tsA = Date.parse(a);
-  const tsB = Date.parse(b);
-  if (!isNaN(tsA) && !isNaN(tsB) && tsA !== tsB) {
-    return tsA - tsB;
-  }
-  return a.localeCompare(b);
 }
 
 /**
