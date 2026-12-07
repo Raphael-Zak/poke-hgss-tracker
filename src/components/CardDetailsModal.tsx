@@ -19,7 +19,6 @@ import {
 import {
   X,
   TrendingUp,
-  TrendingDown,
   Calendar,
   ExternalLink,
   Layers,
@@ -301,7 +300,8 @@ export default function CardDetailsModal({
   const [savingEdit, setSavingEdit] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showAssembledDuo, setShowAssembledDuo] = useState(false);
-  const [isLightboxOpen, setIsLightboxOpen] = useState(false);
+  const [lightboxMode, setLightboxMode] = useState<'card' | 'duo' | null>(null);
+  const isLightboxOpen = lightboxMode !== null;
   const [inspectedChartKey, setInspectedChartKey] = useState<string | null>(null);
   const [chartRange, setChartRange] = useState<ChartRange>('ALL');
   const swipeStartRef = useRef<{ x: number; y: number; ignored: boolean } | null>(null);
@@ -311,7 +311,7 @@ export default function CardDetailsModal({
   });
 
   const handleClose = () => {
-    setIsLightboxOpen(false);
+    setLightboxMode(null);
     setShowAssembledDuo(false);
     setInspectedChartKey(null);
     onClose();
@@ -333,7 +333,7 @@ export default function CardDetailsModal({
 
   const handleNavigatePrev = () => {
     if (!prevCard || !onSelectCard) return;
-    setIsLightboxOpen(false);
+    setLightboxMode(null);
     setShowAssembledDuo(false);
     setInspectedChartKey(null);
     onSelectCard(prevCard.id);
@@ -341,7 +341,7 @@ export default function CardDetailsModal({
 
   const handleNavigateNext = () => {
     if (!nextCard || !onSelectCard) return;
-    setIsLightboxOpen(false);
+    setLightboxMode(null);
     setShowAssembledDuo(false);
     setInspectedChartKey(null);
     onSelectCard(nextCard.id);
@@ -353,7 +353,7 @@ export default function CardDetailsModal({
       if (e.key === 'Escape') {
         if (isLightboxOpen) {
           e.stopPropagation();
-          setIsLightboxOpen(false);
+          setLightboxMode(null);
           return;
         }
         setShowAssembledDuo(false);
@@ -375,13 +375,13 @@ export default function CardDetailsModal({
 
       if (e.key === 'ArrowLeft' && prevCard && onSelectCard) {
         e.preventDefault();
-        setIsLightboxOpen(false);
+        setLightboxMode(null);
         setShowAssembledDuo(false);
         setInspectedChartKey(null);
         onSelectCard(prevCard.id);
       } else if (e.key === 'ArrowRight' && nextCard && onSelectCard) {
         e.preventDefault();
-        setIsLightboxOpen(false);
+        setLightboxMode(null);
         setShowAssembledDuo(false);
         setInspectedChartKey(null);
         onSelectCard(nextCard.id);
@@ -499,12 +499,6 @@ export default function CardDetailsModal({
   if (!card) return null;
 
   const currentPrice = Number(card.current_market_price);
-  const initialPrice = Number(card.initial_price);
-  const marketEvolutionEuro = Number((currentPrice - initialPrice).toFixed(2));
-  const marketEvolutionPct =
-    initialPrice > 0
-      ? Number(((marketEvolutionEuro / initialPrice) * 100).toFixed(1))
-      : 0;
 
   const isOwned = card.collection?.is_owned ?? false;
   const purchasePrice =
@@ -525,6 +519,8 @@ export default function CardDetailsModal({
             });
       })()
     : null;
+  const hasPurchaseInfo =
+    isOwned && (purchasePrice !== null || purchaseCondition !== null || formattedPurchaseDate !== null);
 
   const handleDeleteSale = async (sale: PriceHistoryItem) => {
     if (!isAdmin) return;
@@ -671,7 +667,7 @@ export default function CardDetailsModal({
       onClick={(e) => {
         if (e.target === e.currentTarget) handleClose();
       }}
-      className="modal-backdrop-enter fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 mobile-landscape:p-1.5 bg-background/70 backdrop-blur-md overflow-y-auto overscroll-contain"
+      className="modal-backdrop-enter fixed inset-0 z-50 flex items-center sm:items-start mobile-landscape:items-center justify-center p-2 sm:px-4 sm:pt-6 sm:pb-6 lg:pt-[5.5vh] lg:pb-[5.5vh] [@media(min-height:1080px)]:pt-[8.5vh] [@media(min-height:1080px)]:pb-[8.5vh] mobile-landscape:p-1.5 bg-background/70 backdrop-blur-md overflow-y-auto overscroll-contain"
     >
       <div
         role="dialog"
@@ -703,7 +699,7 @@ export default function CardDetailsModal({
             }
           }
         }}
-        className="modal-panel-enter glass-panel relative w-full max-w-4xl rounded-2xl sm:rounded-3xl border border-border/60 my-auto max-h-[94dvh] sm:max-h-[92vh] mobile-landscape:max-h-[96dvh] flex flex-col overflow-hidden"
+        className="modal-panel-enter glass-panel relative w-full max-w-4xl rounded-2xl sm:rounded-3xl border border-border/60 my-auto sm:my-0 mobile-landscape:my-auto max-h-[94dvh] sm:max-h-[calc(100dvh-3rem)] lg:max-h-[calc(100dvh-11vh)] [@media(min-height:1080px)]:max-h-[calc(100dvh-17vh)] mobile-landscape:max-h-[96dvh] flex flex-col overflow-hidden"
       >
         {/* Barre supérieure ultra-fine fixe sur mobile (< sm) et paysage mobile : navigation ← / titre / → / fermer */}
         <div className="flex sm:hidden mobile-landscape:flex items-center justify-between gap-1.5 px-2.5 py-2 mobile-landscape:py-1.5 border-b border-border/50 bg-surface/60 shrink-0">
@@ -749,8 +745,8 @@ export default function CardDetailsModal({
         </div>
 
         {/* En-tête fixe Desktop (sm: et plus, hors paysage mobile) */}
-        <div className="hidden sm:flex mobile-landscape:hidden items-start justify-between gap-4 p-7 border-b border-border/50 bg-surface/40 shrink-0">
-          <div className="flex items-center gap-5 min-w-0">
+        <div className="hidden sm:flex mobile-landscape:hidden items-start justify-between gap-4 px-7 py-4 [@media(min-height:1080px)]:py-5 border-b border-border/50 bg-surface/40 shrink-0">
+          <div className="flex items-center gap-5 min-w-0 flex-1">
             <div className="flex flex-col items-center gap-2 shrink-0">
               <div className="relative shrink-0">
                 <div
@@ -767,7 +763,7 @@ export default function CardDetailsModal({
                       start &&
                       Math.hypot(e.clientX - start.x, e.clientY - start.y) < 6
                     ) {
-                      setIsLightboxOpen(true);
+                      setLightboxMode('card');
                     }
                   }}
                   onPointerCancel={(e) => {
@@ -792,7 +788,7 @@ export default function CardDetailsModal({
                 </div>
                 <button
                   type="button"
-                  onClick={() => setIsLightboxOpen(true)}
+                  onClick={() => setLightboxMode('card')}
                   aria-label="Agrandir la carte"
                   title="Agrandir la carte"
                   className="absolute -bottom-1.5 -right-1.5 z-20 inline-flex items-center justify-center w-7 h-7 rounded-full glass-panel border border-border/70 text-muted hover:text-accent hover:border-accent/60 active:scale-95 transition-all shadow-md"
@@ -816,7 +812,7 @@ export default function CardDetailsModal({
                 </button>
               )}
             </div>
-            <div className="space-y-1.5 min-w-0">
+            <div className="space-y-1.5 min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-1.5">
                 {card.category === 'PRIME' ? (
                   <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-prime/15 text-prime border border-prime/30">
@@ -859,8 +855,14 @@ export default function CardDetailsModal({
                 {card.name}
               </h2>
 
-              <div className="flex flex-wrap items-start gap-4 pt-1">
-                <div>
+              <div
+                className={
+                  hasPurchaseInfo
+                    ? 'grid grid-cols-2 gap-6 pt-1 items-start'
+                    : 'pt-1'
+                }
+              >
+                <div className="min-w-0">
                   <span className="text-[11px] uppercase tracking-wider text-muted block">
                     Cote actuelle (Moy. 5 ventes)
                   </span>
@@ -872,65 +874,44 @@ export default function CardDetailsModal({
                   </span>
                 </div>
 
-                <div className="h-7 w-px bg-border/60 mt-1" />
-
-                <div>
-                  <span className="text-[11px] uppercase tracking-wider text-muted block">
-                    Évolution vs Cote initiale ({initialPrice.toFixed(2)} €)
-                  </span>
-                  <span
-                    className={`text-sm font-bold font-mono tabular-nums inline-flex items-center gap-1 ${
-                      marketEvolutionEuro >= 0 ? 'text-accent' : 'text-negative'
-                    }`}
-                  >
-                    {marketEvolutionEuro >= 0 ? (
-                      <TrendingUp className="w-3.5 h-3.5" aria-hidden="true" />
-                    ) : (
-                      <TrendingDown className="w-3.5 h-3.5" aria-hidden="true" />
-                    )}
-                    {marketEvolutionEuro >= 0
-                      ? `+${marketEvolutionEuro.toFixed(2)} € (+${marketEvolutionPct}%)`
-                      : `${marketEvolutionEuro.toFixed(2)} € (${marketEvolutionPct}%)`}
-                  </span>
-                </div>
-
-                {isOwned && (purchasePrice !== null || purchaseCondition || formattedPurchaseDate) && (
-                  <>
-                    <div className="h-7 w-px bg-border/60 mt-1" />
-                    <div>
-                      <span className="text-[11px] uppercase tracking-wider text-accent/80 block">
-                        Prix d&apos;achat
-                      </span>
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                        {purchasePrice !== null && (
-                          <span className="text-sm font-bold font-mono tabular-nums text-foreground">
-                            {purchasePrice.toFixed(2)} €{' '}
-                            <span
-                              className={
-                                currentPrice - purchasePrice >= 0
-                                  ? 'text-accent'
-                                  : 'text-negative'
-                              }
-                            >
-                              ({currentPrice - purchasePrice >= 0 ? '+' : ''}
-                              {(currentPrice - purchasePrice).toFixed(2)} €)
+                {hasPurchaseInfo && (
+                  <div className="min-w-0 pl-6 border-l border-border/60">
+                    <span className="text-[11px] uppercase tracking-wider text-accent/80 block">
+                      Prix d&apos;achat
+                    </span>
+                    <div className="mt-0.5 space-y-1">
+                      {purchasePrice !== null && (
+                        <span className="text-sm font-bold font-mono tabular-nums text-foreground block leading-tight">
+                          {purchasePrice.toFixed(2)} €{' '}
+                          <span
+                            className={
+                              currentPrice - purchasePrice >= 0
+                                ? 'text-accent'
+                                : 'text-negative'
+                            }
+                          >
+                            ({currentPrice - purchasePrice >= 0 ? '+' : ''}
+                            {(currentPrice - purchasePrice).toFixed(2)} €)
+                          </span>
+                        </span>
+                      )}
+                      {(purchaseCondition || formattedPurchaseDate) && (
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                          {purchaseCondition && (
+                            <span className="text-[11px] font-semibold text-foreground bg-surface px-2 py-0.5 rounded border border-border">
+                              {purchaseCondition}
                             </span>
-                          </span>
-                        )}
-                        {purchaseCondition && (
-                          <span className="text-[11px] font-semibold text-foreground bg-surface px-2 py-0.5 rounded border border-border">
-                            {purchaseCondition}
-                          </span>
-                        )}
-                        {formattedPurchaseDate && (
-                          <span className="text-[11px] text-muted inline-flex items-center gap-1 whitespace-nowrap">
-                            <Calendar className="w-3 h-3 shrink-0" aria-hidden="true" />
-                            {formattedPurchaseDate}
-                          </span>
-                        )}
-                      </div>
+                          )}
+                          {formattedPurchaseDate && (
+                            <span className="text-[11px] text-muted inline-flex items-center gap-1 whitespace-nowrap">
+                              <Calendar className="w-3 h-3 shrink-0" aria-hidden="true" />
+                              {formattedPurchaseDate}
+                            </span>
+                          )}
+                        </div>
+                      )}
                     </div>
-                  </>
+                  </div>
                 )}
               </div>
 
@@ -988,16 +969,22 @@ export default function CardDetailsModal({
           </div>
         </div>
 
-        {/* Corps scrollable (inclut le header compact sur mobile < sm et paysage mobile) */}
-        <div className="p-3 sm:p-7 mobile-landscape:p-2.5 overflow-y-auto overflow-x-hidden overscroll-contain space-y-4 sm:space-y-6 mobile-landscape:space-y-3">
+        {/* Corps scrollable sur mobile / paysage mobile ; sur Desktop, overflow externe uniquement en mode Duo ou édition inline */}
+        <div
+          className={`p-3 sm:px-6 sm:py-3.5 [@media(min-height:1080px)]:py-4 mobile-landscape:p-2.5 overflow-x-hidden overscroll-contain space-y-4 sm:space-y-3.5 [@media(min-height:1080px)]:space-y-4 mobile-landscape:space-y-3 ${
+            isDuoMode || editingSaleId
+              ? 'overflow-y-auto'
+              : 'overflow-y-auto sm:overflow-y-hidden mobile-landscape:overflow-y-auto'
+          }`}
+        >
           {/* Header compact scrollable sur mobile (< sm) et paysage mobile */}
           <div className="sm:hidden mobile-landscape:block p-3 mobile-landscape:p-2.5 rounded-2xl bg-surface/45 border border-border/50 space-y-3 mobile-landscape:space-y-0">
-            {/* Ligne 1 : miniature à gauche + infos (en paysage mobile, cote + évolution + liens sont aussi à droite) */}
+            {/* Ligne 1 : miniature à gauche + infos (en paysage mobile, cote + achat + liens sont aussi à droite) */}
             <div className="flex items-start gap-3 min-w-0">
               <div className="flex flex-col items-center gap-1.5 shrink-0">
                 <div className="relative shrink-0">
                   <div
-                    onClick={() => setIsLightboxOpen(true)}
+                    onClick={() => setLightboxMode('card')}
                     className="w-16 mobile-landscape:w-20 card-scan-float rounded-[4.5%/3.2%] cursor-zoom-in"
                   >
                     <div className="card-holo relative w-full aspect-[2.5/3.5]">
@@ -1011,7 +998,7 @@ export default function CardDetailsModal({
                   </div>
                   <button
                     type="button"
-                    onClick={() => setIsLightboxOpen(true)}
+                    onClick={() => setLightboxMode('card')}
                     aria-label="Agrandir la carte"
                     title="Agrandir la carte"
                     className="absolute -bottom-1 -right-1 z-10 inline-flex items-center justify-center w-6 h-6 rounded-full glass-panel border border-border/70 text-muted hover:text-accent hover:border-accent/60 active:scale-95 transition-all shadow-sm"
@@ -1082,7 +1069,7 @@ export default function CardDetailsModal({
                   {card.set_name} • {card.card_number}
                 </span>
 
-                {/* Paysage mobile : Cote + Évolution + 3 liens externes compacts à droite de la carte */}
+                {/* Paysage mobile : Cote + Achat + 3 liens externes compacts à droite de la carte */}
                 <div className="hidden mobile-landscape:flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 border-t border-border/40">
                   <div className="flex items-baseline gap-1.5 whitespace-nowrap">
                     <span className="text-[10px] uppercase tracking-wider text-muted">Cote</span>
@@ -1090,23 +1077,6 @@ export default function CardDetailsModal({
                       {currentPrice.toFixed(2)}&nbsp;€
                     </span>
                   </div>
-
-                  <span
-                    className={`text-xs font-bold font-mono tabular-nums inline-flex items-center gap-1 whitespace-nowrap ${
-                      marketEvolutionEuro >= 0 ? 'text-accent' : 'text-negative'
-                    }`}
-                  >
-                    {marketEvolutionEuro >= 0 ? (
-                      <TrendingUp className="w-3 h-3 shrink-0" aria-hidden="true" />
-                    ) : (
-                      <TrendingDown className="w-3 h-3 shrink-0" aria-hidden="true" />
-                    )}
-                    <span>
-                      {marketEvolutionEuro >= 0
-                        ? `+${marketEvolutionEuro.toFixed(2)} € (${marketEvolutionPct}%)`
-                        : `${marketEvolutionEuro.toFixed(2)} € (${marketEvolutionPct}%)`}
-                    </span>
-                  </span>
 
                   {isOwned && purchasePrice !== null && (
                     <span className="text-[11px] font-mono tabular-nums text-muted whitespace-nowrap">
@@ -1134,11 +1104,11 @@ export default function CardDetailsModal({
               </div>
             </div>
 
-            {/* Ligne 2 (portrait uniquement) : Cote actuelle et Évolution côte à côte */}
-            <div className="mobile-landscape:hidden grid grid-cols-2 gap-3 pt-2 border-t border-border/40">
+            {/* Ligne 2 (portrait uniquement) : Cote actuelle */}
+            <div className="mobile-landscape:hidden pt-2 border-t border-border/40">
               <div className="min-w-0">
                 <span className="text-[10px] uppercase tracking-wider text-muted block">
-                  Cote actuelle
+                  Cote actuelle (Moy. 5 ventes)
                 </span>
                 <span className="text-base font-black font-mono tabular-nums text-accent block leading-tight">
                   {currentPrice.toFixed(2)} €
@@ -1147,31 +1117,9 @@ export default function CardDetailsModal({
                   {priceReliabilityLabel}
                 </span>
               </div>
-
-              <div className="min-w-0">
-                <span className="text-[10px] uppercase tracking-wider text-muted block">
-                  Évolution ({initialPrice.toFixed(2)} €)
-                </span>
-                <span
-                  className={`text-xs font-bold font-mono tabular-nums inline-flex items-center gap-1 mt-0.5 ${
-                    marketEvolutionEuro >= 0 ? 'text-accent' : 'text-negative'
-                  }`}
-                >
-                  {marketEvolutionEuro >= 0 ? (
-                    <TrendingUp className="w-3 h-3 shrink-0" aria-hidden="true" />
-                  ) : (
-                    <TrendingDown className="w-3 h-3 shrink-0" aria-hidden="true" />
-                  )}
-                  <span className="truncate">
-                    {marketEvolutionEuro >= 0
-                      ? `+${marketEvolutionEuro.toFixed(2)} € (${marketEvolutionPct}%)`
-                      : `${marketEvolutionEuro.toFixed(2)} € (${marketEvolutionPct}%)`}
-                  </span>
-                </span>
-              </div>
             </div>
 
-            {isOwned && (purchasePrice !== null || purchaseCondition || formattedPurchaseDate) && (
+            {hasPurchaseInfo && (
               <div className="mobile-landscape:hidden pt-2 border-t border-border/40 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px]">
                 <span className="text-[10px] uppercase tracking-wider text-accent/80 font-semibold">
                   Achat :
@@ -1228,8 +1176,8 @@ export default function CardDetailsModal({
 
           {/* Aperçu du duo Légende assemblé (Haut au-dessus de Bas, bord à bord) */}
           {isDuoMode && duoHalves && (
-            <div className="p-4 sm:p-6 rounded-3xl bg-background/40 border border-legend/30 space-y-4">
-              <div className="space-y-0.5">
+            <div className="p-3.5 sm:px-5 sm:py-3.5 rounded-3xl bg-background/40 border border-legend/30 space-y-2.5">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5">
                 <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
                   <BookOpen className="w-4 h-4 text-legend shrink-0" aria-hidden="true" />
                   Duo Légende assemblé · {card.set_name}
@@ -1239,67 +1187,82 @@ export default function CardDetailsModal({
                 </p>
               </div>
 
-              <div className="flex items-center justify-center py-1 sm:py-2">
-                {/* Empilement bord à bord Haut + Bas au format paysage (rotation 90° horaire) */}
-                <div className="w-full max-w-[340px] sm:max-w-[420px] md:max-w-[460px] shrink-0 card-scan-float rounded-xl overflow-hidden flex flex-col gap-0 border border-border/40">
-                  {[duoHalves.top, duoHalves.bottom].map((half, idx) => {
-                    const isTop = idx === 0;
-                    const roundingClass = isTop ? 'rounded-t-xl' : 'rounded-b-xl';
-                    const imageEl = (
-                      <div
-                        className={`relative w-full aspect-[88/63] overflow-hidden ${roundingClass}`}
-                      >
+              <div className="flex items-center justify-center">
+                {/* Empilement bord à bord Haut + Bas au format paysage (rotation 90° horaire), calibré sur 100dvh */}
+                <div className="relative w-full max-w-[340px] sm:max-w-[min(100%,max(280px,calc((100dvh-395px)*0.698)),580px)] [@media(min-height:1080px)]:max-w-[min(100%,calc((83dvh-305px)*0.698),580px)] shrink-0">
+                  <div className="w-full card-scan-float rounded-xl overflow-hidden flex flex-col gap-0 border border-border/40">
+                    {[duoHalves.top, duoHalves.bottom].map((half, idx) => {
+                      const isTop = idx === 0;
+                      const roundingClass = isTop ? 'rounded-t-xl' : 'rounded-b-xl';
+                      const imageEl = (
                         <div
-                          style={{
-                            width: 'calc(100% * 63 / 88)',
-                            height: 'calc(100% * 88 / 63)',
-                          }}
-                          className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rotate-90"
+                          className={`relative w-full aspect-[88/63] overflow-hidden ${roundingClass}`}
                         >
-                          <ModalCardImage
-                            key={half.card.id}
-                            card={half.card}
-                            sizes="(max-width: 640px) 450px, 560px"
-                            className={`object-cover transition-all duration-300 ${
-                              half.owned ? 'opacity-100' : 'opacity-50 grayscale-[40%]'
-                            }`}
-                          />
+                          <div
+                            style={{
+                              width: 'calc(100% * 63 / 88)',
+                              height: 'calc(100% * 88 / 63)',
+                            }}
+                            className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rotate-90"
+                          >
+                            <ModalCardImage
+                              key={half.card.id}
+                              card={half.card}
+                              sizes="(max-width: 640px) 450px, 640px"
+                              className={`object-cover transition-all duration-300 ${
+                                half.owned ? 'opacity-100' : 'opacity-50 grayscale-[40%]'
+                              }`}
+                            />
+                          </div>
+                          {!half.owned && (
+                            <span className="pointer-events-none absolute top-2 left-2 z-10 px-2 py-0.5 rounded-full text-[10px] font-bold bg-background/85 text-foreground border border-border/70 backdrop-blur-sm">
+                              Manquante
+                            </span>
+                          )}
                         </div>
-                        {!half.owned && (
-                          <span className="pointer-events-none absolute top-2 right-2 z-10 px-2 py-0.5 rounded-full text-[10px] font-bold bg-background/85 text-foreground border border-border/70 backdrop-blur-sm">
-                            Manquante
-                          </span>
-                        )}
-                      </div>
-                    );
-
-                    if (!half.isCurrent && onSelectCard) {
-                      return (
-                        <button
-                          key={half.card.id}
-                          type="button"
-                          onClick={() => onSelectCard(half.card.id)}
-                          title={`Basculer vers la fiche de ${half.card.name}`}
-                          className="block w-full p-0 m-0 border-0 bg-transparent text-left leading-none focus:outline-none focus-visible:ring-2 focus-visible:ring-legend group"
-                        >
-                          {imageEl}
-                        </button>
                       );
-                    }
 
-                    return (
-                      <div key={half.card.id} className="w-full leading-none">
-                        {imageEl}
-                      </div>
-                    );
-                  })}
+                      if (!half.isCurrent && onSelectCard) {
+                        return (
+                          <button
+                            key={half.card.id}
+                            type="button"
+                            onClick={() => onSelectCard(half.card.id)}
+                            title={`Basculer vers la fiche de ${half.card.name}`}
+                            className="block w-full p-0 m-0 border-0 bg-transparent text-left leading-none focus:outline-none focus-visible:ring-2 focus-visible:ring-legend group"
+                          >
+                            {imageEl}
+                          </button>
+                        );
+                      }
+
+                      return (
+                        <div key={half.card.id} className="w-full leading-none">
+                          {imageEl}
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setLightboxMode('duo');
+                    }}
+                    aria-label="Agrandir le duo Légende en plein écran"
+                    title="Agrandir le duo en plein écran"
+                    className="absolute top-2.5 right-2.5 z-20 inline-flex items-center justify-center w-8 h-8 rounded-full glass-panel border border-border/70 text-muted hover:text-accent hover:border-accent/60 active:scale-95 transition-all shadow-md"
+                  >
+                    <ZoomIn className="w-4 h-4" aria-hidden="true" />
+                  </button>
                 </div>
               </div>
             </div>
           )}
 
           {/* Section 1 : Courbe d'évolution Recharts */}
-          <div className="p-3.5 sm:p-6 mobile-landscape:p-3 rounded-3xl mobile-landscape:rounded-2xl bg-background/40 border border-border/50 space-y-3 sm:space-y-4 mobile-landscape:space-y-2.5 overflow-x-hidden">
+          <div className="p-3.5 sm:px-5 sm:py-3.5 [@media(min-height:1080px)]:py-4 mobile-landscape:p-3 rounded-3xl mobile-landscape:rounded-2xl bg-background/40 border border-border/50 space-y-3 sm:space-y-2.5 [@media(min-height:1080px)]:space-y-3 mobile-landscape:space-y-2.5 overflow-x-hidden">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="space-y-1 sm:space-y-0.5">
                 <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
@@ -1464,7 +1427,7 @@ export default function CardDetailsModal({
 
                 <div
                   data-no-swipe="true"
-                  className="h-60 sm:h-72 mobile-landscape:h-40 w-full pt-2 mobile-landscape:pt-1 [&_.recharts-wrapper]:outline-none [&_.recharts-surface]:outline-none [&_*:focus:not(:focus-visible)]:outline-none"
+                  className="h-60 sm:h-48 [@media(min-height:1080px)]:h-64 mobile-landscape:h-40 w-full pt-2 mobile-landscape:pt-1 [&_.recharts-wrapper]:outline-none [&_.recharts-surface]:outline-none [&_*:focus:not(:focus-visible)]:outline-none"
                 >
                   <ResponsiveContainer width="100%" height="100%">
                     <AreaChart
@@ -1569,7 +1532,7 @@ export default function CardDetailsModal({
           </div>
 
           {/* Section 2 : Historique détaillé des ventes */}
-          <div className="space-y-3">
+          <div className="space-y-2">
             <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
               <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
                 <History className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
@@ -1580,7 +1543,13 @@ export default function CardDetailsModal({
               </span>
             </div>
 
-            <div className="space-y-2">
+            <div
+              className={`space-y-2 sm:overflow-y-auto sm:[scrollbar-gutter:stable] sm:pr-1 sm:overscroll-contain mobile-landscape:max-h-none mobile-landscape:overflow-visible mobile-landscape:[scrollbar-gutter:auto] mobile-landscape:pr-0 ${
+                editingSaleId
+                  ? 'sm:max-h-[340px] [@media(min-height:1080px)]:max-h-[432px]'
+                  : 'sm:max-h-[256px] [@media(min-height:1080px)]:max-h-[432px]'
+              }`}
+            >
               {reversedHistory.map((item, idx) => {
                 const isIncludedInMovingAvg = idx < 5;
                 const saleTypeText =
@@ -1905,23 +1874,27 @@ export default function CardDetailsModal({
         <div
           role="dialog"
           aria-modal="true"
-          aria-label={`Aperçu plein écran de ${card.name}`}
+          aria-label={`Aperçu plein écran de ${
+            lightboxMode === 'duo' && duoHalves
+              ? `${duoHalves.top.card.name} + ${duoHalves.bottom.card.name}`
+              : card.name
+          }`}
           onClick={(e) => {
-            if (e.target === e.currentTarget) setIsLightboxOpen(false);
+            if (e.target === e.currentTarget) setLightboxMode(null);
           }}
           className="modal-backdrop-enter fixed inset-0 z-[60] bg-background/85 backdrop-blur-md flex flex-col items-center justify-center gap-3 p-4 sm:p-6"
         >
           <button
             type="button"
-            onClick={() => setIsLightboxOpen(false)}
+            onClick={() => setLightboxMode(null)}
             aria-label="Fermer l'aperçu plein écran"
             className="fixed top-4 right-4 z-10 glass-panel min-w-10 min-h-10 inline-flex items-center justify-center rounded-xl border border-border/70 text-foreground hover:text-accent hover:border-accent/60 active:scale-95 transition-all"
           >
             <X className="w-5 h-5" aria-hidden="true" />
           </button>
 
-          {isDuoMode && duoHalves ? (
-            <div className="modal-panel-enter w-[min(86vw,500px)] max-h-[82vh] card-scan-float rounded-2xl overflow-hidden flex flex-col gap-0 border border-border/60 shadow-2xl">
+          {lightboxMode === 'duo' && duoHalves ? (
+            <div className="modal-panel-enter w-[min(90vw,calc(86dvh*0.698))] max-h-[88dvh] card-scan-float rounded-2xl overflow-hidden flex flex-col gap-0 border border-border/60 shadow-2xl">
               {[duoHalves.top, duoHalves.bottom].map((half, idx) => {
                 const isTop = idx === 0;
                 const roundingClass = isTop ? 'rounded-t-2xl' : 'rounded-b-2xl';
@@ -1940,14 +1913,14 @@ export default function CardDetailsModal({
                       <ModalCardImage
                         key={`lightbox-${half.card.id}`}
                         card={half.card}
-                        sizes="(max-width: 640px) 90vw, 600px"
+                        sizes="(max-width: 640px) 90vw, 800px"
                         className={`object-cover ${
                           half.owned ? 'opacity-100' : 'opacity-50 grayscale-[40%]'
                         }`}
                       />
                     </div>
                     {!half.owned && (
-                      <span className="pointer-events-none absolute top-2.5 right-2.5 z-10 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-background/85 text-foreground border border-border/70 backdrop-blur-sm">
+                      <span className="pointer-events-none absolute top-2.5 left-2.5 z-10 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-background/85 text-foreground border border-border/70 backdrop-blur-sm">
                         Manquante
                       </span>
                     )}
@@ -1961,10 +1934,12 @@ export default function CardDetailsModal({
 
           <div className="glass-panel px-4 py-1.5 rounded-full border border-border/70 text-xs sm:text-sm font-bold text-foreground flex items-center gap-2 max-w-[90vw]">
             <span className="truncate">
-              {isDuoMode && duoHalves ? `${duoHalves.top.card.name} + ${duoHalves.bottom.card.name}` : card.name}
+              {lightboxMode === 'duo' && duoHalves
+                ? `${duoHalves.top.card.name} + ${duoHalves.bottom.card.name}`
+                : card.name}
             </span>
             <span className="font-mono text-muted shrink-0">
-              {isDuoMode && duoHalves
+              {lightboxMode === 'duo' && duoHalves
                 ? `${duoHalves.top.card.card_number} · ${duoHalves.bottom.card.card_number}`
                 : card.card_number}
             </span>

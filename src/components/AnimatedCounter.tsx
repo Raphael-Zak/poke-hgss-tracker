@@ -105,7 +105,7 @@ export default function AnimatedCounter({
   const currentFormatted = `${prefix}${formatFrenchNumber(displayValue, decimals)}${suffix}`;
 
   return (
-    <span className={`inline-grid font-mono tabular-nums ${className}`}>
+    <span className={`inline-grid tabular-nums ${className}`}>
       {/* Calque fantôme invisible qui verrouille la largeur exacte de la valeur finale */}
       <span aria-hidden="true" className="invisible col-start-1 row-start-1 select-none whitespace-pre">
         {finalFormatted}

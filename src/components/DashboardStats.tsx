@@ -458,7 +458,7 @@ export default function DashboardStats({ cards, onOpenGlobalHistory }: Dashboard
           <div className="flex items-center justify-between gap-3 pb-3 lg:pb-0 pr-5 lg:px-5 xl:px-6 lg:first:pl-0 lg:last:pr-0 min-w-0">
             <div className="flex flex-col gap-1 min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-sm xl:text-[15px] font-bold uppercase tracking-wider text-accent whitespace-nowrap">
+                <span className="text-base xl:text-[17px] 2xl:text-lg font-semibold tracking-tight text-foreground/90 whitespace-nowrap">
                   Master Set
                 </span>
                 {onOpenGlobalHistory && (
@@ -487,7 +487,7 @@ export default function DashboardStats({ cards, onOpenGlobalHistory }: Dashboard
               </span>
             </div>
 
-            <p className="text-2xl xl:text-[28px] 2xl:text-[32px] font-bold font-mono tabular-nums leading-none tracking-tight text-foreground whitespace-nowrap shrink-0 text-right">
+            <p className="text-2xl xl:text-[30px] 2xl:text-[38px] font-sans font-bold tabular-nums tracking-tight leading-none whitespace-nowrap text-foreground shrink-0 text-right">
               <AnimatedCounter value={stats.totalSetMarketValue} decimals={2} suffix=" €" />
             </p>
           </div>
@@ -496,10 +496,10 @@ export default function DashboardStats({ cards, onOpenGlobalHistory }: Dashboard
           <div className="flex items-center justify-between gap-3 pb-3 lg:pb-0 pl-5 lg:px-5 xl:px-6 lg:first:pl-0 lg:last:pr-0 min-w-0">
             <div className="flex flex-col gap-1 min-w-0">
               <div className="flex items-baseline gap-2 flex-wrap">
-                <span className="text-sm xl:text-[15px] font-bold uppercase tracking-wider text-accent whitespace-nowrap">
-                  Ma Collection
+                <span className="text-base xl:text-[17px] 2xl:text-lg font-semibold tracking-tight text-foreground/90 whitespace-nowrap">
+                  Ma collection
                 </span>
-                <span className="font-mono tabular-nums text-xs xl:text-sm font-semibold text-accent whitespace-nowrap">
+                <span className="text-sm xl:text-[15px] font-mono tabular-nums font-semibold text-accent whitespace-nowrap">
                   <AnimatedCounter value={stats.valueCoveragePercent} suffix="%" />
                 </span>
               </div>
@@ -521,7 +521,7 @@ export default function DashboardStats({ cards, onOpenGlobalHistory }: Dashboard
               </span>
             </div>
 
-            <p className="text-2xl xl:text-[28px] 2xl:text-[32px] font-bold font-mono tabular-nums leading-none tracking-tight text-foreground whitespace-nowrap shrink-0 text-right">
+            <p className="text-2xl xl:text-[30px] 2xl:text-[38px] font-sans font-bold tabular-nums tracking-tight leading-none whitespace-nowrap text-foreground shrink-0 text-right">
               <AnimatedCounter value={stats.ownedMarketValue} decimals={2} suffix=" €" />
             </p>
           </div>
@@ -530,8 +530,8 @@ export default function DashboardStats({ cards, onOpenGlobalHistory }: Dashboard
           <div className="flex items-center justify-between gap-3 pt-3 lg:pt-0 pr-5 lg:px-5 xl:px-6 lg:first:pl-0 lg:last:pr-0 min-w-0">
             <div className="flex flex-col gap-1 min-w-0">
               <div className="flex items-baseline gap-2 flex-wrap">
-                <span className="text-sm xl:text-[15px] font-bold uppercase tracking-wider text-accent whitespace-nowrap">
-                  Coût Investi
+                <span className="text-base xl:text-[17px] 2xl:text-lg font-semibold tracking-tight text-foreground/90 whitespace-nowrap">
+                  Coût investi
                 </span>
               </div>
               <span className="text-xs font-mono tabular-nums text-prime whitespace-nowrap">
@@ -548,7 +548,7 @@ export default function DashboardStats({ cards, onOpenGlobalHistory }: Dashboard
               </span>
             </div>
 
-            <p className="text-2xl xl:text-[28px] 2xl:text-[32px] font-bold font-mono tabular-nums leading-none tracking-tight text-foreground whitespace-nowrap shrink-0 text-right">
+            <p className="text-2xl xl:text-[30px] 2xl:text-[38px] font-sans font-bold tabular-nums tracking-tight leading-none whitespace-nowrap text-foreground shrink-0 text-right">
               <AnimatedCounter value={stats.totalInvested} decimals={2} suffix=" €" />
             </p>
           </div>
@@ -557,16 +557,12 @@ export default function DashboardStats({ cards, onOpenGlobalHistory }: Dashboard
           <div className="flex items-center justify-between gap-3 pt-3 lg:pt-0 pl-5 lg:px-5 xl:px-6 lg:first:pl-0 lg:last:pr-0 min-w-0">
             <div className="flex flex-col gap-1 min-w-0">
               <div className="flex items-baseline gap-2 flex-wrap">
-                <span
-                  className={`text-sm xl:text-[15px] font-bold uppercase tracking-wider whitespace-nowrap ${
-                    isPositivePnl ? 'text-accent' : 'text-negative'
-                  }`}
-                >
-                  PNL Latent
+                <span className="text-base xl:text-[17px] 2xl:text-lg font-semibold tracking-tight text-foreground/90 whitespace-nowrap">
+                  PNL latent
                 </span>
                 {stats.pnlPercent !== null && (
                   <span
-                    className={`font-mono tabular-nums text-xs xl:text-sm font-semibold whitespace-nowrap ${
+                    className={`text-sm xl:text-[15px] font-mono tabular-nums font-semibold whitespace-nowrap ${
                       isPositivePnl ? 'text-accent' : 'text-negative'
                     }`}
                   >
@@ -604,7 +600,7 @@ export default function DashboardStats({ cards, onOpenGlobalHistory }: Dashboard
             </div>
 
             <p
-              className={`text-2xl xl:text-[28px] 2xl:text-[32px] font-bold font-mono tabular-nums leading-none tracking-tight whitespace-nowrap shrink-0 text-right ${
+              className={`text-2xl xl:text-[30px] 2xl:text-[38px] font-sans font-bold tabular-nums tracking-tight leading-none whitespace-nowrap shrink-0 text-right ${
                 isPositivePnl ? 'text-accent' : 'text-negative'
               }`}
             >
