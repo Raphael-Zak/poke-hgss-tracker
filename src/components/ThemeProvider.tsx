@@ -16,20 +16,20 @@ function ThemeColorSync() {
     if (resolvedTheme !== "light" && resolvedTheme !== "dark") return;
     const color = THEME_COLORS[resolvedTheme];
 
-    const existingMetas = Array.from(
-      document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')
-    );
-    let primaryMeta = existingMetas.find((el) => !el.hasAttribute("media"));
-    existingMetas.forEach((el) => {
-      if (el !== primaryMeta) el.remove();
-    });
-
-    if (!primaryMeta) {
-      primaryMeta = document.createElement("meta");
-      primaryMeta.setAttribute("name", "theme-color");
-      document.head.appendChild(primaryMeta);
+    const existingMetas = document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]');
+    if (existingMetas.length > 0) {
+      // Met à jour content sans jamais retirer les balises <meta> gérées par React/Next.js
+      existingMetas.forEach((el) => {
+        if (el.getAttribute("content") !== color) {
+          el.setAttribute("content", color);
+        }
+      });
+    } else {
+      const meta = document.createElement("meta");
+      meta.setAttribute("name", "theme-color");
+      meta.setAttribute("content", color);
+      document.head.appendChild(meta);
     }
-    primaryMeta.setAttribute("content", color);
   }, [resolvedTheme]);
 
   return null;

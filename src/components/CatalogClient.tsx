@@ -524,6 +524,13 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
     return Array.from(sets);
   }, [cards]);
 
+  const avgMasterSetPrice = useMemo(() => {
+    const pricedCards = cards.filter((c) => Number(c.current_market_price) > 0);
+    if (pricedCards.length === 0) return null;
+    const total = pricedCards.reduce((sum, c) => sum + Number(c.current_market_price), 0);
+    return total / pricedCards.length;
+  }, [cards]);
+
   const latestAcquisition = useMemo(() => {
     let latest: { card: CardWithCollection; timestamp: number; formattedDate: string } | null = null;
     for (const card of cards) {
@@ -1085,7 +1092,7 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
                   </span>
                 </button>
               ) : (
-                <span className="text-[11px] font-medium text-muted">Collection</span>
+                <span className="flex-1" aria-hidden="true" />
               )}
 
               <button
@@ -1108,25 +1115,45 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
               </button>
             </div>
 
-            {/* Barre d'outils Desktop (sm: et plus) : Dernière prise (à gauche) + Avancement & Sélecteur de colonnes (à droite) */}
+            {/* Barre d'outils Desktop (sm: et plus) : Dernière prise + Moy. / carte (à gauche) + Avancement & Sélecteur de colonnes (à droite) */}
             <div className="hidden sm:flex flex-wrap items-center justify-end gap-2.5">
-              {latestAcquisition && (
-                <button
-                  type="button"
-                  onClick={() => setDetailsCardId(latestAcquisition.card.id)}
-                  title={`Ouvrir la fiche de ${latestAcquisition.card.name}`}
-                  className="mr-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-surface/50 hover:bg-surface/80 backdrop-blur-md border border-border/60 hover:border-accent/50 text-xs transition-all active:scale-[0.98] max-w-full group"
-                >
-                  <Clock className="w-3.5 h-3.5 text-accent shrink-0" />
-                  <span className="text-muted whitespace-nowrap">Dernière prise :</span>
-                  <span className="font-semibold text-foreground group-hover:text-accent transition-colors truncate">
-                    {latestAcquisition.card.name}
-                  </span>
-                  <span className="text-border">·</span>
-                  <span className="font-mono text-muted tabular-nums whitespace-nowrap shrink-0">
-                    {latestAcquisition.formattedDate}
-                  </span>
-                </button>
+              {(latestAcquisition || avgMasterSetPrice !== null) && (
+                <div className="mr-auto flex flex-wrap items-center gap-2 min-w-0 max-w-full">
+                  {latestAcquisition && (
+                    <button
+                      type="button"
+                      onClick={() => setDetailsCardId(latestAcquisition.card.id)}
+                      title={`Ouvrir la fiche de ${latestAcquisition.card.name}`}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-surface/50 hover:bg-surface/80 backdrop-blur-md border border-border/60 hover:border-accent/50 text-xs transition-all active:scale-[0.98] max-w-full group"
+                    >
+                      <Clock className="w-3.5 h-3.5 text-accent shrink-0" />
+                      <span className="text-muted whitespace-nowrap">Dernière prise :</span>
+                      <span className="font-semibold text-foreground group-hover:text-accent transition-colors truncate">
+                        {latestAcquisition.card.name}
+                      </span>
+                      <span className="text-border">·</span>
+                      <span className="font-mono text-muted tabular-nums whitespace-nowrap shrink-0">
+                        {latestAcquisition.formattedDate}
+                      </span>
+                    </button>
+                  )}
+
+                  {latestAcquisition && avgMasterSetPrice !== null && (
+                    <span className="text-border select-none" aria-hidden="true">
+                      ·
+                    </span>
+                  )}
+
+                  {avgMasterSetPrice !== null && (
+                    <span className="text-xs font-mono tabular-nums text-muted whitespace-nowrap">
+                      Moy.{' '}
+                      <strong className="font-semibold text-foreground/85">
+                        {avgMasterSetPrice.toFixed(2).replace('.', ',')}&nbsp;€
+                      </strong>{' '}
+                      / carte
+                    </span>
+                  )}
+                </div>
               )}
 
               <button

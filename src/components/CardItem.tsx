@@ -148,7 +148,7 @@ export default function CardItem({
 
       {/* Footer mobile compact (< sm) calibré pour 3 colonnes (~110 px de large) */}
       <div className="sm:hidden pt-1.5 px-0.5 flex flex-col gap-0.5 min-w-0">
-        {/* Ligne 1 : Nom de la carte (épuré pour les Légendes sur mobile 3 colonnes) */}
+        {/* Ligne 1 : Nom de la carte + icônes catégorie/orientation unifiées avec le Desktop */}
         <h3
           onClick={() => onViewDetails?.(card)}
           className="text-[11px] font-medium text-foreground group-hover:text-accent transition-colors cursor-pointer flex items-center gap-1 min-w-0"
@@ -156,24 +156,30 @@ export default function CardItem({
           <span className="truncate" aria-hidden={isLegendWithHalf ? true : undefined}>
             {gridDisplayName}
           </span>
-          {isLegendWithHalf && (
+          {card.category === 'PRIME' ? (
+            <span className="inline-flex items-center text-prime shrink-0" aria-hidden="true">
+              <Sparkles className="w-2.5 h-2.5 shrink-0" />
+            </span>
+          ) : (
             <>
-              <span
-                aria-hidden="true"
-                className={`inline-flex items-center justify-center px-1 py-px rounded text-[9px] font-bold leading-none shrink-0 border ${
-                  card.legend_half === 'HAUT'
-                    ? 'bg-accent-tertiary/15 text-accent-tertiary border-accent-tertiary/30'
-                    : 'bg-accent-secondary/15 text-accent-secondary border-accent-secondary/30'
-                }`}
-              >
-                {card.legend_half === 'HAUT' ? '↑' : '↓'}
+              <span className="inline-flex items-center gap-0.5 text-legend shrink-0" aria-hidden="true">
+                <BookOpen className="w-2.5 h-2.5 text-legend shrink-0" />
+                {card.legend_half === 'HAUT' ? (
+                  <span className="text-[10px] font-bold leading-none text-accent-tertiary">
+                    ↑
+                  </span>
+                ) : card.legend_half === 'BAS' ? (
+                  <span className="text-[10px] font-bold leading-none text-accent-secondary">
+                    ↓
+                  </span>
+                ) : null}
               </span>
-              <span className="sr-only">{card.name}</span>
+              {isLegendWithHalf && <span className="sr-only">{card.name}</span>}
             </>
           )}
         </h3>
 
-        {/* Ligne 2 : Prix à gauche + bouton rapide Admin (+ / ✓) ou indicateur lecture seule Possédée à droite */}
+        {/* Ligne 2 : Prix à gauche + bouton rapide Admin discret (+ / ✓) ou indicateur lecture seule Possédée à droite */}
         <div className="flex items-center justify-between gap-1 min-w-0">
           <span className="text-[11px] font-semibold font-mono tabular-nums text-foreground whitespace-nowrap">
             {Number(card.current_market_price).toFixed(2)}&nbsp;€
@@ -188,16 +194,16 @@ export default function CardItem({
                   ? `Modifier la fiche collection de ${card.name}`
                   : `Ajouter ${card.name} à ma collection`
               }
-              className={`inline-flex items-center justify-center min-w-6 min-h-6 p-1 rounded-md border active:scale-95 transition-all shrink-0 ${
+              className={`inline-flex items-center justify-center w-5 h-5 p-0.5 rounded-md border active:scale-95 transition-all shrink-0 ${
                 isOwned
                   ? 'bg-accent/15 text-accent border-accent/35 hover:bg-accent hover:text-accent-foreground'
                   : 'bg-foreground/5 text-muted border-border/70 hover:text-accent hover:border-accent/40'
               }`}
             >
               {isOwned ? (
-                <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
+                <CheckCircle2 className="w-2.5 h-2.5" aria-hidden="true" />
               ) : (
-                <PlusCircle className="w-3 h-3" aria-hidden="true" />
+                <PlusCircle className="w-2.5 h-2.5" aria-hidden="true" />
               )}
             </button>
           ) : isOwned ? (

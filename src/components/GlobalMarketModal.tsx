@@ -526,6 +526,17 @@ export default function GlobalMarketModal({ cards, onClose }: GlobalMarketModalP
     return `${day}/${month}/${year}`;
   }, [historyRows]);
 
+  const activeViewCardCount =
+    effectiveView === 'total'
+      ? cards.length
+      : effectiveView === 'prime'
+        ? primeCount
+        : effectiveView === 'legend'
+          ? legendCount
+          : ownedCount;
+  const currentViewAvgPrice =
+    activeViewCardCount > 0 ? currentViewValue / activeViewCardCount : null;
+
   const isPositiveVariation = periodVariation.deltaEuro >= 0;
 
   const seriesButtons: {
@@ -595,11 +606,22 @@ export default function GlobalMarketModal({ cards, onClose }: GlobalMarketModalP
                 <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-muted block">
                   {activeMeta.label} · Valeur actuelle
                 </span>
-                <span
-                  className={`text-xl sm:text-2xl font-black font-mono tabular-nums leading-tight ${activeMeta.textClass}`}
-                >
-                  {formatEuro(currentViewValue)}
-                </span>
+                <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+                  <span
+                    className={`text-xl sm:text-2xl font-black font-mono tabular-nums leading-tight ${activeMeta.textClass}`}
+                  >
+                    {formatEuro(currentViewValue)}
+                  </span>
+                  {currentViewAvgPrice !== null && (
+                    <span className="text-[11px] sm:text-xs font-mono tabular-nums text-muted whitespace-nowrap">
+                      Moy.{' '}
+                      <strong className="font-semibold text-foreground/85">
+                        {formatEuro(currentViewAvgPrice)}
+                      </strong>{' '}
+                      / carte
+                    </span>
+                  )}
+                </div>
               </div>
 
               {!isLoading && !error && periodVariation.hasRange && (
