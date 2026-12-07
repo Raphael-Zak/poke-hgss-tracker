@@ -452,10 +452,10 @@ export default function DashboardStats({ cards, onOpenGlobalHistory }: Dashboard
         aria-label="Tableau de bord financier et progression"
         className="hidden md:block mobile-landscape:hidden w-full max-w-none glass-panel rounded-3xl border border-border/60 px-6 py-4"
       >
-        {/* Partie haute : 4 colonnes symétriques (titres + badges + Prime/Légende à gauche, montants seuls centrés à droite) */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-border/50">
+        {/* Partie haute : 2×2 (md → 1599px) puis 4 colonnes symétriques dès 1600px */}
+        <div className="grid grid-cols-2 min-[1600px]:grid-cols-4 min-[1600px]:divide-x min-[1600px]:divide-border/50">
           {/* Colonne 1 : MASTER SET */}
-          <div className="flex items-center justify-between gap-3 pb-3 lg:pb-0 pr-5 lg:px-5 xl:px-6 lg:first:pl-0 lg:last:pr-0 min-w-0">
+          <div className="flex items-center justify-between gap-3 pb-3.5 pr-6 border-b border-r border-border/50 min-[1600px]:pb-0 min-[1600px]:border-b-0 min-[1600px]:border-r-0 min-[1600px]:pl-0 min-[1600px]:pr-6 min-w-0">
             <div className="flex flex-col gap-1 min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="text-base xl:text-[17px] 2xl:text-lg font-semibold tracking-tight text-foreground/90 whitespace-nowrap">
@@ -493,7 +493,7 @@ export default function DashboardStats({ cards, onOpenGlobalHistory }: Dashboard
           </div>
 
           {/* Colonne 2 : MA COLLECTION */}
-          <div className="flex items-center justify-between gap-3 pb-3 lg:pb-0 pl-5 lg:px-5 xl:px-6 lg:first:pl-0 lg:last:pr-0 min-w-0">
+          <div className="flex items-center justify-between gap-3 pb-3.5 pl-6 border-b border-border/50 min-[1600px]:pb-0 min-[1600px]:border-b-0 min-[1600px]:px-6 min-w-0">
             <div className="flex flex-col gap-1 min-w-0">
               <div className="flex items-baseline gap-2 flex-wrap">
                 <span className="text-base xl:text-[17px] 2xl:text-lg font-semibold tracking-tight text-foreground/90 whitespace-nowrap">
@@ -527,7 +527,7 @@ export default function DashboardStats({ cards, onOpenGlobalHistory }: Dashboard
           </div>
 
           {/* Colonne 3 : COÛT INVESTI */}
-          <div className="flex items-center justify-between gap-3 pt-3 lg:pt-0 pr-5 lg:px-5 xl:px-6 lg:first:pl-0 lg:last:pr-0 min-w-0">
+          <div className="flex items-center justify-between gap-3 pt-3.5 pr-6 border-r border-border/50 min-[1600px]:pt-0 min-[1600px]:border-r-0 min-[1600px]:px-6 min-w-0">
             <div className="flex flex-col gap-1 min-w-0">
               <div className="flex items-baseline gap-2 flex-wrap">
                 <span className="text-base xl:text-[17px] 2xl:text-lg font-semibold tracking-tight text-foreground/90 whitespace-nowrap">
@@ -554,7 +554,7 @@ export default function DashboardStats({ cards, onOpenGlobalHistory }: Dashboard
           </div>
 
           {/* Colonne 4 : PNL LATENT */}
-          <div className="flex items-center justify-between gap-3 pt-3 lg:pt-0 pl-5 lg:px-5 xl:px-6 lg:first:pl-0 lg:last:pr-0 min-w-0">
+          <div className="flex items-center justify-between gap-3 pt-3.5 pl-6 min-[1600px]:pt-0 min-[1600px]:pl-6 min-[1600px]:pr-0 min-w-0">
             <div className="flex flex-col gap-1 min-w-0">
               <div className="flex items-baseline gap-2 flex-wrap">
                 <span className="text-base xl:text-[17px] 2xl:text-lg font-semibold tracking-tight text-foreground/90 whitespace-nowrap">
@@ -615,15 +615,15 @@ export default function DashboardStats({ cards, onOpenGlobalHistory }: Dashboard
         </div>
 
         {/* Partie basse : 3 jauges h-1.5 sur 1 seule ligne */}
-        <div className="mt-4 pt-3.5 border-t border-border/50 grid grid-cols-3 gap-6 xl:gap-8">
+        <div className="mt-4 pt-3.5 border-t border-border/50 grid grid-cols-3 gap-4 xl:gap-8">
           {/* Jauge Globale */}
           <div className="space-y-1.5 min-w-0">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-foreground flex items-center gap-1.5 whitespace-nowrap">
-                <Trophy className="w-3.5 h-3.5 text-accent shrink-0" />
+            <div className="flex items-center justify-between gap-1.5 xl:gap-2 min-w-0">
+              <span className="text-[10px] xl:text-[11px] font-bold uppercase tracking-wide xl:tracking-wider text-foreground inline-flex items-center gap-1.5 whitespace-nowrap shrink-0">
+                <Trophy className="hidden xl:inline-flex w-3.5 h-3.5 text-accent shrink-0" />
                 Progression Globale
               </span>
-              <span className="text-xs font-mono tabular-nums text-foreground whitespace-nowrap">
+              <span className="text-[11px] xl:text-xs font-mono tabular-nums text-foreground whitespace-nowrap shrink-0">
                 <strong className="font-extrabold">
                   <AnimatedCounter value={stats.ownedCount} />
                 </strong>
@@ -646,12 +646,12 @@ export default function DashboardStats({ cards, onOpenGlobalHistory }: Dashboard
 
           {/* Jauge Cartes Prime */}
           <div className="space-y-1.5 min-w-0">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-prime flex items-center gap-1.5 whitespace-nowrap">
-                <Sparkles className="w-3.5 h-3.5 text-prime shrink-0" />
+            <div className="flex items-center justify-between gap-1.5 xl:gap-2 min-w-0">
+              <span className="text-[10px] xl:text-[11px] font-bold uppercase tracking-wide xl:tracking-wider text-prime inline-flex items-center gap-1.5 whitespace-nowrap shrink-0">
+                <Sparkles className="hidden xl:inline-flex w-3.5 h-3.5 text-prime shrink-0" />
                 Cartes Prime
               </span>
-              <span className="text-xs font-mono tabular-nums text-foreground whitespace-nowrap">
+              <span className="text-[11px] xl:text-xs font-mono tabular-nums text-foreground whitespace-nowrap shrink-0">
                 <strong className="font-extrabold">
                   <AnimatedCounter value={stats.primeOwned} />
                 </strong>
@@ -674,12 +674,12 @@ export default function DashboardStats({ cards, onOpenGlobalHistory }: Dashboard
 
           {/* Jauge Moitiés Légende */}
           <div className="space-y-1.5 min-w-0">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-legend flex items-center gap-1.5 whitespace-nowrap">
-                <BookOpen className="w-3.5 h-3.5 text-legend shrink-0" />
+            <div className="flex items-center justify-between gap-1.5 xl:gap-2 min-w-0">
+              <span className="text-[10px] xl:text-[11px] font-bold uppercase tracking-wide xl:tracking-wider text-legend inline-flex items-center gap-1.5 whitespace-nowrap shrink-0">
+                <BookOpen className="hidden xl:inline-flex w-3.5 h-3.5 text-legend shrink-0" />
                 Moitiés Légende
               </span>
-              <span className="text-xs font-mono tabular-nums text-foreground whitespace-nowrap">
+              <span className="text-[11px] xl:text-xs font-mono tabular-nums text-foreground whitespace-nowrap shrink-0">
                 <strong className="font-extrabold">
                   <AnimatedCounter value={stats.legendeOwned} />
                 </strong>

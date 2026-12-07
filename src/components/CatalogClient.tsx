@@ -1148,7 +1148,7 @@ export default function CatalogClient({ initialCards }: CatalogClientProps) {
                 <span>Avancement</span>
               </button>
 
-              {maxAllowedCols >= 5 && (
+              {galleryWidth > 0 && maxAllowedCols >= 5 && (
                 <div
                   role="group"
                   aria-label="Nombre de cartes par ligne"

@@ -327,8 +327,8 @@ export default function CardItem({
 
         {/* Ligne 3 discrète (si carte possédée, Public & Admin) : Prix d'achat & PNL avec whitespace-nowrap */}
         {isOwned && (
-          <div className="pt-1 mt-0.5 border-t border-border/40 flex items-center justify-between gap-2 text-[10px] font-mono tabular-nums text-muted min-w-0">
-            <span className="truncate min-w-0">
+          <div className="pt-1 mt-0.5 border-t border-border/40 flex items-center justify-between gap-1.5 text-[10.5px] xl:text-[11px] font-mono tabular-nums text-muted min-w-0">
+            <span className="truncate min-w-0 whitespace-nowrap">
               Achat :{' '}
               <strong className="text-foreground/80 whitespace-nowrap">
                 {purchasePrice !== null ? `${Number(purchasePrice).toFixed(2)}\u00A0€` : '—'}
