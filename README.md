@@ -3,10 +3,10 @@
 **Application Full-Stack & PWA de suivi de cotes, de marché et de portefeuille pour le bloc Pokémon HeartGold & SoulSilver (HGSS).**
 
 [![CI](https://github.com/Raphael-Zak/poke-hgss-tracker/actions/workflows/ci.yml/badge.svg)](https://github.com/Raphael-Zak/poke-hgss-tracker/actions/workflows/ci.yml)
-![Next.js](https://img.shields.io/badge/Next.js-16.4-000000?logo=nextdotjs&logoColor=white)
-![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)
-![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?logo=tailwindcss&logoColor=white)
-![Supabase](https://img.shields.io/badge/Supabase-PostgreSQL_%2B_RLS-3ECF8E?logo=supabase&logoColor=white)
+![Next.js](https://img.shields.io/badge/Next.js-16.4-000000?style=flat&logo=nextdotjs&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?style=flat&logo=typescript&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS-4-06B6D4?style=flat&logo=tailwindcss&logoColor=white)
+![Supabase](https://img.shields.io/badge/Supabase-PostgreSQL%20%2B%20RLS-3ECF8E?style=flat&logo=supabase&logoColor=white)
 
 🔗 **Production :** [https://cartes.raphael-zakrzewski.fr](https://cartes.raphael-zakrzewski.fr)
 
@@ -33,20 +33,20 @@
 ## Architecture globale
 
 ```mermaid
-flowchart LR
+flowchart TD
     EXT["Extension Brave / Chrome (Manifest V3)"]
     API["API Next.js sur Vercel (/api/extension/* & /api/scrape)"]
     SAS["Sas de validation Admin (SalesValidationModal)"]
     DB["Supabase (PostgreSQL + Auth + RLS + Trigger)"]
     PWA["Client PWA Next.js App Router (Public & Admin)"]
 
-    EXT -- "GET /api/extension/cards (Bearer secret)" --> API
-    EXT -- "POST /api/extension/import (annonces filtrées + santé)" --> API
-    API -- "service_role : INSERT pending_scraped_sales & scraper_health" --> DB
-    DB -- "SELECT PENDING + état du dernier scan" --> SAS
-    SAS -- "Admin authentifié : pondération & INSERT price_history" --> DB
-    DB -- "Trigger : recalcul moyenne glissante 5 ventes" --> DB
-    DB -- "SSR / lecture publique (cards, collection_items, price_history)" --> PWA
+    EXT -- "GET /cards (Bearer secret)" --> API
+    EXT -- "POST /import (annonces + santé)" --> API
+    API -- "service_role : pending_scraped_sales & scraper_health" --> DB
+    DB -- "Annonces PENDING + statut scan" --> SAS
+    SAS -- "Admin : pondération & INSERT price_history" --> DB
+    DB -- "Trigger : moyenne glissante 5 ventes" --> DB
+    DB -- "SSR / lecture publique (cards, collection, historique)" --> PWA
 ```
 
 ---
@@ -143,7 +143,7 @@ erDiagram
 | **Framework & UI** | Next.js `16.4.6` (App Router), React `19.3.0`, TypeScript `^5`, Tailwind CSS `^4`, Lucide React, Recharts `^3.10`, `next-themes` |
 | **Base de données & Auth** | Supabase (`@supabase/supabase-js ^2.118`), PostgreSQL + RLS + triggers PL/pgSQL |
 | **Ingestion marché** | Extension Brave / Chrome Manifest V3 (`extension/`) + routes API Next.js |
-| **Qualité & CI** | Vitest `^3`, ESLint `^9` (`eslint-config-next`), GitHub Actions (Node.js 20), hébergement Vercel |
+| **Qualité & CI** | Vitest `^3`, ESLint `^9` (`eslint-config-next`), GitHub Actions (Node.js 22), hébergement Vercel |
 
 ### Lancement en local
 
