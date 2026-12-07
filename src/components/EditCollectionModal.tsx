@@ -138,52 +138,57 @@ function EditCollectionForm({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="modal-backdrop-enter fixed inset-0 z-50 flex items-center justify-center p-4 bg-background/70 backdrop-blur-md overflow-y-auto overscroll-contain"
+      className="modal-backdrop-enter fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 mobile-landscape:p-1.5 bg-background/70 backdrop-blur-md overscroll-contain"
     >
       <div
         role="dialog"
         aria-modal="true"
-        className="modal-panel-enter glass-panel relative w-full max-w-lg rounded-3xl border border-border/60 p-6 sm:p-7 my-8"
+        className="modal-panel-enter glass-panel relative w-full max-w-lg max-h-[90dvh] mobile-landscape:max-h-[96dvh] rounded-3xl border border-border/60 flex flex-col overflow-hidden"
       >
-        {/* Bouton fermer */}
-        <button
-          onClick={onClose}
-          aria-label="Fermer"
-          className="absolute right-5 top-5 p-1.5 rounded-xl text-muted hover:text-foreground hover:bg-foreground/10 active:scale-95 transition-all"
-        >
-          <X className="w-5 h-5" />
-        </button>
-
-        {/* En-tête avec miniature flottante de la carte */}
-        <div className="flex items-center gap-4 pb-5 border-b border-border/50">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={card.image_url}
-            alt={card.name}
-            loading="lazy"
-            className="card-scan-float w-14 h-20 object-contain rounded-lg shrink-0"
-          />
-          <div>
-            <span className="text-[11px] font-mono font-semibold text-accent bg-accent/10 border border-accent/20 px-2 py-0.5 rounded-md">
-              {card.set_name} • {card.card_number}
-            </span>
-            <h3 className="text-lg font-extrabold text-foreground mt-1">{card.name}</h3>
-            <p className="text-xs text-muted">
-              Cote actuelle du marché :{' '}
-              <strong className="font-mono tabular-nums text-accent">
-                {Number(card.current_market_price).toFixed(2)} €
-              </strong>
-            </p>
+        {/* En-tête fixe avec miniature flottante de la carte et bouton fermer dans le flux */}
+        <div className="shrink-0 flex items-start justify-between gap-3 px-5 py-4 sm:px-7 sm:py-5 border-b border-border/50">
+          <div className="flex items-center gap-3.5 sm:gap-4 min-w-0 flex-1">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={card.image_url}
+              alt={card.name}
+              loading="lazy"
+              className="card-scan-float w-12 h-17 sm:w-14 sm:h-20 object-contain rounded-lg shrink-0"
+            />
+            <div className="min-w-0 flex-1">
+              <span className="inline-block max-w-full truncate text-[11px] font-mono font-semibold text-accent bg-accent/10 border border-accent/20 px-2 py-0.5 rounded-md">
+                {card.set_name} • {card.card_number}
+              </span>
+              <h3 className="text-base sm:text-lg font-extrabold text-foreground mt-1 leading-tight truncate">
+                {card.name}
+              </h3>
+              <p className="text-xs text-muted mt-0.5">
+                Cote actuelle du marché :{' '}
+                <strong className="font-mono tabular-nums text-accent">
+                  {Number(card.current_market_price).toFixed(2)} €
+                </strong>
+              </p>
+            </div>
           </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Fermer"
+            className="shrink-0 p-1.5 rounded-xl text-muted hover:text-foreground hover:bg-foreground/10 active:scale-95 transition-all"
+          >
+            <X className="w-5 h-5" />
+          </button>
         </div>
 
-        {error && (
-          <div className="mt-4 p-3.5 rounded-2xl bg-negative/15 border border-negative/35 text-xs text-negative">
-            {error}
-          </div>
-        )}
-
-        <form onSubmit={handleSave} className="mt-5 space-y-5">
+        <form onSubmit={handleSave} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+          {/* Corps scrollable */}
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 py-4 sm:px-7 sm:py-5 space-y-5">
+            {error && (
+              <div className="p-3.5 rounded-2xl bg-negative/15 border border-negative/35 text-xs text-negative">
+                {error}
+              </div>
+            )}
           {/* Interrupteur principal : Possédée ou Manquante */}
           <div
             onClick={() => setIsOwned(!isOwned)}
@@ -333,8 +338,10 @@ function EditCollectionForm({
             </div>
           </div>
 
-          {/* Boutons d'action */}
-          <div className="flex items-center justify-between pt-4 border-t border-border/50">
+          </div>
+
+          {/* Pied de page fixe : boutons d'action */}
+          <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 sm:px-7 sm:py-4 border-t border-border/50 bg-surface/40">
             {card.collection?.is_owned ? (
               <button
                 type="button"
