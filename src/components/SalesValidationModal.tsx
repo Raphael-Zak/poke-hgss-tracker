@@ -782,7 +782,7 @@ function SalesValidationContent({
         role="dialog"
         aria-modal="true"
         aria-labelledby="sales-validation-modal-title"
-        className="modal-panel-enter glass-panel relative w-full lg:w-[95vw] max-w-[1440px] rounded-2xl sm:rounded-3xl border border-border/60 my-auto h-[95dvh] max-h-[95dvh] lg:h-auto lg:max-h-[min(80vh,760px)] mobile-landscape:h-[96dvh] mobile-landscape:max-h-[96dvh] flex flex-col overflow-hidden"
+        className="modal-panel-enter glass-panel relative w-full lg:w-[95vw] max-w-[1440px] rounded-2xl sm:rounded-3xl border border-border/60 my-auto h-[95dvh] max-h-[95dvh] lg:h-auto lg:max-h-[min(92vh,940px)] mobile-landscape:h-[96dvh] mobile-landscape:max-h-[96dvh] flex flex-col overflow-hidden"
       >
         {/* Barre supérieure de la modale */}
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5 lg:gap-4 px-3 py-2.5 sm:px-5 sm:py-4 lg:p-6 mobile-landscape:px-3 mobile-landscape:py-2 border-b border-border/50 bg-surface/40 shrink-0">
@@ -971,13 +971,14 @@ function SalesValidationContent({
             </div>
           ) : (
             <div className="flex-1 min-h-0 flex flex-col lg:grid lg:grid-cols-12 lg:gap-6">
-              {/* Colonne gauche (Sas eBay) : Vue Liste sur mobile (< lg), colonne fixe sur desktop (lg:) */}
+              {/* Colonne gauche (Sas eBay) : Vue Liste sur mobile (< lg), colonne calée sur la hauteur de droite sur desktop (lg:) */}
               {activeTab === 'PENDING_QUEUE' && (
                 <div
                   className={`${
-                    mobileView === 'DETAIL' ? 'hidden lg:flex' : 'flex'
-                  } flex-col flex-1 min-h-0 lg:col-span-4 space-y-2.5 lg:space-y-3`}
+                    mobileView === 'DETAIL' ? 'hidden lg:block' : 'flex'
+                  } flex-col flex-1 min-h-0 lg:relative lg:col-span-4 lg:min-h-[540px]`}
                 >
+                  <div className="flex flex-col flex-1 min-h-0 space-y-2.5 lg:space-y-3 lg:absolute lg:inset-0">
                   <div className="space-y-2 shrink-0 lg:pr-1">
                     <div className="flex items-center justify-between">
                       <h3 className="text-xs font-bold uppercase tracking-wider text-muted">
@@ -1066,6 +1067,7 @@ function SalesValidationContent({
                         </button>
                       );
                     })}
+                  </div>
                   </div>
                 </div>
               )}
@@ -1364,7 +1366,13 @@ function SalesValidationContent({
                     </div>
                   ) : (
                     <div className="space-y-3">
-                      <div className="divide-y divide-border rounded-xl border border-border bg-surface overflow-hidden">
+                      <div
+                        className={`divide-y divide-border rounded-xl border border-border bg-surface ${
+                          weightingBreakdown.items.length > 2
+                            ? 'lg:max-h-[168px] lg:overflow-y-auto lg:overscroll-contain lg:pr-1'
+                            : 'overflow-hidden'
+                        }`}
+                      >
                         {weightingBreakdown.items.map((item) => (
                           <div
                             key={item.card.id}

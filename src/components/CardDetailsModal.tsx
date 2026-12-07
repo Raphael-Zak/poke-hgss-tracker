@@ -1239,9 +1239,9 @@ export default function CardDetailsModal({
                 </p>
               </div>
 
-              <div className="flex flex-col md:flex-row items-center justify-center gap-5 md:gap-8">
+              <div className="flex items-center justify-center py-1 sm:py-2">
                 {/* Empilement bord à bord Haut + Bas au format paysage (rotation 90° horaire) */}
-                <div className="w-full max-w-[340px] sm:max-w-[380px] shrink-0 card-scan-float rounded-xl overflow-hidden flex flex-col gap-0 border border-border/40">
+                <div className="w-full max-w-[340px] sm:max-w-[420px] md:max-w-[460px] shrink-0 card-scan-float rounded-xl overflow-hidden flex flex-col gap-0 border border-border/40">
                   {[duoHalves.top, duoHalves.bottom].map((half, idx) => {
                     const isTop = idx === 0;
                     const roundingClass = isTop ? 'rounded-t-xl' : 'rounded-b-xl';
@@ -1290,70 +1290,6 @@ export default function CardDetailsModal({
                     return (
                       <div key={half.card.id} className="w-full leading-none">
                         {imageEl}
-                      </div>
-                    );
-                  })}
-                </div>
-
-                {/* Légende & accès rapide aux deux moitiés */}
-                <div className="w-full max-w-[340px] sm:max-w-[380px] md:max-w-xs space-y-2.5">
-                  {[duoHalves.top, duoHalves.bottom].map((half, idx) => {
-                    const isTop = idx === 0;
-                    return (
-                      <div
-                        key={half.card.id}
-                        className={`p-3 rounded-2xl border transition-colors ${
-                          half.isCurrent
-                            ? 'bg-legend/10 border-legend/40'
-                            : 'bg-surface/50 border-border/60'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span
-                            className={`inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider ${
-                              isTop ? 'text-accent-tertiary' : 'text-accent-secondary'
-                            }`}
-                          >
-                            {isTop ? (
-                              <ArrowUp className="w-3 h-3" />
-                            ) : (
-                              <ArrowDown className="w-3 h-3" />
-                            )}
-                            Moitié {isTop ? 'Haut' : 'Bas'} · {half.card.card_number}
-                          </span>
-                          <span
-                            className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-                              half.owned
-                                ? 'bg-accent/15 text-accent border-accent/30'
-                                : 'bg-foreground/10 text-muted border-border'
-                            }`}
-                          >
-                            {half.owned ? 'Possédée' : 'Manquante'}
-                          </span>
-                        </div>
-                        <p className="mt-1 text-xs font-semibold text-foreground truncate">
-                          {half.card.name}
-                        </p>
-                        <div className="mt-1.5 flex items-center justify-between gap-2">
-                          <span className="text-xs font-mono font-bold tabular-nums text-accent">
-                            {Number(half.card.current_market_price).toFixed(2)} €
-                          </span>
-                          {half.isCurrent ? (
-                            <span className="text-[10px] font-semibold text-legend">
-                              Fiche ouverte
-                            </span>
-                          ) : (
-                            onSelectCard && (
-                              <button
-                                type="button"
-                                onClick={() => onSelectCard(half.card.id)}
-                                className="text-[11px] font-semibold text-accent hover:underline"
-                              >
-                                Ouvrir sa fiche →
-                              </button>
-                            )
-                          )}
-                        </div>
                       </div>
                     );
                   })}
